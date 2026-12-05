@@ -188,6 +188,11 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   per auction house through `SR.Game.GetAuctionHouseKey()` / `SR.DB:GetMarketKey()`.
 - **Merchants and QuestieDB:** limited-stock offers (`numAvailable >= 0`) aren't vendor
   items; QuestieDB lists them as vendors anyway, so it can't decide "sold by vendors".
+- **`ItemSparse` lacks server-sent items:** about 400 items recipes use exist only in the
+  `Item` table (the server sends their details). Filtering recipes by `ItemSparse` dropped
+  233 real ones (Demon Forged Breastplate). Those items have no row in
+  `SR.StaticData.items` (they're in `serverItems`): always allow for a missing row and fall
+  back to the client (`Util.GetItemDisplay`, `Prices`).
 - **Local tables in tests:** `local market = SR.DB:GetMarket()` captured early goes stale
   after a data wipe replaces the table; fetch it again inside each test step.
 - **Writing Python edit scripts in bash heredocs:** long heredocs with quotes can break the

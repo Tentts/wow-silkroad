@@ -118,8 +118,9 @@ gets one tidy tab row. SilkRoad bundles it in `SilkRoad/Libs/`.
 ### Recipe data from the client tables (DB2)
 
 wago.tools publishes Forever's client tables as product `wowf`
-(`https://wago.tools/db2/<Table>/csv?build=1.60.1.70938`). `tools/generate_data.py`
-uses them; findings:
+(`https://wago.tools/db2/<Table>/csv?build=1.60.1.71309`; newest builds:
+`https://wago.tools/api/builds`, key `wowf`). wago.tools refuses Python's default
+User-Agent. `tools/generate_data.py` uses them; findings:
 
 - Professions are `SkillLine` rows with `CategoryID` 11 (primary) or 9 (secondary).
   Skip Poisons (40, a rogue skill), "Test Profession [DNT]" and "Comprehension".
@@ -135,7 +136,13 @@ uses them; findings:
   `EffectBasePointsF`); effect 53 = enchant item. Reagents: `SpellReagents`.
 - The tables still contain Season of Discovery recipes (spell IDs 100000-999999),
   many making items that no longer exist. Forever re-created what it kept with IDs
-  above 1,000,000, so drop that range and recipes whose product isn't in `ItemSparse`.
+  above 1,000,000, so drop that range and recipes whose product isn't in the `Item` table.
+- **`ItemSparse` doesn't have every item.** About 400 items the recipes use (Demon Forged
+  Breastplate, AQ and Naxxramas gear, many of Forever's own crafts and their patterns)
+  are in `Item` but not in `ItemSparse`, in no build: the server sends their details
+  when the client needs them. Checking products against `ItemSparse` dropped 233 real
+  recipes (up to 0.7.8). Their names, quality and prices come from `C_Item.GetItemInfo` at
+  runtime (after `GET_ITEM_INFO_RECEIVED`); `C_Item.GetItemIconByID` works at once.
 - `ItemSparse.BuyPrice` is the merchant price for `VendorStackCount` items; every item
   has one, so it only means something for items vendors actually sell.
 - Where items are sold or dropped is not in the client tables.

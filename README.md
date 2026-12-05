@@ -44,7 +44,7 @@ Turn any recipe into a **buy list** and buy it item by item from the auction hou
 ### Recipes for every profession
 
 - **All 12 professions**, from Alchemy to Tailoring, including Mining smelts, Cooking,
-  First Aid and Forever's new crafts. That's **2,129 recipes**, generated from the
+  First Aid and Forever's new crafts. That's **2,362 recipes**, generated from the
   game's own data.
 - Browse professions your character **doesn't have** as well as the ones it does.
 - **Known recipes** are read from your spellbook automatically. A **Known only** filter

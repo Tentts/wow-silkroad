@@ -2,8 +2,9 @@
 	Finds items by part of their name, for suggestion lists while typing
 	(the Buy Lists page's item box).
 
-	Searched: every item in the game data (all reagents and crafted items),
-	items on buy lists and recently looked-up items. Names are in the
+	Searched: every item in the game data (all reagents and crafted items,
+	including the server-sent ones once the client has loaded them), items
+	on buy lists and recently looked-up items. Names are in the
 	client's language when the game has the item cached, English otherwise.
 
 	SR.ItemSearch:Find(text, limit) -> { itemID, ... }, best matches first:
@@ -37,6 +38,10 @@ local function Build()
 		end
 	end
 	for itemID in pairs(SR.StaticData and SR.StaticData.items or {}) do
+		Add(itemID)
+	end
+	-- Items with no row in the data: found once the client has them (Add asks for them).
+	for _, itemID in ipairs(SR.StaticData and SR.StaticData.serverItems or {}) do
 		Add(itemID)
 	end
 	for _, buyList in pairs(SR.DB.global.buyLists.lists or {}) do

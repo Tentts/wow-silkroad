@@ -178,7 +178,7 @@ check(belt.levelText == "|cff40c040~50|r", "approximate trainer requirement, col
 
 local itemRecipe
 for _, row in ipairs(recipesPage.Table.rows) do
-	if row.recipe.recipeItem and not itemRecipe then itemRecipe = row end
+	if row.recipe.recipeItem and SR.StaticData.items[row.recipe.recipeItem] and not itemRecipe then itemRecipe = row end
 end
 local recipeItemName = SR.StaticData.items[itemRecipe.recipe.recipeItem][1]
 check(itemRecipe.source == "Recipe: " .. recipeItemName, "without QuestieDB the recipe item is named")
@@ -551,6 +551,43 @@ local threadList, added, vendorSold = SR.BuyLists:AddRecipe(clothID, threadRecip
 check(threadList.id == clothID and added == #threadRecipe.reagents, "every reagent is added, vendor-sold ones too")
 check(SR.BuyLists:GetItem(threadList, 2320) and #vendorSold >= 1 and vendorSold[1] == 2320, "thread included, and reported as sold by vendors")
 SR.BuyLists:Delete(clothID)
+
+step("recipes whose items the client gets from the server")
+do
+	local data = SR.StaticData
+	local serverItem = {}
+	for _, itemID in ipairs(data.serverItems) do serverItem[itemID] = true end
+	local function Listed(itemID)
+		return data.items[itemID] ~= nil or serverItem[itemID] == true
+	end
+	local complete = true
+	for _, row in pairs(data.recipes) do
+		if (row[3] and not Listed(row[3])) or (row[9] and not Listed(row[9])) then complete = false end
+		for i = 1, #row[10], 2 do
+			if not Listed(row[10][i]) then complete = false end
+		end
+	end
+	check(complete, "every item a recipe uses has a row in the data or is listed as server-sent")
+	local breastplate = SR.Recipes:GetRecipe(16667)
+	check(breastplate and breastplate.product == 12628 and breastplate.recipeItem == 12696 and serverItem[12628]
+		and not data.items[12628], "Demon Forged Breastplate is in the index, though its item comes from the server")
+	check(SR.Recipes:GetRecipe(1224631) ~= nil and SR.Recipes:GetRecipe(1294289) ~= nil,
+		"so are Forever's own crafts (Scarlet Soldier's Helmet, Centaur Hoofwarmers)")
+	M.items[12628] = { name = "Demon Forged Breastplate", quality = 3, icon = 132637, sellPrice = 20000 }
+	M.pendingItems[12628] = true
+	check(SR.Util.GetItemDisplay(12628).loading, "its name is asked from the client")
+	M.RunTimers()
+	check(SR.Util.GetItemDisplay(12628).name == "Demon Forged Breastplate" and SR.Prices:GetVendorSellPrice(12628) == 20000,
+		"then its name and vendor price come from the client")
+	check(SR.ItemSearch:Find("demon forged", 5)[1] == 12628, "and item search finds it")
+	SR.UI:Show()
+	SR.UI:SelectPage("recipes")
+	PickProfession(164)
+	M.RunTimers()
+	check(RowFor(16667) ~= nil, "listed on the Recipes page")
+	SR.UI:Hide()
+	M.items[12628] = nil
+end
 
 step("soulbound reagents count as 0")
 do

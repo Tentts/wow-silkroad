@@ -3,7 +3,7 @@
 client tables (DB2), as exported by wago.tools.
 
     python tools/generate_data.py                      # Forever, default build
-    python tools/generate_data.py --build 1.60.1.70938 --flavor forever
+    python tools/generate_data.py --build 1.60.1.71309 --flavor forever
 
 Output: SilkRoad/Data/<Flavor>/Recipes.lua, loaded only on that client.
 
@@ -18,6 +18,12 @@ What comes from where:
   ItemSparse + Item  item names, quality, icon, vendor buy/sell prices,
                      binding (soulbound items can't be traded), recipe items'
                      required skill
+
+Some items are in the Item table but not in ItemSparse: the client gets
+their details from the server when it needs them (many of Forever's own
+crafts, AQ and Naxxramas gear, Demon Forged Breastplate). Their recipes are
+kept; those items get no row in `items` (SilkRoad asks the client for their
+name, quality and prices) and are listed in `serverItems` instead.
 
 Where recipes are obtained (vendors, drops, quests) is server-side data and
 isn't in the client tables; SilkRoad reads it at runtime from QuestieDB.
@@ -36,7 +42,7 @@ FLAVORS = {
     # flavor: (default build, data folder, recipe spell IDs to drop)
     # Forever's client tables still contain Season of Discovery recipes (spell
     # IDs 100000-999999); Forever re-created the ones it kept under new IDs.
-    "forever": ("1.60.1.70938", "Forever", range(100000, 1000000)),
+    "forever": ("1.60.1.71309", "Forever", range(100000, 1000000)),
 }
 
 # Primary professions are SkillLine category 11, secondary ones 9. Rogue
@@ -69,7 +75,9 @@ def fetch(build, table, cache):
         url = f"https://wago.tools/db2/{table}/csv?build={build}"
         print("downloading", url)
         cache.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(url) as response:
+        # wago.tools refuses urllib's default User-Agent.
+        request = urllib.request.Request(url, headers={"User-Agent": "silkroad-generate-data"})
+        with urllib.request.urlopen(request) as response:
             path.write_bytes(response.read())
     with path.open(encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
@@ -93,6 +101,7 @@ def build_data(build, cache, excluded_spells):
     spell_names = {int(r["ID"]): r["Name_lang"] for r in t["SpellName"]}
     item_sparse = {int(r["ID"]): r for r in t["ItemSparse"]}
     item_icons = {int(r["ID"]): num(r["IconFileDataID"]) for r in t["Item"]}
+    known_items = set(item_sparse) | set(item_icons)  # ItemSparse lacks the server-sent items
 
     effects = defaultdict(list)
     for r in t["SpellEffect"]:
@@ -104,7 +113,7 @@ def build_data(build, cache, excluded_spells):
     for r in t["ItemXItemEffect"]:
         effect = item_effects.get(int(r["ItemEffectID"]))
         item_id = int(r["ItemID"])
-        if effect and effect["TriggerType"] == TEACHES_SPELL_TRIGGER and item_id in item_sparse:
+        if effect and effect["TriggerType"] == TEACHES_SPELL_TRIGGER and item_id in known_items:
             recipe_items[int(effect["SpellID"])].append(item_id)
 
     professions = {}
@@ -126,7 +135,7 @@ def build_data(build, cache, excluded_spells):
         create = next((e for e in spell_effects if e["Effect"] == CREATE_ITEM), None)
         enchant = any(e["Effect"] == ENCHANT_ITEM for e in spell_effects)
         product = int(create["EffectItemType"]) if create else None
-        if product is not None and product not in item_sparse:
+        if product is not None and product not in known_items:
             continue  # makes an item this client doesn't have (removed content)
         if product is None and not enchant:
             continue
@@ -138,16 +147,17 @@ def build_data(build, cache, excluded_spells):
         for i in range(8):
             item_id, count = int(row[f"Reagent_{i}"]), int(row[f"ReagentCount_{i}"])
             if item_id > 0 and count > 0:
-                if item_id not in item_sparse:
+                if item_id not in known_items:
                     break
                 reagent_list += [item_id, count]
         else:
             if not reagent_list:
                 continue
-            taught_by = sorted(recipe_items.get(spell, []))
+            # Prefer recipe items with full data (name, price, required skill).
+            taught_by = sorted(recipe_items.get(spell, []), key=lambda i: (i not in item_sparse, i))
             recipe_item = taught_by[0] if taught_by else None
             yellow, gray = int(ability["TrivialSkillLineRankLow"]), int(ability["TrivialSkillLineRankHigh"])
-            if recipe_item and int(item_sparse[recipe_item]["RequiredSkillRank"]) > 0:
+            if recipe_item in item_sparse and int(item_sparse[recipe_item]["RequiredSkillRank"]) > 0:
                 learn, exact = int(item_sparse[recipe_item]["RequiredSkillRank"]), True
             elif ability["AcquireMethod"] == ACQUIRE_ON_LEARN:
                 learn, exact = 1, True
@@ -163,9 +173,12 @@ def build_data(build, cache, excluded_spells):
             used_items.update(i for i in (product, recipe_item) if i)
             used_items.update(reagent_list[0::2])
 
-    items = {}
+    items, server_items = {}, set()
     for item_id in used_items:
-        r = item_sparse[item_id]
+        r = item_sparse.get(item_id)
+        if r is None:
+            server_items.add(item_id)
+            continue
         items[item_id] = (r["Display_lang"], num(r["OverallQualityID"]), item_icons.get(item_id, 0),
                           num(r["SellPrice"]), num(r["BuyPrice"]), max(1, num(r["VendorStackCount"])),
                           1 if r["Bonding"] in BOUND_ON_PICKUP else 0)
@@ -182,10 +195,11 @@ def build_data(build, cache, excluded_spells):
         used.update(i for i in (r["product"], r["recipeItem"]) if i)
         used.update(r["reagents"][0::2])
     items = {k: v for k, v in items.items() if k in used}
-    return professions, recipes, items, counts
+    server_items = sorted(server_items & used)
+    return professions, recipes, items, server_items, counts
 
 
-def write_lua(path, flavor, build, professions, recipes, items):
+def write_lua(path, flavor, build, professions, recipes, items, server_items):
     out = []
     w = out.append
     w(f"-- SilkRoad static game data for {flavor.title()} (client build {build}).")
@@ -215,10 +229,17 @@ def write_lua(path, flavor, build, professions, recipes, items):
     w("\t},")
     w("")
     w("\t-- [itemID] = { name, quality, iconFileID, vendorSellPrice, vendorBuyPrice, vendorBuyStack,")
-    w("	--   bound (1 = soulbound on pickup: can't be traded or sold at the auction house) }")
+    w("\t--   bound (1 = soulbound on pickup: can't be traded or sold at the auction house) }")
     w("\titems = {")
     for item_id, (name, quality, icon, sell, buy, stack, bound) in sorted(items.items()):
         w(f"\t\t[{item_id}] = {{ {lua_string(name)}, {quality}, {icon}, {sell}, {buy}, {stack}, {bound} }},")
+    w("\t},")
+    w("")
+    w("\t-- Items the recipes use that the client gets from the server (no row in items):")
+    w("\t-- name, quality and prices come from the client at runtime.")
+    w("\tserverItems = {")
+    for start in range(0, len(server_items), 10):
+        w("\t\t" + ", ".join(str(i) for i in server_items[start:start + 10]) + ",")
     w("\t},")
     w("}")
     w("")
@@ -230,17 +251,18 @@ def write_lua(path, flavor, build, professions, recipes, items):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--flavor", default="forever", choices=sorted(FLAVORS))
-    parser.add_argument("--build", help="client build, e.g. 1.60.1.70938 (default: the flavor's pinned build)")
+    parser.add_argument("--build", help="client build, e.g. 1.60.1.71309 (default: the flavor's pinned build)")
     args = parser.parse_args()
 
     default_build, folder, excluded = FLAVORS[args.flavor]
     build = args.build or default_build
     cache = ROOT / "tools" / ".cache" / build
-    professions, recipes, items, counts = build_data(build, cache, excluded)
+    professions, recipes, items, server_items, counts = build_data(build, cache, excluded)
 
     path = ROOT / "SilkRoad" / "Data" / folder / "Recipes.lua"
-    write_lua(path, args.flavor, build, professions, recipes, items)
-    print(f"wrote {path.relative_to(ROOT)}: {len(recipes)} recipes, {len(items)} items, "
+    write_lua(path, args.flavor, build, professions, recipes, items, server_items)
+    print(f"wrote {path.relative_to(ROOT)}: {len(recipes)} recipes, {len(items)} items "
+          f"(+{len(server_items)} from the server), "
           f"{path.stat().st_size // 1024} KB")
     for skill_id, p in sorted(professions.items(), key=lambda kv: kv[1]["name"]):
         print(f"  {p['name']:<16} {counts[skill_id]:>4} recipes")
