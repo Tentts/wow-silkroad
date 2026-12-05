@@ -331,7 +331,10 @@ end
 
 --[[ Prices one craft:
 	cost         cheapest materials (vendor or auction house, per reagent);
-	             nil when some reagent has no price (partialCost has the rest)
+	             nil when some reagent has no price (partialCost has the rest).
+	             Soulbound reagents nobody sells (Skin of Shadow) count as 0:
+	             the player gets them themselves, so the cost is the gold spent
+	             and bound = true says it leaves them out (rawBound for rawCost)
 	auctionPrice lowest auction buyout of the result, times the quantity made
 	auctionNet   the same after the auction house cut
 	vendorPrice  what a vendor pays for the result, times the quantity made
@@ -339,7 +342,7 @@ end
 	vendorProfit  vendorPrice minus cost
 	profit       the better of the two
 	bestSale     "auction" | "vendor": where the result earns more
-	reagents     { { itemID, count, unitCost, source = "vendor"|"auction"|nil }, ... }
+	reagents     { { itemID, count, unitCost, source = "vendor"|"auction"|"bound"|nil }, ... }
 ]]
 ---------------------------------------------------------------------------
 -- Favorites
@@ -353,6 +356,8 @@ end
 ---------------------------------------------------------------------------
 
 Recipes.FAVORITE_ICON = "|A:auctionhouse-icon-favorite:12:12|a"
+-- Marks a cost that leaves out soulbound materials (see Evaluate).
+Recipes.BOUND_ICON = "|A:LFG-lock:12:12|a"
 
 function Recipes:IsFavorite(recipe)
 	if SR.DB.global.favoriteRecipes[recipe.id] then
@@ -612,12 +617,23 @@ function Recipes:Breakdown(recipe, crafts, exact)
 	return raw, steps
 end
 
+-- What one unit of a material costs for a recipe's price: the cheapest
+-- vendor or auction price, or 0 ("bound") for a soulbound item nobody sells.
+local function MaterialCost(itemID)
+	local unitCost, source = SR.Prices:GetAcquireCost(itemID)
+	if not unitCost and SR.Prices:IsBound(itemID) then
+		return 0, "bound"
+	end
+	return unitCost, source
+end
+
 function Recipes:Evaluate(recipe)
 	local prices = SR.Prices
-	local cost, complete, reagents = 0, true, {}
+	local cost, complete, bound, reagents = 0, true, false, {}
 	for _, reagent in ipairs(recipe.reagents) do
-		local unitCost, source = prices:GetAcquireCost(reagent.itemID)
+		local unitCost, source = MaterialCost(reagent.itemID)
 		reagents[#reagents + 1] = { itemID = reagent.itemID, count = reagent.count, unitCost = unitCost, source = source }
+		bound = bound or source == "bound"
 		if unitCost then
 			cost = cost + unitCost * reagent.count
 		else
@@ -625,18 +641,19 @@ function Recipes:Evaluate(recipe)
 		end
 	end
 
-	local result = { cost = complete and cost or nil, partialCost = cost, reagents = reagents }
+	local result = { cost = complete and cost or nil, partialCost = cost, reagents = reagents, bound = bound }
 
 	-- Crafting every step: the raw materials at their cheapest price.
 	local raw, steps = self:Breakdown(recipe, 1, true)
 	if #steps == 0 then
-		result.rawCost = result.cost
+		result.rawCost, result.rawBound = result.cost, bound
 	else
 		local rawCost, rawComplete = 0, true
-		result.raw, result.steps = {}, steps
+		result.raw, result.steps, result.rawBound = {}, steps, false
 		for _, entry in ipairs(raw) do
-			local unitCost, source = prices:GetAcquireCost(entry.itemID)
+			local unitCost, source = MaterialCost(entry.itemID)
 			result.raw[#result.raw + 1] = { itemID = entry.itemID, count = entry.count, unitCost = unitCost, source = source }
+			result.rawBound = result.rawBound or source == "bound"
 			if unitCost then
 				rawCost = rawCost + unitCost * entry.count
 			else

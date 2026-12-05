@@ -16,7 +16,8 @@ What comes from where:
   ItemXItemEffect +  recipe items (patterns, plans, ...): item effects with
   ItemEffect         trigger type 6 teach the recipe spell
   ItemSparse + Item  item names, quality, icon, vendor buy/sell prices,
-                     recipe items' required skill
+                     binding (soulbound items can't be traded), recipe items'
+                     required skill
 
 Where recipes are obtained (vendors, drops, quests) is server-side data and
 isn't in the client tables; SilkRoad reads it at runtime from QuestieDB.
@@ -46,6 +47,9 @@ EXCLUDED_SKILL_LINES = {40}  # Poisons
 CREATE_ITEM, ENCHANT_ITEM = "24", "53"
 TEACHES_SPELL_TRIGGER = "6"
 ACQUIRE_ON_LEARN = "1"  # learned together with the profession
+# ItemSparse.Bonding values that make an item soulbound once looted, so it
+# can't be traded or sold at the auction house: bind on pickup, quest item.
+BOUND_ON_PICKUP = {"1", "4"}
 
 MIN_RECIPES_PER_PROFESSION = 2
 
@@ -163,7 +167,8 @@ def build_data(build, cache, excluded_spells):
     for item_id in used_items:
         r = item_sparse[item_id]
         items[item_id] = (r["Display_lang"], num(r["OverallQualityID"]), item_icons.get(item_id, 0),
-                          num(r["SellPrice"]), num(r["BuyPrice"]), max(1, num(r["VendorStackCount"])))
+                          num(r["SellPrice"]), num(r["BuyPrice"]), max(1, num(r["VendorStackCount"])),
+                          1 if r["Bonding"] in BOUND_ON_PICKUP else 0)
 
     counts = defaultdict(int)
     for recipe in recipes.values():
@@ -209,10 +214,11 @@ def write_lua(path, flavor, build, professions, recipes, items):
           f'{r["learn"]}, {r["yellow"]}, {r["gray"]}, {flags}, {r["recipeItem"] or "false"}, {{ {reagent_text} }} }},')
     w("\t},")
     w("")
-    w("\t-- [itemID] = { name, quality, iconFileID, vendorSellPrice, vendorBuyPrice, vendorBuyStack }")
+    w("\t-- [itemID] = { name, quality, iconFileID, vendorSellPrice, vendorBuyPrice, vendorBuyStack,")
+    w("	--   bound (1 = soulbound on pickup: can't be traded or sold at the auction house) }")
     w("\titems = {")
-    for item_id, (name, quality, icon, sell, buy, stack) in sorted(items.items()):
-        w(f"\t\t[{item_id}] = {{ {lua_string(name)}, {quality}, {icon}, {sell}, {buy}, {stack} }},")
+    for item_id, (name, quality, icon, sell, buy, stack, bound) in sorted(items.items()):
+        w(f"\t\t[{item_id}] = {{ {lua_string(name)}, {quality}, {icon}, {sell}, {buy}, {stack}, {bound} }},")
     w("\t},")
     w("}")
     w("")

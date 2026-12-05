@@ -196,7 +196,8 @@ python tools/generate_data.py --build 1.60.1.71000  # after a patch
 ```
 
 It writes every profession recipe (reagents, product, quantity, skill thresholds, recipe item)
-and the items they use (name, quality, icon, vendor prices). Where recipe items are sold or
+and the items they use (name, quality, icon, vendor prices, and whether they're soulbound
+on pickup, so they can't be sold at the auction house). Where recipe items are sold or
 dropped isn't in the client tables; SilkRoad reads that from QuestieDB at runtime. Trainer
 recipes have no learn level in the tables (estimated, shown with `~`), and the colours the
 professions window shows correct the thresholds at runtime.

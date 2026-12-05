@@ -552,6 +552,83 @@ check(threadList.id == clothID and added == #threadRecipe.reagents, "every reage
 check(SR.BuyLists:GetItem(threadList, 2320) and #vendorSold >= 1 and vendorSold[1] == 2320, "thread included, and reported as sold by vendors")
 SR.BuyLists:Delete(clothID)
 
+step("soulbound reagents count as 0")
+do
+	local market = SR.DB:GetMarket()
+	local persuader = SR.Recipes:GetRecipe(27830) -- Persuader: 15 Arcanite Bar, 10 Dark Iron Bar, 20 Essence of Undeath, 20 Dark Rune, 10 Devilsaur Leather, 2 Skin of Shadow
+	check(SR.Prices:IsBound(12753) and not SR.Prices:IsBound(12360), "soulbound items come from the game data (Skin of Shadow, not Arcanite Bar)")
+	M.items[60002] = { name = "Test Bound Reagent", quality = 1, icon = 134400, sellPrice = 0, bindType = 1 }
+	check(SR.Prices:IsBound(60002) and not SR.Prices:IsBound(60001), "and from the client for items the data lacks")
+	M.items[60002] = nil
+	local reagentPrices = { [12360] = 5000, [11371] = 300, [12808] = 200, [20520] = 150, [15417] = 400 }
+	for itemID, price in pairs(reagentPrices) do
+		market.auction[itemID] = { price = price, quantity = 10, seen = time() }
+	end
+	market.auction[22384] = { price = 200000, quantity = 1, seen = time() } -- Persuader
+	local expected = 15 * 5000 + 10 * 300 + 20 * 200 + 20 * 150 + 10 * 400
+	local evaluation = SR.Recipes:Evaluate(persuader)
+	check(evaluation.cost == expected and evaluation.bound, "Skin of Shadow counts as 0: the cost is the rest, marked as leaving it out")
+	local skin
+	for _, reagent in ipairs(evaluation.reagents) do
+		if reagent.itemID == 12753 then skin = reagent end
+	end
+	check(skin and skin.unitCost == 0 and skin.source == "bound", "the reagent is priced 0, as soulbound")
+	check(evaluation.auctionProfit ~= nil and evaluation.profit ~= nil and evaluation.rawCost == expected and evaluation.rawBound,
+		"so the profits and the raw cost have values too")
+	SR.DB.global.vendorPrices[12753] = { price = 100, seen = time() }
+	evaluation = SR.Recipes:Evaluate(persuader)
+	check(evaluation.cost == expected + 200 and not evaluation.bound, "a soulbound item a merchant sells keeps its price")
+	SR.DB.global.vendorPrices[12753] = nil
+	market.auction[15417] = nil
+	evaluation = SR.Recipes:Evaluate(persuader)
+	check(evaluation.cost == nil and evaluation.partialCost == expected - 4000, "a tradeable reagent without a price still leaves the cost unknown")
+	market.auction[15417] = { price = 400, quantity = 10, seen = time() }
+
+	-- The Recipes page: a lock before the cost, and the tooltip says why.
+	SR.UI:Show()
+	SR.UI:SelectPage("recipes")
+	PickProfession(164)
+	M.RunTimers()
+	local row = RowFor(27830)
+	local costText
+	for _, column in ipairs(recipesPage.Table.columns) do
+		if column.key == "cost" then costText = column.format(row.cost, row) end
+	end
+	check(row.bound and costText == SR.Recipes.BOUND_ICON .. " " .. SR.Util.FormatMoney(expected), "a lock before the cost on the Recipes page")
+	M.tooltipLines, M.tooltipTexts = {}, {}
+	recipesPage.Table.config.onRowEnter(recipesPage.Table.ScrollBox.__active[1], row)
+	local text = table.concat(M.tooltipLines, "\n")
+	check(text:find("2 x Skin of Shadow|" .. SR.Recipes.BOUND_ICON .. " ", 1, true)
+		and table.concat(M.tooltipTexts, "\n"):find(SR.L.BOUND_REAGENTS_HINT, 1, true),
+		"the tooltip marks the soulbound reagent and explains")
+	local plainRow = RowFor(2665) -- Coarse Sharpening Stone: nothing soulbound
+	check(plainRow and not plainRow.bound, "other recipes have no lock")
+
+	-- Buy lists leave soulbound reagents out.
+	local list, added, _, bound = SR.BuyLists:AddRecipe(nil, persuader, 1)
+	check(list and added == 5 and #bound == 1 and bound[1] == 12753 and not SR.BuyLists:GetItem(list, 12753),
+		"buy lists leave out soulbound reagents and report them")
+	SR.BuyLists:Delete(list.id)
+	local onlyBound = { name = "Test Recipe", reagents = { { itemID = 12753, count = 1 } } }
+	list, added = SR.BuyLists:AddRecipe(nil, onlyBound, 1)
+	check(list == nil and added == 0 and not SR.BuyLists:FindByName("Test Recipe x1"), "no empty list when every reagent is soulbound")
+	local rowFrame = recipesPage.Table.ScrollBox.__active[1]
+	rowFrame.row = row
+	M.Click(rowFrame, "RightButton")
+	M.PickContextMenu("Add to a buy list...")
+	M.PickContextMenu("New buy list")
+	M.AcceptPopup("1")
+	M.RunTimers()
+	list = SR.BuyLists:FindByName("Persuader x1")
+	check(list and OutputContains("Left out, soulbound: get them yourself (Skin of Shadow)."), "the menu says which were left out")
+	SR.BuyLists:Delete(list.id)
+	SR.UI:Hide()
+	for itemID in pairs(reagentPrices) do
+		market.auction[itemID] = nil
+	end
+	market.auction[22384] = nil
+end
+
 step("raw materials: crafting every step")
 local forceful = SR.Recipes:GetRecipe(1255123) -- Forceful Medium Armor Kit: Medium Armor Kit, 2 Strange Dust, 2 Elixir of Lion's Strength
 market.auction[2318] = { price = 10, quantity = 100, seen = time() }   -- Light Leather
@@ -1660,6 +1737,14 @@ form.OptionalReagents:Show()
 form:Init({ recipeID = 2963 }) -- Bolt of Linen Cloth: nothing to craft first
 check(select(2, panel:GetPoint(1)) == form.OptionalReagents, "under the optional reagents when there are some")
 check(not panel.lines.raw.Value:IsShown(), "no raw cost line when nothing can be crafted")
+check(not panel.lines.bound.Label:IsShown(), "no soulbound line without soulbound reagents")
+for itemID, price in pairs({ [12360] = 5000, [11371] = 300, [12808] = 200, [20520] = 150, [15417] = 400 }) do
+	market.auction[itemID] = { price = price, quantity = 10, seen = time() }
+end
+form:Init({ recipeID = 27830 }) -- Persuader: needs 2 Skin of Shadow (soulbound)
+check(panel.lines.materials.Value:GetText() == SR.Recipes.BOUND_ICON .. " " .. SR.Util.FormatMoney(SR.Recipes:Evaluate(SR.Recipes:GetRecipe(27830)).cost)
+	and panel.lines.bound.Label:IsShown(), "soulbound reagents: a lock before the materials, and a line saying they count as 0")
+for _, itemID in ipairs({ 12360, 11371, 12808, 20520, 15417 }) do market.auction[itemID] = nil end
 form.OptionalReagents:Hide()
 form:Init({ recipeID = 987654321 }) -- not in SilkRoad's data
 check(not panel:IsShown(), "hidden for recipes SilkRoad doesn't know")

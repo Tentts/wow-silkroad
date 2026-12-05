@@ -2,8 +2,8 @@
 	The right-click menu for a recipe, shared by the Recipes and Leveling
 	Guide pages: track it in the game's objective tracker (its reagents are
 	listed under the quests), mark it as a favorite, add its reagents (or the
-	raw materials, for crafting every step) to a buy list, or see where to
-	get it.
+	raw materials, for crafting every step) to a buy list (soulbound ones
+	are left out: they can't be bought), or see where to get it.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -15,8 +15,20 @@ local Widgets = SR.Widgets
 local function AddToBuyList(recipe, listID, crafts, raw)
 	Widgets.Prompt(L["How many times will you craft %s?"]:format(recipe.name or L["Recipe"]), crafts or 1, function(text)
 		local count = math.max(1, math.floor(tonumber(text) or 1))
-		local list, added, vendorSold = SR.BuyLists:AddRecipe(listID, recipe, count, raw)
+		local list, added, vendorSold, bound = SR.BuyLists:AddRecipe(listID, recipe, count, raw)
+		local boundNames = {}
+		for _, itemID in ipairs(bound) do
+			boundNames[#boundNames + 1] = Util.GetItemDisplay(itemID).name
+		end
+		if not list then
+			SR:Print(L["Nothing to buy for %s: its reagents are soulbound (%s)."]:format(
+				recipe.name or L["Recipe"], table.concat(boundNames, ", ")))
+			return
+		end
 		SR:Print(L["Added %d reagents to the buy list %s."]:format(added, list.name))
+		if #bound > 0 then
+			SR:Print(L["Left out, soulbound: get them yourself (%s)."]:format(table.concat(boundNames, ", ")))
+		end
 		if #vendorSold > 0 then
 			-- Worth knowing before buying them at the auction house.
 			local lines = {}

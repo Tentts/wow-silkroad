@@ -1140,7 +1140,7 @@ define("C_Item", {
 			return nil
 		end
 		return data.name, ItemLink(itemID), data.quality, 10, 1, "Tradeskill", "Cloth", 200, "",
-			data.icon, data.sellPrice, 7, 5, 0, 0, nil, true
+			data.icon, data.sellPrice, 7, 5, data.bindType or 0, 0, nil, true
 	end,
 	GetItemInfoInstant = function(item)
 		local itemID = ResolveItem(item)
@@ -1369,6 +1369,11 @@ define("TooltipDataProcessor", {
 })
 GameTooltip.AddDoubleLine = function(self, left, right)
 	table.insert(M.tooltipLines, tostring(left) .. "|" .. tostring(right))
+end
+-- Single-column lines go to M.tooltipTexts, so M.tooltipLines keeps counting price lines.
+M.tooltipTexts = {}
+GameTooltip.AddLine = function(self, text)
+	table.insert(M.tooltipTexts, tostring(text))
 end
 -- The tooltip's data source (TooltipDataHandlerMixin): M.tooltipInfo = { getterName,
 -- getterArgs }. Rebuilding runs the item post-call again with M.tooltipData.

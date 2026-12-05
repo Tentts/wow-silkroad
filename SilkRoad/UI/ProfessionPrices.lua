@@ -5,6 +5,7 @@
 	  SilkRoad
 	  Materials (cheapest)         1g 20s
 	  Raw cost (every step)        95s        only when a reagent can be crafted
+	  (lock) Soulbound materials count as 0   only when the recipe needs some
 	  Auction house, after cut     2g 10s
 	  Auction profit               +90s
 	  Vendor pays                  45s
@@ -23,7 +24,7 @@ local ProfessionPrices = SR:NewComponent("ProfessionPrices")
 local PANEL_WIDTH = 300
 local LINE_HEIGHT = 14
 local LABEL_R, LABEL_G, LABEL_B = 0.9, 0.76, 0.36 -- SilkRoad gold
-local LINES = { "materials", "raw", "auction", "auctionProfit", "vendor", "vendorProfit" }
+local LINES = { "materials", "raw", "bound", "auction", "auctionProfit", "vendor", "vendorProfit" }
 
 function ProfessionPrices:OnEnable()
 	SR.Game.HookRecipeView(function(form, recipeID)
@@ -58,6 +59,8 @@ function ProfessionPrices:CreatePanel(form)
 	end
 	panel.lines.materials.Label:SetText(L["Materials (cheapest)"])
 	panel.lines.raw.Label:SetText(L["Raw cost (every step)"])
+	panel.lines.bound.Label:SetText(SR.Recipes.BOUND_ICON .. " " .. L["Soulbound materials count as 0"])
+	panel.lines.bound.Label:SetTextColor(1, 0.5, 0.25)
 	panel.lines.auction.Label:SetText(L["Auction house, after cut"])
 	panel.lines.auctionProfit.Label:SetText(L["Auction profit"])
 	panel.lines.vendor.Label:SetText(L["Vendor pays"])
@@ -93,14 +96,19 @@ function ProfessionPrices:Update()
 
 	local evaluation = SR.Recipes:Evaluate(recipe)
 	local lines = panel.lines
-	lines.materials.Value:SetText(evaluation.cost and Util.FormatMoney(evaluation.cost)
+	local bound = SR.Recipes.BOUND_ICON .. " "
+	lines.materials.Value:SetText(evaluation.cost and ((evaluation.bound and bound or "") .. Util.FormatMoney(evaluation.cost))
 		or (Util.FormatMoney(evaluation.partialCost) .. " +?"))
 
 	-- Lines shown, top to bottom, without gaps.
 	local shown = { "materials" }
 	if evaluation.steps then
-		lines.raw.Value:SetText(Money(evaluation.rawCost))
+		lines.raw.Value:SetText(((evaluation.rawBound and evaluation.rawCost) and bound or "") .. Money(evaluation.rawCost))
 		shown[#shown + 1] = "raw"
+	end
+	if evaluation.bound or evaluation.rawBound then
+		lines.bound.Value:SetText("")
+		shown[#shown + 1] = "bound"
 	end
 	if recipe.product then
 		lines.auction.Value:SetText(evaluation.auctionNet and Util.FormatMoney(evaluation.auctionNet)

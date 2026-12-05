@@ -6,7 +6,8 @@
 	this character), obtained at (click for locations), material cost
 	(cheapest of vendor and auction house per reagent), auction price,
 	vendor price and profit (best sale after the auction cut, minus cost).
-	Hovering a row breaks the cost down per reagent.
+	Hovering a row breaks the cost down per reagent. Soulbound reagents
+	nobody sells count as 0, and a lock before the cost says so.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -26,6 +27,26 @@ local COLORS = {
 	green = "ff40c040", gray = "ff808080", link = "ff66bbff",
 }
 local SOURCE_TAGS = { vendor = L["vendor"], auction = L["AH"] }
+
+-- A material's price in the tooltip: total and where it's bought, or that
+-- it's soulbound (counted as 0), or that it has no price.
+local function MaterialPrice(entry)
+	if entry.source == "bound" then
+		return SR.Recipes.BOUND_ICON .. " " .. Util.ColorText(L["soulbound"], COLORS.orange)
+	elseif entry.unitCost then
+		return Util.FormatMoney(entry.unitCost * entry.count) .. " |cff808080" .. (SOURCE_TAGS[entry.source] or "") .. "|r"
+	end
+	return Util.ColorText(L["no price"], COLORS.red)
+end
+
+-- A cost, with the lock when it leaves out soulbound materials.
+local function FormatCost(value, bound)
+	local text = Util.FormatMoney(value)
+	if bound and value then
+		text = SR.Recipes.BOUND_ICON .. " " .. text
+	end
+	return text
+end
 
 -- Skill-up colour of a recipe for a character at `rank`, like the game shows it.
 local function DifficultyColor(recipe, rank)
@@ -69,6 +90,7 @@ function Page:BuildRow(recipe, profession)
 		levelText = color and Util.ColorText(levelText, color) or levelText,
 		source = SR.Sources:Summarize(recipe),
 		cost = evaluation.cost, rawCost = evaluation.rawCost, hasSteps = evaluation.steps ~= nil,
+		bound = evaluation.bound, rawBound = evaluation.rawBound,
 		auctionPrice = evaluation.auctionPrice,
 		vendorPrice = evaluation.vendorPrice, profit = evaluation.profit,
 		auctionProfit = evaluation.auctionProfit, vendorProfit = evaluation.vendorProfit,
@@ -114,11 +136,9 @@ local function ShowRecipeTooltip(rowFrame, row)
 	tooltip:AddLine(L["Materials"], 1, 0.82, 0)
 	for _, reagent in ipairs(evaluation.reagents) do
 		local reagentName = Util.GetItemDisplay(reagent.itemID).name
-		local price = reagent.unitCost and (Util.FormatMoney(reagent.unitCost * reagent.count)
-			.. " |cff808080" .. (SOURCE_TAGS[reagent.source] or "") .. "|r") or Util.ColorText(L["no price"], COLORS.red)
-		tooltip:AddDoubleLine(("%d x %s"):format(reagent.count, reagentName), price, 1, 1, 1, 1, 1, 1)
+		tooltip:AddDoubleLine(("%d x %s"):format(reagent.count, reagentName), MaterialPrice(reagent), 1, 1, 1, 1, 1, 1)
 	end
-	tooltip:AddDoubleLine(L["Total"], evaluation.cost and Util.FormatMoney(evaluation.cost)
+	tooltip:AddDoubleLine(L["Total"], evaluation.cost and FormatCost(evaluation.cost, evaluation.bound)
 		or (Util.FormatMoney(evaluation.partialCost) .. " +?"), 1, 0.82, 0, 1, 1, 1)
 	if evaluation.steps then
 		tooltip:AddLine(" ")
@@ -128,11 +148,14 @@ local function ShowRecipeTooltip(rowFrame, row)
 		end
 		for _, entry in ipairs(evaluation.raw) do
 			local entryName = Util.GetItemDisplay(entry.itemID).name
-			local price = entry.unitCost and (Util.FormatMoney(entry.unitCost * entry.count)
-				.. " |cff808080" .. (SOURCE_TAGS[entry.source] or "") .. "|r") or Util.ColorText(L["no price"], COLORS.red)
-			tooltip:AddDoubleLine(("%s x %s"):format(Util.Round(entry.count, 2), entryName), price, 1, 1, 1, 1, 1, 1)
+			tooltip:AddDoubleLine(("%s x %s"):format(Util.Round(entry.count, 2), entryName), MaterialPrice(entry), 1, 1, 1, 1, 1, 1)
 		end
-		tooltip:AddDoubleLine(L["Raw cost"], evaluation.rawCost and Util.FormatMoney(evaluation.rawCost) or "?", 1, 0.82, 0, 1, 1, 1)
+		tooltip:AddDoubleLine(L["Raw cost"], evaluation.rawCost and FormatCost(evaluation.rawCost, evaluation.rawBound) or "?",
+			1, 0.82, 0, 1, 1, 1)
+	end
+	if evaluation.bound or evaluation.rawBound then
+		tooltip:AddLine(" ")
+		tooltip:AddLine(SR.Recipes.BOUND_ICON .. " " .. L.BOUND_REAGENTS_HINT, 1, 0.5, 0.25, true)
 	end
 	if evaluation.auctionNet then
 		tooltip:AddDoubleLine(L["Auction house, after the %d%% cut"]:format(SR:GetSetting("auctionCutPercent")),
@@ -212,7 +235,10 @@ function Page:OnCreate(frame)
 				onClick = function(row) SR.SourcePopup:Show(row.recipe) end,
 				tooltip = ShowSourceTooltip,
 			},
-			{ key = "cost", title = L["Cost"], width = 88, kind = "money", align = "RIGHT", sortDescFirst = true },
+			{
+				key = "cost", title = L["Cost"], width = 88, align = "RIGHT", sortDescFirst = true,
+				format = function(value, row) return FormatCost(value, row.bound) end,
+			},
 			-- Crafting every intermediate yourself; "-" when nothing can be crafted.
 			{
 				key = "rawCost", title = L["Raw cost"], width = 88, align = "RIGHT", sortDescFirst = true,
@@ -220,7 +246,7 @@ function Page:OnCreate(frame)
 					if not row.hasSteps then
 						return Util.ColorText("-", COLORS.gray)
 					end
-					return Util.FormatMoney(value)
+					return FormatCost(value, row.rawBound)
 				end,
 			},
 			{ key = "auctionPrice", title = L["AH price"], width = 88, kind = "money", align = "RIGHT", sortDescFirst = true },

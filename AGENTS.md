@@ -152,9 +152,11 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `GetVendorBuyPrice`, `GetVendorSellPrice`, `GetAcquireCost`). QuestieDB vendor lists are
   trusted for vendor *prices* only; "sold by vendors" (`Prices:IsSoldByVendor`) needs a
   merchant actually seen selling the item with unlimited stock (SilkRoad's records or
-  Auctionator's).
+  Auctionator's). `Prices:IsBound` tells soulbound items (generated data, else the client).
 - **Recipes:** `Recipes:Evaluate(recipe)` gives cost, rawCost, steps, raw materials, sale
-  prices and profits. `Recipes:Breakdown(recipe, crafts, exact)` breaks a recipe down to raw
+  prices and profits. Soulbound reagents nobody sells count as 0 (source `"bound"`,
+  `bound` / `rawBound` set, shown with `Recipes.BOUND_ICON`); buy lists leave them out.
+  The planner still treats them as unpriced, since they can't be bought. `Recipes:Breakdown(recipe, crafts, exact)` breaks a recipe down to raw
   materials. Skill-up thresholds come from `Recipes:GetSkillLevels(recipe)` (yellow, grey,
   points per skill-up): the game data corrected by the colours the professions window
   showed (`relativeDifficulty`, `SilkRoadDB.recipeColors`); never read `recipe.yellow` /

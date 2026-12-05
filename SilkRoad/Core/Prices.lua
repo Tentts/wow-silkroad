@@ -159,6 +159,25 @@ function Prices:IsSoldByVendor(itemID)
 	return price ~= nil and source ~= "data"
 end
 
+-- Bind types (C_Item.GetItemInfo's 14th return) that make an item soulbound
+-- on pickup: bind on pickup, quest item.
+local BOUND_ON_PICKUP = { [1] = true, [4] = true }
+
+-- Whether the item is soulbound on pickup, so nobody can sell it at the
+-- auction house or trade it: the player has to get it themselves (Skin of
+-- Shadow, Blood of Heroes). From the generated data, else from the client.
+function Prices:IsBound(itemID)
+	if not itemID then
+		return false
+	end
+	local static = StaticItem(itemID)
+	if static then
+		return static[7] == 1
+	end
+	local bindType = select(14, C_Item.GetItemInfo(itemID))
+	return BOUND_ON_PICKUP[bindType] == true
+end
+
 -- Cheapest known way to get one unit: returns price, "vendor" | "auction".
 function Prices:GetAcquireCost(itemID)
 	local vendor = self:GetVendorBuyPrice(itemID)

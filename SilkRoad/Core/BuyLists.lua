@@ -179,7 +179,10 @@ end
 -- Reagents a recipe needs for `crafts` crafts, all of them. raw = true
 -- lists the raw materials instead, for crafting every intermediate step
 -- yourself (see Recipes:Breakdown).
--- Returns { { itemID, quantity }, ... }, { itemID a merchant was seen selling, ... }.
+-- Soulbound reagents nobody sells (Skin of Shadow) are left out: they can't
+-- be bought, the player gets them themselves.
+-- Returns { { itemID, quantity }, ... }, { itemID a merchant was seen selling, ... },
+-- { soulbound itemID left out, ... }.
 function BuyLists:RecipeReagents(recipe, crafts, raw)
 	crafts = math.max(1, math.floor(tonumber(crafts) or 1))
 	local list = recipe.reagents or {}
@@ -187,22 +190,31 @@ function BuyLists:RecipeReagents(recipe, crafts, raw)
 		list = SR.Recipes:Breakdown(recipe, crafts)
 		crafts = 1 -- Breakdown's counts are for every craft already
 	end
-	local reagents, vendorSold = {}, {}
+	local reagents, vendorSold, bound = {}, {}, {}
 	for _, reagent in ipairs(list) do
-		reagents[#reagents + 1] = { itemID = reagent.itemID, quantity = reagent.count * crafts }
-		if SR.Prices:IsSoldByVendor(reagent.itemID) then -- seen at a merchant, not only in QuestieDB
-			vendorSold[#vendorSold + 1] = reagent.itemID
+		if SR.Prices:IsBound(reagent.itemID) and not SR.Prices:GetVendorBuyPrice(reagent.itemID) then
+			bound[#bound + 1] = reagent.itemID
+		else
+			reagents[#reagents + 1] = { itemID = reagent.itemID, quantity = reagent.count * crafts }
+			if SR.Prices:IsSoldByVendor(reagent.itemID) then -- seen at a merchant, not only in QuestieDB
+				vendorSold[#vendorSold + 1] = reagent.itemID
+			end
 		end
 	end
-	return reagents, vendorSold
+	return reagents, vendorSold, bound
 end
 
 -- Adds a recipe's reagents (raw = true: its raw materials) to a list;
 -- listID nil creates a new list named after the recipe. Returns the list,
--- how many reagents were added and the itemIDs among them that a vendor
--- also sells (often cheaper than the auction house).
+-- how many reagents were added, the itemIDs among them that a vendor
+-- also sells (often cheaper than the auction house) and the soulbound ones
+-- left out. When every reagent is soulbound nothing is added and no list is
+-- created (list nil).
 function BuyLists:AddRecipe(listID, recipe, crafts, raw)
-	local reagents, vendorSold = self:RecipeReagents(recipe, crafts, raw)
+	local reagents, vendorSold, bound = self:RecipeReagents(recipe, crafts, raw)
+	if #reagents == 0 then
+		return nil, 0, vendorSold, bound
+	end
 	local list = self:GetList(listID)
 	if not list then
 		local name = L["%s x%d"]:format(recipe.name or L["Recipe"], math.max(1, math.floor(tonumber(crafts) or 1)))
@@ -215,7 +227,7 @@ function BuyLists:AddRecipe(listID, recipe, crafts, raw)
 		self:AddItem(list.id, reagent.itemID, reagent.quantity, true)
 	end
 	Changed()
-	return list, #reagents, vendorSold
+	return list, #reagents, vendorSold, bound
 end
 
 ---------------------------------------------------------------------------
