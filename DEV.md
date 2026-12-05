@@ -72,7 +72,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Util.lua             formatting and item helpers
 │  ├─ Database.lua         saved variables, defaults, migrations, settings, data wipes, market keys
 │  ├─ Prices.lua           price layer with pluggable auction price providers; vendor prices
-│  ├─ Sources.lua          where recipes come from, vendors (QuestieDB)
+│  ├─ Sources.lua          where recipes come from, trainers, vendors (QuestieDB)
 │  ├─ Recipes.lua          all recipes, known recipes, favorites, recipe colours, costs, raw breakdown
 │  ├─ Planner.lua          levelling planner: cheapest route, steps, shopping list
 │  ├─ Gathering.lua        gathering guides: nodes, creature levels and zones per skill

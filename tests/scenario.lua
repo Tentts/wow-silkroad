@@ -292,7 +292,10 @@ local npcs = {
 	[3836] = { name = "Mountaineer Pebblebitty", spawns = { [17] = { { 50.0, 50.0 } } }, friendlyToFaction = "AH" },
 	[11350] = { name = "Gurubashi Axe Thrower", spawns = { [1977] = { { -1, -1 } } } }, -- Zul'Gurub only
 	[15263] = { name = "The Prophet Skeram", zoneID = 3428 }, -- Ahn'Qiraj, no spawns
+	[3363] = { name = "Magar", subName = "Tailoring Trainer", spawns = { [1637] = { { 63.0, 49.0 } } }, friendlyToFaction = "H" },
+	[1346] = { name = "Georgio Bolero", subName = "Artisan Tailor", spawns = { [1519] = { { 43.0, 73.0 } } }, friendlyToFaction = "A" },
 }
+local townsfolk = { professionTrainers = {} } -- Questie fills it on login
 rawset(_G, "LibQuestieDB", {
 	RequireContract = function(version) return version == 4 end,
 	Item = { Get = function(id, key)
@@ -310,6 +313,7 @@ rawset(_G, "LibQuestieDB", {
 	end,
 })
 rawset(_G, "QuestieLoader", { ImportModule = function(_, name)
+	if name == "Townsfolk" then return townsfolk end
 	assert(name == "ZoneDB", "unexpected Questie module")
 	return { GetUiMapIdByAreaId = function(_, areaID) return areaID == 1637 and 85 or nil end }
 end })
@@ -321,6 +325,24 @@ check(SR.Prices:GetVendorBuyPrice(2321) == SR.StaticData.items[2321][5] / SR.Sta
 	"vendor-sold reagents priced from the game data")
 check(select(2, SR.Prices:GetVendorBuyPrice(2321)) == "data", "and say where the price comes from")
 check(SR.Prices:GetVendorBuyPrice(2589) == nil, "items no vendor sells have no vendor price")
+
+step("recipes: profession trainers from Questie")
+local trainerRecipe
+for _, recipe in ipairs(SR.Recipes:GetRecipes(197)) do
+	if not recipe.recipeItem and not recipe.auto and not trainerRecipe then trainerRecipe = recipe end
+end
+check(SR.Sources:Summarize(trainerRecipe) == "Trainer", "before Questie lists the trainers, just 'Trainer'")
+townsfolk.professionTrainers[197] = { 1346, 3363 }
+check(SR.Sources:Summarize(trainerRecipe) == "Trainer: Magar (+1)", "then the profession's trainers, own faction first")
+local trainers = SR.Sources:GetRecipeSources(trainerRecipe)
+check(#trainers == 2 and trainers[1].kind == "trainer" and trainers[1].detail == "Tailoring Trainer"
+	and trainers[1].zone == "Orgrimmar" and trainers[2].hostile, "each with title, zone and faction")
+check(SR.Sources:CanWaypoint(trainers[1]), "and a waypoint")
+SR.SourcePopup:Show(trainerRecipe)
+check(#SilkRoadSourceFrame.Table.rows == 2 and SilkRoadSourceFrame.Table.rows[1].location == "Orgrimmar (63.0, 49.0)",
+	"the sources window lists them with coordinates")
+check(SilkRoadSourceFrame.Info:GetText():find(SR.L.SOURCE_TRAINERS_HINT, 1, true), "and says which trainers teach it")
+SilkRoadSourceFrame:Hide()
 
 step("recipes: obtained-at window and waypoints")
 for _, frame in ipairs(recipesPage.Table.ScrollBox.__active) do

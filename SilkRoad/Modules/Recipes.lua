@@ -175,6 +175,9 @@ local function ShowSourceTooltip(row, tooltip)
 	local kind = sources[1].kind
 	if kind == "trainer" then
 		tooltip:AddLine(L.SOURCE_TRAINER_HINT, 1, 0.82, 0, true)
+		if sources[1].name then
+			tooltip:AddLine(L["Click to see every trainer and set waypoints."], 0.4, 0.75, 1, true)
+		end
 	elseif kind == "auto" then
 		tooltip:AddLine(L.SOURCE_AUTO_HINT, 1, 0.82, 0, true)
 	else

@@ -107,6 +107,8 @@ local function InfoText(recipe, sources)
 		lines[#lines + 1] = L["Taught by %s"]:format(Util.ColorByQuality(item.name, item.quality))
 	elseif sources[1].kind == "auto" then
 		lines[#lines + 1] = L.SOURCE_AUTO_HINT
+	elseif sources[1].name then
+		lines[#lines + 1] = L.SOURCE_TRAINERS_HINT
 	else
 		lines[#lines + 1] = L.SOURCE_TRAINER_HINT
 	end

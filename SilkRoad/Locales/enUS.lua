@@ -40,6 +40,7 @@ L.OVERVIEW_GETTING_STARTED = table.concat({
 L.RECIPES_EMPTY_TITLE = "No recipes"
 L.RECIPES_EMPTY_BODY = "SilkRoad has no recipes for this profession in its game data."
 L.SOURCE_TRAINER_HINT = "Taught by profession trainers."
+L.SOURCE_TRAINERS_HINT = "Taught by every trainer of the profession, up to the rank each one trains (Journeyman, Expert, Artisan): which rank isn't in the game data."
 L.SOURCE_AUTO_HINT = "Learned automatically together with the profession."
 L.KNOWN_ONLY_TOOLTIP = "Only show recipes this character has learned. Available for professions this character has, once SilkRoad has read its recipes (from the spellbook, or by opening the profession window)."
 L.NO_QUESTIE_HINT = "Install Questie (with QuestieDB) to see which vendors, creatures and quests give recipe items, and where they are."

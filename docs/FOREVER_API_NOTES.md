@@ -163,6 +163,15 @@ The QuestieDB addon (Questie's data, with a Forever build) has a public API:
 `QuestieLoader:ImportModule("ZoneDB"):GetUiMapIdByAreaId(areaID)`. Zone names:
 `C_Map.GetAreaInfo(areaID)`.
 
+Which trainer teaches which recipe is server-side (Wowhead collects it); the client has
+no trainer tables. In Forever, as in Classic, every trainer of a profession teaches its
+recipes up to the rank it trains, and that rank isn't in any data either. Questie keeps
+the trainers per profession, with a Forever list (`Questie_Forever.toc` loads
+`Modules/QuestieMenu/ProfessionTrainers/*.lua`, `Questie.IsForever` branch, including
+Forever's new trainers): `QuestieLoader:ImportModule("Townsfolk").professionTrainers[skillLineID]`,
+NPC IDs, filled on login (empty before). It's internal to Questie, so SilkRoad reads it in
+a `pcall` and falls back to "Trainer".
+
 The Forever build (`QuestieDB_Forever.toc`: `X-Flavor: Forever`, contract 5, which still
 accepts consumers back to contract 1) is Classic Era data plus Forever corrections
 (`src/corrections/Forever/`). Questie treats Forever as Era content

@@ -56,7 +56,7 @@ Turn any recipe into a **buy list** and buy it item by item from the auction hou
   |---|---|
   | **Recipe** | The item made. Recipes you haven't learned are greyed out. |
   | **Level** | Skill needed to learn it, coloured like the profession window for your character (red: not yet, orange, yellow, green, grey). |
-  | **Obtained at** | Trainer, learned with the profession, or the vendor, drop, quest or container that gives the recipe. **Click** for every source with zone and coordinates. |
+  | **Obtained at** | The profession's trainers, learned with the profession, or the vendor, drop, quest or container that gives the recipe. **Click** for every source (every trainer of the profession, for trainer recipes) with zone and coordinates. |
   | **Cost** | Materials at the cheapest price per reagent, vendor or auction house. A lock before it means some reagents are soulbound (Skin of Shadow for the Persuader): nobody can sell them, so they count as 0 and you get them yourself. |
   | **Raw cost** | The same craft made from raw materials, crafting every intermediate yourself (a Medium Armor Kit for a Forceful one, Medium Leather from Light Leather). `-` when nothing in the recipe can be crafted. |
   | **AH price** / **Vendor price** | What the result sells for. |

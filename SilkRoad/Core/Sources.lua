@@ -8,6 +8,12 @@
 	from QuestieDB (the database addon behind Questie, its Forever build) when
 	it's installed. Without it, SilkRoad still names the recipe item.
 
+	Trainer recipes list every trainer of the profession: which trainer
+	teaches what is server-side too, but in Forever (as in Classic) every
+	trainer of a profession teaches its recipes, up to the rank it trains.
+	The trainers per profession are Questie's own list (its Townsfolk
+	module, internal to Questie, read with care); QuestieDB places them.
+
 	QuestieDB's Forever data is Classic Era data with Forever corrections, so
 	two things are adjusted here: creatures and objects found only in
 	instances Forever doesn't have (SR.ContentData.missingAreas: Zul'Gurub,
@@ -16,7 +22,8 @@
 
 	A source is a table:
 	  kind     "trainer" | "auto" | "vendor" | "drop" | "container" | "quest" | "item"
-	  name     NPC, object, quest or item name (nil for trainer/auto)
+	  name     NPC, object, quest or item name (nil for auto, and for
+	           trainer when the profession's trainers aren't known)
 	  detail   NPC title, e.g. "Tailoring Supplies"
 	  areaID   zone or dungeon; zone = its name
 	  x, y     coordinates in percent, when known
@@ -59,6 +66,21 @@ function Sources:ResetCache()
 	questie = nil
 	recipeSources = {}
 	vendorSold = {}
+end
+
+-- NPC IDs of the profession's trainers in Forever, from Questie's Townsfolk
+-- module (filled on login). nil when Questie isn't loaded or has no list yet.
+local function ProfessionTrainers(skillLine)
+	local loader = QuestieLoader
+	if not skillLine or not Questie() or type(loader) ~= "table" or type(loader.ImportModule) ~= "function" then
+		return nil
+	end
+	local ok, ids = pcall(function()
+		return loader:ImportModule("Townsfolk").professionTrainers[skillLine]
+	end)
+	if ok and type(ids) == "table" and #ids > 0 then
+		return ids
+	end
 end
 
 local function Get(entityName, id, key)
@@ -188,10 +210,16 @@ function Sources:GetRecipeSources(recipe)
 	end
 
 	local list = {}
+	local complete = true -- false: ask again later, Questie may not be ready yet
 	if recipe.auto then
 		list[1] = { kind = "auto" }
 	elseif not recipe.recipeItem then
-		list[1] = { kind = "trainer" }
+		AddAll(list, ProfessionTrainers(recipe.skillLine), nil, function(id) return NpcSource("trainer", id) end)
+		table.sort(list, FriendlyFirst)
+		if #list == 0 then
+			list[1] = { kind = "trainer" }
+			complete = not Questie()
+		end
 	else
 		local item = recipe.recipeItem
 		local vendors, drops, others = {}, {}, {}
@@ -213,7 +241,9 @@ function Sources:GetRecipeSources(recipe)
 			list[1] = { kind = "item", name = SR.Util.GetItemDisplay(item).name, itemID = item }
 		end
 	end
-	recipeSources[recipe.id] = list
+	if complete then
+		recipeSources[recipe.id] = list
+	end
 	return list
 end
 
@@ -235,7 +265,12 @@ function Sources:Summarize(recipe)
 	if first.kind == "auto" then
 		return L["Learned with the profession"]
 	elseif first.kind == "trainer" then
-		return L["Trainer"]
+		if not first.name then
+			return L["Trainer"]
+		end
+		local trainers = CountKind(list, "trainer")
+		local text = L["Trainer: %s"]:format(first.name)
+		return trainers > 1 and (text .. " " .. L["(+%d)"]:format(trainers - 1)) or text
 	elseif first.kind == "item" then
 		return L["Recipe: %s"]:format(first.name or "?")
 	end
