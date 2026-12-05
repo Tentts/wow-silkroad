@@ -1,12 +1,19 @@
-# SilkRoad 0.7.8
+# SilkRoad 0.7.9
 
-## Changed
+## New
 
-- **Recipes with soulbound reagents now have a cost.** Reagents that bind when picked up
-  and that no vendor sells (Skin of Shadow for the Persuader, Blood of Heroes, Demonic
-  Rune...) can't be bought, so they now count as 0. Before, those recipes showed no Cost,
-  Raw cost or profit at all. A lock before the cost marks these recipes; the recipe's
-  tooltip and the prices panel in the professions window say the soulbound materials
-  count as 0 and that you get them yourself.
-- **Buy lists leave soulbound reagents out**, since they can't be bought, and chat names
-  them.
+- **See which trainers teach a recipe.** Trainer recipes now show a trainer's name in
+  "Obtained at" (your faction's first, "+N" for the others). Click it for every trainer of
+  the profession, with zone and coordinates, and click one to set a waypoint. Every trainer
+  of a profession teaches its recipes up to the rank they train. Needs Questie.
+
+## Fixed
+
+- **Missing recipes are back.** Recipes whose crafted item comes from the server, such as
+  Demon Forged Breastplate, were missing from the recipe list. They're all listed now.
+- **Only recipes that exist in WoW Forever.** Season of Discovery recipes and Classic
+  recipes Forever removed (such as Thorium Greatsword) are no longer listed.
+- **No more sources from places Forever doesn't have.** Recipe drops from Zul'Gurub,
+  Ahn'Qiraj and Naxxramas creatures are no longer shown.
+- **More accurate waypoints** in zones Forever redrew (Mulgore, Eastern Plaguelands,
+  Redridge Mountains, Stormwind City).
