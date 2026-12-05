@@ -44,8 +44,9 @@ Turn any recipe into a **buy list** and buy it item by item from the auction hou
 ### Recipes for every profession
 
 - **All 12 professions**, from Alchemy to Tailoring, including Mining smelts, Cooking,
-  First Aid and Forever's new crafts. That's **2,362 recipes**, generated from the
-  game's own data.
+  First Aid and Forever's new crafts. That's **2,137 recipes**, generated from WoW
+  Forever's own game data, and only what Forever has: no Classic or Season of Discovery
+  leftovers.
 - Browse professions your character **doesn't have** as well as the ones it does.
 - **Known recipes** are read from your spellbook automatically. A **Known only** filter
   hides the rest.
@@ -183,7 +184,7 @@ worked out from current prices instead of a fixed guide.
 | | |
 |---|---|
 | **Game** | World of Warcraft: Forever |
-| **Recommended** | [Questie](https://www.curseforge.com/wow/addons/questie) with its QuestieDB data addon. It provides where recipes are sold or dropped, and which reagents vendors sell. |
+| **Recommended** | [Questie](https://www.curseforge.com/wow/addons/questie) with its QuestieDB data addon. It provides where recipes are sold or dropped, and which reagents vendors sell (its Forever build; sources in instances Forever doesn't have, such as Zul'Gurub and Ahn'Qiraj, are left out). |
 | **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator): its prices are used as an extra source. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides. |
 
 SilkRoad works on its own; the optional addons only add information.

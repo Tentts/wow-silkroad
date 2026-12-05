@@ -134,14 +134,19 @@ User-Agent. `tools/generate_data.py` uses them; findings:
   to the item via `ItemXItemEffect` (`ItemEffect` has no item column in this build).
 - `SpellEffect` effect 24 = create item (`EffectItemType`, quantity in
   `EffectBasePointsF`); effect 53 = enchant item. Reagents: `SpellReagents`.
-- The tables still contain Season of Discovery recipes (spell IDs 100000-999999),
-  many making items that no longer exist. Forever re-created what it kept with IDs
-  above 1,000,000, so drop that range and recipes whose product isn't in the `Item` table.
-- **`ItemSparse` doesn't have every item.** About 400 items the recipes use (Demon Forged
-  Breastplate, AQ and Naxxramas gear, many of Forever's own crafts and their patterns)
-  are in `Item` but not in `ItemSparse`, in no build: the server sends their details
-  when the client needs them. Checking products against `ItemSparse` dropped 233 real
-  recipes (up to 0.7.8). Their names, quality and prices come from `C_Item.GetItemInfo` at
+- The tables still contain Season of Discovery recipes: spell IDs 100000-999999, and
+  later ones above 1,000,000 filed under a `TradeSkillCategory` named "SEASON OF
+  DISCOVERY" (one per profession: Obsidian, Scarlet, Tinkerbox, Librams...; 159
+  recipes). Forever's own new recipes also have IDs above 1,000,000 but sit in the normal
+  categories. Drop both, and recipes whose product isn't in the `Item` table.
+- The tables also keep Classic recipes Forever removed. Their teaching items (plans,
+  patterns) are missing from `ItemSparse`: Thorium Greatsword, the Gnomish and Goblin
+  engineering schematics, Onyxia, AQ and Naxxramas patterns (66 recipes in build 71309).
+  A recipe only items teach, none of them in `ItemSparse`, can't be learned in Forever.
+- **`ItemSparse` doesn't have every item.** Items in `Item` but not in `ItemSparse` are
+  either removed from Forever (see above) or sent by the server when the client needs
+  them: Demon Forged Breastplate's product, whose plans are in `ItemSparse`. Checking
+  products against `ItemSparse` dropped real recipes (up to 0.7.8). Their names, quality and prices come from `C_Item.GetItemInfo` at
   runtime (after `GET_ITEM_INFO_RECEIVED`); `C_Item.GetItemIconByID` works at once.
 - `ItemSparse.BuyPrice` is the merchant price for `VendorStackCount` items; every item
   has one, so it only means something for items vendors actually sell.
@@ -157,6 +162,18 @@ The QuestieDB addon (Questie's data, with a Forever build) has a public API:
 (`"A"`, `"H"`, `"AH"`). Area → map ID for waypoints is Questie's internal
 `QuestieLoader:ImportModule("ZoneDB"):GetUiMapIdByAreaId(areaID)`. Zone names:
 `C_Map.GetAreaInfo(areaID)`.
+
+The Forever build (`QuestieDB_Forever.toc`: `X-Flavor: Forever`, contract 5, which still
+accepts consumers back to contract 1) is Classic Era data plus Forever corrections
+(`src/corrections/Forever/`). Questie treats Forever as Era content
+(`Expansions.lua`: project 18 → Era) and applies no content phase to it, so item drops
+still list Zul'Gurub (area 1977), Ruins and Temple of Ahn'Qiraj (3429, 3428) and
+Naxxramas (3456) creatures. Forever's client still has those maps (`Map` table) and their
+items, so nothing in the game data says they're missing: SilkRoad keeps the list by hand
+(`Data/Forever/Content.lua`). Instance creatures spawn at `{ -1, -1 }` in their instance's
+area. Coordinates are Era's: `LibQuestieDB.EraToForever(areaID, x, y)` converts them for
+the zones Forever redrew (Mulgore, Eastern Plaguelands, Redridge Mountains, Stormwind
+City); it's never applied to reads automatically.
 
 ### Known recipes
 

@@ -290,17 +290,24 @@ local npcs = {
 	[3364] = { name = "Borya", subName = "Tailoring Supplies", spawns = { [1637] = { { 63.0, 51.0 } } }, friendlyToFaction = "H" },
 	[1347] = { name = "Alexandra Bolero", subName = "Tailoring Supplies", spawns = { [1519] = { { 43.0, 74.0 } } }, friendlyToFaction = "A" },
 	[3836] = { name = "Mountaineer Pebblebitty", spawns = { [17] = { { 50.0, 50.0 } } }, friendlyToFaction = "AH" },
+	[11350] = { name = "Gurubashi Axe Thrower", spawns = { [1977] = { { -1, -1 } } } }, -- Zul'Gurub only
+	[15263] = { name = "The Prophet Skeram", zoneID = 3428 }, -- Ahn'Qiraj, no spawns
 }
 rawset(_G, "LibQuestieDB", {
 	RequireContract = function(version) return version == 4 end,
 	Item = { Get = function(id, key)
 		if id == recipeItem and key == "vendors" then return { 1347, 3364 } end
-		if id == recipeItem and key == "npcDrops" then return { 3836 } end
+		if id == recipeItem and key == "npcDrops" then return { 11350, 3836, 15263 } end
 		if id == 2321 and key == "vendors" then return { 3364 } end -- Fine Thread
 	end },
 	Npc = { Get = function(id, key) return npcs[id] and npcs[id][key] end },
 	Quest = { Get = function() return nil end },
 	Object = { Get = function() return nil end },
+	-- QuestieDB's coordinates are Classic Era's; Forever redrew Stormwind City.
+	EraToForever = function(areaID, x, y)
+		if areaID == 1519 then return x * 0.5 + 10, y * 0.5 + 20 end
+		return x, y
+	end,
 })
 rawset(_G, "QuestieLoader", { ImportModule = function(_, name)
 	assert(name == "ZoneDB", "unexpected Questie module")
@@ -327,7 +334,9 @@ local sourceRows = popup.Table.rows
 check(#sourceRows == 3 and sourceRows[1].source.name == "Borya", "every source listed, friendly vendors first")
 check(sourceRows[1].location == "Orgrimmar (63.0, 51.0)", "zone and coordinates")
 check(sourceRows[2].source.hostile, "other-faction vendor flagged")
+check(sourceRows[2].location == "Stormwind City (31.5, 57.0)", "Classic coordinates converted to Forever's")
 check(sourceRows[3].kindLabel == "Drop" and sourceRows[3].location == "The Barrens (50.0, 50.0)", "drops listed too")
+check(sourceRows[4] == nil, "but not creatures of instances Forever doesn't have (Zul'Gurub, Ahn'Qiraj)")
 M.Click(popup.Table.ScrollBox.__active[1])
 local waypoint = M.waypoints[#M.waypoints]
 check(waypoint and waypoint.uiMapID == 85 and math.abs(waypoint.x - 0.63) < 1e-9, "clicking a source sets a waypoint")
@@ -571,8 +580,17 @@ do
 	local breastplate = SR.Recipes:GetRecipe(16667)
 	check(breastplate and breastplate.product == 12628 and breastplate.recipeItem == 12696 and serverItem[12628]
 		and not data.items[12628], "Demon Forged Breastplate is in the index, though its item comes from the server")
-	check(SR.Recipes:GetRecipe(1224631) ~= nil and SR.Recipes:GetRecipe(1294289) ~= nil,
-		"so are Forever's own crafts (Scarlet Soldier's Helmet, Centaur Hoofwarmers)")
+	check(SR.Recipes:GetRecipe(1292948) ~= nil and SR.Recipes:GetRecipe(1294289) ~= nil,
+		"so are Forever's own crafts (Justice Greaves, Centaur Hoofwarmers)")
+	-- Only what Forever has: the client's leftover Classic and Season of Discovery rows are dropped.
+	check(SR.Recipes:GetRecipe(16960) == nil, "no Thorium Greatsword: Forever removed its plans, so nothing teaches it")
+	check(SR.Recipes:GetRecipe(1224631) == nil and SR.Recipes:GetRecipe(1213492) == nil,
+		"no Season of Discovery recipes (Scarlet Soldier's Helmet, Obsidian Reaver)")
+	local blacksmithing = 0
+	for _, row in pairs(data.recipes) do
+		if row[1] == 164 then blacksmithing = blacksmithing + 1 end
+	end
+	check(blacksmithing == 423, "Blacksmithing has the 423 recipes of Forever's build 1.60.1.71309")
 	M.items[12628] = { name = "Demon Forged Breastplate", quality = 3, icon = 132637, sellPrice = 20000 }
 	M.pendingItems[12628] = true
 	check(SR.Util.GetItemDisplay(12628).loading, "its name is asked from the client")

@@ -10,6 +10,7 @@ Output: SilkRoad/Data/<Flavor>/Recipes.lua, loaded only on that client.
 What comes from where:
   SkillLine          professions (names, icons)
   SkillLineAbility   recipe spells per profession, skill-up colours, auto-learned flag
+  TradeSkillCategory recipe categories: Season of Discovery recipes are in their own
   SpellName          recipe names
   SpellEffect        product item and quantity (effect 24 = create item)
   SpellReagents      reagents and counts
@@ -24,6 +25,14 @@ their details from the server when it needs them (many of Forever's own
 crafts, AQ and Naxxramas gear, Demon Forged Breastplate). Their recipes are
 kept; those items get no row in `items` (SilkRoad asks the client for their
 name, quality and prices) and are listed in `serverItems` instead.
+
+Forever's client still has rows for content the game doesn't have, and
+those are dropped:
+  * Season of Discovery recipes: spell IDs 100000-999999, and later ones
+    (IDs above 1,000,000, like Forever's own) filed under a "SEASON OF
+    DISCOVERY" category;
+  * recipes only items teach when none of those items is in ItemSparse
+    (Thorium Greatsword: Forever removed the plans, so nothing teaches it).
 
 Where recipes are obtained (vendors, drops, quests) is server-side data and
 isn't in the client tables; SilkRoad reads it at runtime from QuestieDB.
@@ -41,7 +50,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FLAVORS = {
     # flavor: (default build, data folder, recipe spell IDs to drop)
     # Forever's client tables still contain Season of Discovery recipes (spell
-    # IDs 100000-999999); Forever re-created the ones it kept under new IDs.
+    # IDs 100000-999999, and later ones above 1,000,000 under a Season of
+    # Discovery category, see EXCLUDED_CATEGORY_NAME).
     "forever": ("1.60.1.71309", "Forever", range(100000, 1000000)),
 }
 
@@ -49,6 +59,8 @@ FLAVORS = {
 # poisons (category 9) are a class skill, not a profession.
 PROFESSION_CATEGORIES = {"11": "primary", "9": "secondary"}
 EXCLUDED_SKILL_LINES = {40}  # Poisons
+# TradeSkillCategory name (any level) of the Season of Discovery recipes.
+EXCLUDED_CATEGORY_NAME = "season of discovery"
 
 CREATE_ITEM, ENCHANT_ITEM = "24", "53"
 TEACHES_SPELL_TRIGGER = "6"
@@ -66,7 +78,7 @@ def is_placeholder(name):
 
 
 TABLES = ["SkillLine", "SkillLineAbility", "SpellName", "SpellEffect", "SpellReagents",
-          "ItemXItemEffect", "ItemEffect", "ItemSparse", "Item"]
+          "ItemXItemEffect", "ItemEffect", "ItemSparse", "Item", "TradeSkillCategory"]
 
 
 def fetch(build, table, cache):
@@ -116,6 +128,17 @@ def build_data(build, cache, excluded_spells):
         if effect and effect["TriggerType"] == TEACHES_SPELL_TRIGGER and item_id in known_items:
             recipe_items[int(effect["SpellID"])].append(item_id)
 
+    # Recipe categories that belong to Season of Discovery, at any level.
+    category_rows = {int(r["ID"]): r for r in t["TradeSkillCategory"]}
+
+    def excluded_category(category_id, depth=0):
+        row = category_rows.get(category_id)
+        if row is None or depth > 8:
+            return False
+        if EXCLUDED_CATEGORY_NAME in row["Name_lang"].lower():
+            return True
+        return excluded_category(int(row["ParentTradeSkillCategoryID"] or 0), depth + 1)
+
     professions = {}
     for r in t["SkillLine"]:
         skill_id = int(r["ID"])
@@ -131,6 +154,12 @@ def build_data(build, cache, excluded_spells):
         skill_id, spell = int(ability["SkillLine"]), int(ability["Spell"])
         if skill_id not in professions or spell in excluded_spells or spell not in reagents:
             continue
+        if excluded_category(int(ability["TradeSkillCategoryID"] or 0)):
+            continue  # Season of Discovery
+        taught_by = recipe_items.get(spell, [])
+        if taught_by and not any(i in item_sparse for i in taught_by):
+            continue  # only items Forever removed teach it: nothing can
+
         spell_effects = effects.get(spell, [])
         create = next((e for e in spell_effects if e["Effect"] == CREATE_ITEM), None)
         enchant = any(e["Effect"] == ENCHANT_ITEM for e in spell_effects)
@@ -154,7 +183,7 @@ def build_data(build, cache, excluded_spells):
             if not reagent_list:
                 continue
             # Prefer recipe items with full data (name, price, required skill).
-            taught_by = sorted(recipe_items.get(spell, []), key=lambda i: (i not in item_sparse, i))
+            taught_by = sorted(taught_by, key=lambda i: (i not in item_sparse, i))
             recipe_item = taught_by[0] if taught_by else None
             yellow, gray = int(ability["TrivialSkillLineRankLow"]), int(ability["TrivialSkillLineRankHigh"])
             if recipe_item in item_sparse and int(item_sparse[recipe_item]["RequiredSkillRank"]) > 0:

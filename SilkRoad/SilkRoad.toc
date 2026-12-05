@@ -28,6 +28,7 @@ Core\Init.lua
 Game\Forever.lua
 Data\Forever\Recipes.lua
 Data\Forever\Gathering.lua
+Data\Forever\Content.lua
 
 # Core services (version-agnostic)
 Core\Util.lua

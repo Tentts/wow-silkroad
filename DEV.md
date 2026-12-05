@@ -84,7 +84,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ ItemSearch.lua       item name search for suggestion lists
 │  └─ BagSpace.lua         full bags while looting: which bag items are worth less
 ├─ Game/Forever.lua        SR.Game: every Forever-specific API call (see its header)
-├─ Data/Forever/           Recipes.lua (generated recipes and items), Gathering.lua (hand-kept facts)
+├─ Data/Forever/           Recipes.lua (generated recipes and items), Gathering.lua and Content.lua (hand-kept facts)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
 │  ├─ DataTable.lua        the sortable, virtualised table
@@ -200,8 +200,14 @@ and the items they use (name, quality, icon, vendor prices, and whether they're 
 on pickup, so they can't be sold at the auction house). Some items are only in the `Item`
 table: the server sends their details to the client. Their recipes are kept, and those
 items are listed in `serverItems` without a row; SilkRoad asks the client for their names
-and prices. Where recipe items are sold or
-dropped isn't in the client tables; SilkRoad reads that from QuestieDB at runtime. Trainer
+and prices. Only what Forever has is kept: the client still has
+Season of Discovery recipes (dropped by spell ID range and by their "SEASON OF DISCOVERY"
+category) and Classic recipes whose teaching items Forever removed (dropped when no item
+that teaches them is in `ItemSparse`). Where recipe items are sold or dropped isn't in the
+client tables; SilkRoad reads that from QuestieDB's Forever build at runtime. That build is
+Classic Era data with Forever corrections, so `Core/Sources.lua` leaves out creatures and
+objects found only in instances Forever doesn't have (`Data/Forever/Content.lua`, kept by
+hand) and converts coordinates with `LibQuestieDB.EraToForever`. Trainer
 recipes have no learn level in the tables (estimated, shown with `~`), and the colours the
 professions window shows correct the thresholds at runtime.
 

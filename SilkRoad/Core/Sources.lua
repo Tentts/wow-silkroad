@@ -5,8 +5,14 @@
 
 	The client's data only says whether a recipe is taught by a recipe item.
 	Who sells or drops that item is server-side knowledge, read at runtime
-	from QuestieDB (the database addon behind Questie) when it's installed.
-	Without it, SilkRoad still names the recipe item.
+	from QuestieDB (the database addon behind Questie, its Forever build) when
+	it's installed. Without it, SilkRoad still names the recipe item.
+
+	QuestieDB's Forever data is Classic Era data with Forever corrections, so
+	two things are adjusted here: creatures and objects found only in
+	instances Forever doesn't have (SR.ContentData.missingAreas: Zul'Gurub,
+	Ahn'Qiraj...) are left out, and coordinates go through QuestieDB's own
+	EraToForever, for the zones Forever redrew.
 
 	A source is a table:
 	  kind     "trainer" | "auto" | "vendor" | "drop" | "container" | "quest" | "item"
@@ -75,19 +81,46 @@ local function IsHostile(npcID)
 	return type(friendly) == "string" and mine ~= nil and not friendly:find(mine, 1, true)
 end
 
--- First spawn point: areaID, x, y. Questie stores spawns as
--- { [areaID] = { { x, y }, ... } } with coordinates in percent.
-local function FirstSpawn(spawns, fallbackArea)
-	if type(spawns) == "table" then
-		for areaID, points in pairs(spawns) do
-			local point = type(points) == "table" and points[1]
-			if type(point) == "table" then
-				return areaID, point[1], point[2]
-			end
-			return areaID
+local function InForever(areaID)
+	local data = SR.ContentData
+	return not (areaID and data and data.missingAreas[areaID])
+end
+
+-- Era coordinates (percent) to Forever's, for the zones Forever redrew.
+local function ToForever(areaID, x, y)
+	local lib = Questie()
+	if x and y and lib and type(lib.EraToForever) == "function" then
+		local ok, fx, fy = pcall(lib.EraToForever, areaID, x, y)
+		if ok and type(fx) == "number" and type(fy) == "number" then
+			return fx, fy
 		end
 	end
-	return fallbackArea
+	return x, y
+end
+
+-- First spawn point in Forever: areaID, x, y. Questie stores spawns as
+-- { [areaID] = { { x, y }, ... } } with coordinates in percent. Returns
+-- nothing when every spawn is in an instance Forever doesn't have.
+local function FirstSpawn(spawns, fallbackArea)
+	if type(spawns) == "table" and next(spawns) ~= nil then
+		local best
+		for areaID in pairs(spawns) do
+			if InForever(areaID) and (not best or areaID < best) then
+				best = areaID -- lowest ID, so the pick doesn't depend on table order
+			end
+		end
+		if not best then
+			return nil
+		end
+		local point = type(spawns[best]) == "table" and spawns[best][1]
+		if type(point) == "table" and point[1] and point[1] >= 0 then
+			return best, ToForever(best, point[1], point[2])
+		end
+		return best
+	end
+	if InForever(fallbackArea) then
+		return fallbackArea or false
+	end
 end
 
 local function NpcSource(kind, npcID)
@@ -96,6 +129,10 @@ local function NpcSource(kind, npcID)
 		return nil
 	end
 	local areaID, x, y = FirstSpawn(Get("Npc", npcID, "spawns"), Get("Npc", npcID, "zoneID"))
+	if areaID == nil then
+		return nil -- only in instances Forever doesn't have
+	end
+	areaID = areaID or nil
 	return {
 		kind = kind, npcID = npcID, name = name, detail = Get("Npc", npcID, "subName"),
 		areaID = areaID, zone = SR.Game.GetAreaName(areaID), x = x, y = y,
@@ -109,6 +146,10 @@ local function ObjectSource(objectID)
 		return nil
 	end
 	local areaID, x, y = FirstSpawn(Get("Object", objectID, "spawns"), Get("Object", objectID, "zoneID"))
+	if areaID == nil then
+		return nil
+	end
+	areaID = areaID or nil
 	return { kind = "container", name = name, areaID = areaID, zone = SR.Game.GetAreaName(areaID), x = x, y = y }
 end
 

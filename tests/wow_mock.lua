@@ -1251,7 +1251,7 @@ define("C_MerchantFrame", {
 	end,
 })
 
-M.areas = { [1637] = "Orgrimmar", [17] = "The Barrens", [209] = "Shadowfang Keep" }
+M.areas = { [1637] = "Orgrimmar", [17] = "The Barrens", [209] = "Shadowfang Keep", [1519] = "Stormwind City" }
 M.waypoints = {}
 define("C_Map", {
 	GetAreaInfo = function(areaID) return M.areas[areaID] end,

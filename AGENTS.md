@@ -71,7 +71,7 @@ auction house's prices are more than 3 hours old, or when it has none but others
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
-  Data/Forever/    Recipes.lua (generated, don't edit by hand), Gathering.lua (hand-kept facts)
+  Data/Forever/    Recipes.lua (generated, don't edit by hand), Gathering.lua and Content.lua (hand-kept facts)
   UI/              window, DataTable, Widgets, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
@@ -188,11 +188,18 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   per auction house through `SR.Game.GetAuctionHouseKey()` / `SR.DB:GetMarketKey()`.
 - **Merchants and QuestieDB:** limited-stock offers (`numAvailable >= 0`) aren't vendor
   items; QuestieDB lists them as vendors anyway, so it can't decide "sold by vendors".
-- **`ItemSparse` lacks server-sent items:** about 400 items recipes use exist only in the
-  `Item` table (the server sends their details). Filtering recipes by `ItemSparse` dropped
-  233 real ones (Demon Forged Breastplate). Those items have no row in
-  `SR.StaticData.items` (they're in `serverItems`): always allow for a missing row and fall
-  back to the client (`Util.GetItemDisplay`, `Prices`).
+- **`ItemSparse` lacks some items:** items only in the `Item` table are either sent by the
+  server (Demon Forged Breastplate's product) or removed from Forever (Thorium Greatsword's
+  plans). A recipe is kept when a trainer or an `ItemSparse` item teaches it, whatever its
+  product; products and reagents without a row are in `serverItems`, so always allow for a
+  missing `SR.StaticData.items` row and fall back to the client (`Util.GetItemDisplay`,
+  `Prices`).
+- **Forever data only:** Forever's client tables still carry Classic and Season of
+  Discovery rows (the generator drops Season of Discovery categories and recipes only
+  removed items teach). QuestieDB's Forever build is Classic Era data with Forever
+  corrections: its drops still list Zul'Gurub and Ahn'Qiraj creatures, and the client keeps
+  those maps, so `Data/Forever/Content.lua` lists the instances Forever doesn't have and
+  `Sources` skips them; coordinates go through `LibQuestieDB.EraToForever`.
 - **Local tables in tests:** `local market = SR.DB:GetMarket()` captured early goes stale
   after a data wipe replaces the table; fetch it again inside each test step.
 - **Writing Python edit scripts in bash heredocs:** long heredocs with quotes can break the
