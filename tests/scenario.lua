@@ -966,6 +966,26 @@ check(guidePage.SkillLabel:GetText() == "Skill 90, plan up to", "re-plans when t
 check(guidePage.plan.from == 90, "plan starts at the new skill")
 M.professions[1][3] = 75
 SR.DB.settings.guide.target = nil
+
+local function TrainRowNames()
+	local names = {}
+	for _, row in ipairs(guidePage.Steps.rows) do
+		if row.step.milestone then names[#names + 1] = row.name end
+	end
+	return table.concat(names, ",")
+end
+M.professions[1][3], M.professions[1][4] = 150, 150 -- at the cap, Expert not trained
+M.FireEvent("SKILL_LINES_CHANGED")
+M.RunTimers()
+check(TrainRowNames() == "Train Expert Tailoring,Train Artisan Tailoring",
+	"at exactly the cap (150/150) the next rank's training row is still shown")
+M.professions[1][4] = 225 -- Expert trained
+M.FireEvent("SKILL_LINES_CHANGED")
+M.RunTimers()
+check(TrainRowNames() == "Train Artisan Tailoring", "once trained (150/225) the row goes")
+M.professions[1][3], M.professions[1][4] = 75, 150
+M.FireEvent("SKILL_LINES_CHANGED")
+M.RunTimers()
 M.bags[2589] = nil
 
 step("gathering guides")

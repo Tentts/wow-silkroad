@@ -338,13 +338,14 @@ end
 
 -- "Train <rank>" rows: every rank between the plan's start and target that
 -- the character hasn't trained yet (its current cap is profession.maxRank).
--- Sorted just before the steps at the skill where it can be learned.
+-- Sorted just before the steps at the skill where it can be learned. A skill
+-- exactly at the cap still needs the row: that's when the trainer teaches it.
 function Page:MilestoneRows(profession, from, to)
 	local ranks = SR.GatheringData and SR.GatheringData.ranks or {}
 	local rows = {}
 	for _, rank in ipairs(ranks) do
 		local trained = profession.learned and (profession.maxRank or 0) > rank.cap
-		if not trained and rank.cap > from and rank.cap < to then
+		if not trained and rank.cap >= from and rank.cap < to then
 			local at = math.max(rank.learnAt, from)
 			local name = L["Train %s %s"]:format(RANK_NAMES[rank.name] or rank.name, profession.name)
 			local note = rank.learnAt < rank.cap
