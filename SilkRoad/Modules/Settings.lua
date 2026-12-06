@@ -124,8 +124,18 @@ function Page:BuildGeneral(parent)
 	local tooltipNote = Note(parent, L.TOOLTIP_MODE_NOTE, tooltipLabel)
 	tooltipNote:SetPoint("TOPLEFT", tooltipLabel, "BOTTOMLEFT", 0, -12)
 
+	local dataAge = self:Track(Widgets.CreateCheckbox(parent, L["Show how old tooltip prices are"],
+		L.TOOLTIP_DATA_AGE_TOOLTIP,
+		function()
+			return SR:GetSetting("tooltipDataAge")
+		end,
+		function(checked)
+			SR:SetSetting("tooltipDataAge", checked)
+		end))
+	dataAge:SetPoint("TOPLEFT", tooltipNote, "BOTTOMLEFT", -6, -6)
+
 	local recipesLabel = Widgets.CreateLabel(parent, L["Recipes in item tooltips"], "GameFontHighlight")
-	recipesLabel:SetPoint("TOPLEFT", tooltipNote, "BOTTOMLEFT", 0, -16)
+	recipesLabel:SetPoint("TOPLEFT", dataAge, "BOTTOMLEFT", 6, -8)
 	local tooltipRecipes = self:Track(Widgets.CreateDropdown(parent, 220, {
 		{ value = "off", label = L["Off"] },
 		{ value = "favorites", label = L["Favorites only"] },

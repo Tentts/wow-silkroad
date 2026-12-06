@@ -123,7 +123,8 @@ function Util.FormatNumber(value)
 	return BreakUpLargeNumbers(value or 0)
 end
 
-function Util.TimeAgo(timestamp)
+-- detailed: between 1 and 2 hours, the minutes too ("1 h 20 min ago").
+function Util.TimeAgo(timestamp, detailed)
 	if not timestamp then
 		return L["Never"]
 	end
@@ -132,6 +133,8 @@ function Util.TimeAgo(timestamp)
 		return L["Just now"]
 	elseif seconds < 3600 then
 		return L["%d min ago"]:format(math.floor(seconds / 60))
+	elseif detailed and seconds < 7200 and math.floor(seconds % 3600 / 60) > 0 then
+		return L["%d h %d min ago"]:format(1, math.floor(seconds % 3600 / 60))
 	elseif seconds < 86400 then
 		return L["%d h ago"]:format(math.floor(seconds / 3600))
 	end

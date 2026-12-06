@@ -88,6 +88,26 @@ function Prices:GetAuctionPrice(itemID)
 	return nil
 end
 
+-- How old the auction price GetAuctionPrice gives is: the time it was seen
+-- when the source knows it (SilkRoad's scans), else the source's own text
+-- (Auctionator only says how many days). Returns seenTime, ageText.
+function Prices:GetAuctionPriceAge(itemID)
+	local price, providerID = self:GetAuctionPrice(itemID)
+	local provider = price and providers[providerID]
+	if not provider then
+		return nil
+	end
+	if provider.GetSeenTime then
+		local seen = provider:GetSeenTime(itemID)
+		if seen then
+			return seen
+		end
+	end
+	if provider.GetAgeText then
+		return nil, provider:GetAgeText(itemID)
+	end
+end
+
 function Prices:GetAuctionCut()
 	return (SR:GetSetting("auctionCutPercent") or 0) / 100
 end
@@ -214,6 +234,10 @@ Prices:RegisterProvider({
 	GetPrice = function(_, itemID)
 		local entry = SR.DB:GetMarket().auction[itemID]
 		return entry and entry.price or nil
+	end,
+	GetSeenTime = function(_, itemID)
+		local entry = SR.DB:GetMarket().auction[itemID]
+		return entry and entry.seen
 	end,
 	GetAgeText = function(_, itemID)
 		local entry = SR.DB:GetMarket().auction[itemID]

@@ -76,6 +76,7 @@ L.TOOLTIP_MODE_TOOLTIP = "Adds what a vendor pays and the lowest auction price t
 L.LOOT_SPACE_TOOLTIP = "When looting fails because your bags are full, the cheapest stacks in your bags worth less than the loot glow red for a few seconds, and chat lists them. Value is the best of what a vendor pays and the auction price after the cut, for the whole stack. Items without a known value are never suggested."
 L.PROFESSION_PRICES_TOOLTIP = "Shows, under the reagents of the recipe open in the game's professions window, what its materials cost at the cheapest price, the raw cost of crafting every step, and what the result sells for on the auction house and to a vendor, with both profits."
 L.TOOLTIP_RECIPES_TOOLTIP = "Lists the recipes that use the item as a reagent, under its prices: only your favorites (marked from a recipe's right-click menu), the recipes this character has learned plus favorites, or every recipe. Favorites are starred and come first."
+L.TOOLTIP_DATA_AGE_TOOLTIP = "Adds a last line to SilkRoad's part of item tooltips saying how long ago the auction price was collected: minutes, then hours (with minutes up to 2 hours). With Auctionator's prices, only the day is known."
 L.TOOLTIP_MODE_NOTE = "Holding Shift over a stack swaps between one item and the whole stack."
 
 L.GUIDE_DESC = "How to level a profession from your skill: the cheapest crafts at current prices, or what to gather and where."

@@ -157,6 +157,9 @@ worked out from current prices instead of a fixed guide.
 - **Which recipes use an item**: tooltips list the recipes that need it as a reagent, with
   their profession. Choose in Settings: your **favorites** only, **learned** recipes and
   favorites (the default), **all** recipes, or off. Favorites are starred and listed first.
+- **How old the auction price is** (optional, in Settings): a last tooltip line such as
+  *25 min ago*, *1 h 20 min ago* or *3 h ago* (minutes only up to 2 hours). With
+  Auctionator's prices it shows the day Auctionator saw them.
 - **In the game's professions window**, under the reagents of the recipe you open: what the
   materials cost at the cheapest price, the raw cost of crafting every step, what the result
   sells for on the auction house (after the cut) and to a vendor, and both profits. Can be

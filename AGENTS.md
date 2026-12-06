@@ -48,7 +48,9 @@ merchant was seen selling.
 
 Item tooltips (`UI/Tooltip.lua`): vendor and auction prices (mode: off, single, stack,
 both; Shift swaps single and stack) and the recipes that use the item (mode: off,
-favorites, learned, all). Favorites are the game's own profession favorites
+favorites, learned, all), plus an optional last line with the auction price's age
+(`tooltipDataAge`, off by default; `Prices:GetAuctionPriceAge`, `Util.TimeAgo(t, true)`
+shows minutes between 1 and 2 hours). Favorites are the game's own profession favorites
 (`C_TradeSkillUI.IsRecipeFavorite`, learned recipes only), kept in step both ways, plus
 SilkRoad's own for unlearned recipes, in `SilkRoadDB.favoriteRecipes`.
 

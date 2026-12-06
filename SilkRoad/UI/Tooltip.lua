@@ -11,6 +11,9 @@
 	Below the prices, the recipes that use the item as a reagent: favorites
 	only, learned ones, all, or none (Settings > General), at most
 	MAX_RECIPE_LINES of them, favorites and learned recipes first.
+
+	Optionally (Settings > General), a last line says how old the auction
+	price is: "25 min ago", "1 h 20 min ago", "3 h ago".
 ]]
 local _, SR = ...
 local L = SR.L
@@ -66,6 +69,20 @@ local function AddPrice(tooltip, singleLabel, stackLabel, price, count, shownAs)
 	end
 end
 
+-- "SilkRoad data age" for the auction price shown, when the setting is on.
+function Tooltip:GetDataAgeText(itemID)
+	if not SR:GetSetting("tooltipDataAge") then
+		return nil
+	end
+	local seen, text = SR.Prices:GetAuctionPriceAge(itemID)
+	if seen then
+		return Util.TimeAgo(seen, true)
+	end
+	return text
+end
+
+-- Returns whether lines were added, and the data age line's text (added
+-- last, after the recipes) when an auction price was shown.
 function Tooltip:AddPriceLines(tooltip, data)
 	local mode = SR:GetSetting("tooltipMode")
 	if mode == "off" or not data or type(data.id) ~= "number" then
@@ -82,17 +99,19 @@ function Tooltip:AddPriceLines(tooltip, data)
 		added = true
 	end
 
+	local age
 	if not IsBound(data) then
 		local auction = SR.Prices:GetAuctionPrice(itemID)
 		if auction then
 			AddPrice(tooltip, L["SilkRoad auction"], L["SilkRoad auction x%d"], auction, count, shownAs)
+			age = self:GetDataAgeText(itemID)
 		else
 			AddLine(tooltip, L["SilkRoad auction"], Util.ColorText(L["no data"], "ff808080"))
 		end
 		added = true
 	end
 
-	return added
+	return added, age
 end
 
 -- Recipes using the item, as the "Recipes in item tooltips" setting picks.
@@ -155,8 +174,11 @@ function Tooltip:AddRecipeLines(tooltip, data)
 end
 
 function Tooltip:OnItemTooltip(tooltip, data)
-	local prices = self:AddPriceLines(tooltip, data)
+	local prices, age = self:AddPriceLines(tooltip, data)
 	local recipes = self:AddRecipeLines(tooltip, data)
+	if age then
+		tooltip:AddDoubleLine(L["SilkRoad data age"], age, LABEL_R, LABEL_G, LABEL_B, 0.7, 0.7, 0.7)
+	end
 	if (prices or recipes) and tooltip:IsShown() then
 		tooltip:Show() -- resize to fit the new lines
 	end

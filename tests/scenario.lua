@@ -1203,8 +1203,13 @@ local settingsPage
 for _, page in ipairs(SR.UI:GetPages()) do
 	if page.id == "settings" then settingsPage = page end
 end
-local minimapCheck, tooltipModeDropdown, tooltipRecipesDropdown, professionPricesCheck, lootSpaceCheck, scaleSlider, cutSlider, sourceDropdown = unpack(settingsPage.controls)
+local minimapCheck, tooltipModeDropdown, dataAgeCheck, tooltipRecipesDropdown, professionPricesCheck, lootSpaceCheck, scaleSlider, cutSlider, sourceDropdown = unpack(settingsPage.controls)
 check(lootSpaceCheck:GetChecked() == false, "the full-bags helper is off by default")
+check(dataAgeCheck:GetChecked() == false, "the tooltip data age line is off by default")
+M.Click(dataAgeCheck)
+check(SR:GetSetting("tooltipDataAge") == true, "the data age checkbox turns it on")
+M.Click(dataAgeCheck)
+check(SR:GetSetting("tooltipDataAge") == false, "and off")
 check(professionPricesCheck:GetChecked() == true, "prices in the professions window are on by default")
 check(SR:GetSetting("tooltipRecipes") == "learned", "tooltips list learned recipes and favorites by default")
 M.PickDropdown(tooltipRecipesDropdown, 4)
@@ -1742,6 +1747,45 @@ check(SR:GetSetting("tooltipMode") == "off" and SR.DB.settings.tooltipPrices == 
 SR.DB.settings.tooltipMode, SR.DB.settings.tooltipPrices = nil, true
 SR.DB:OnInitialize()
 check(SR:GetSetting("tooltipMode") == "single", "turned on: one item's price")
+
+step("how old tooltip prices are")
+check(SR:GetSetting("tooltipDataAge") == false, "the data age line is off by default")
+local ageMarket = SR.DB:GetMarket()
+local savedLinen = ageMarket.auction[2589]
+SR:SetSetting("tooltipMode", "single")
+local function AgeTooltip(id, lines)
+	M.tooltipLines = {}
+	addTooltipLines(GameTooltip, { id = id or 2589, lines = lines or { { leftText = "Linen Cloth" } } })
+	return M.tooltipLines[#M.tooltipLines]
+end
+local function AgedAgo(seconds)
+	ageMarket.auction[2589] = { price = 47, quantity = 10, seen = time() - seconds }
+	return AgeTooltip()
+end
+check(not AgedAgo(25 * 60):find("data age", 1, true), "no age line while the setting is off")
+SR:SetSetting("tooltipDataAge", true)
+SR:SetSetting("tooltipRecipes", "all")
+check(AgedAgo(25 * 60) == "SilkRoad data age|25 min ago" and #M.tooltipLines > 3
+	and M.tooltipLines[2]:find("^SilkRoad auction"), "on: the last line of SilkRoad's section, after the recipes")
+check(AgedAgo(80 * 60) == "SilkRoad data age|1 h 20 min ago", "minutes shown between 1 and 2 hours")
+check(AgedAgo(60 * 60 + 30) == "SilkRoad data age|1 h ago", "a whole hour without minutes")
+check(AgedAgo(2 * 3600 + 10 * 60) == "SilkRoad data age|2 h ago", "no minutes once the data is 2 hours old")
+check(AgedAgo(3 * 3600 + 25 * 60) == "SilkRoad data age|3 h ago", "hours only")
+check(AgedAgo(20) == "SilkRoad data age|Just now", "just now")
+check(not AgeTooltip(2589, { { leftText = "Linen Cloth" }, { leftText = "Soulbound" } }):find("data age", 1, true),
+	"no age line without an auction price line (soulbound)")
+check(not AgeTooltip(60001, {}):find("data age", 1, true), "nor for items with no auction price")
+rawset(_G, "Auctionator", { API = { v1 = {
+	GetAuctionPriceByItemID = function() return 30 end,
+	GetAuctionAgeByItemID = function() return 1 end,
+} } })
+SR:SetSetting("priceSource", "auctionator")
+check(AgeTooltip() == "SilkRoad data age|seen yesterday", "Auctionator's prices: its own age (days only)")
+SR:SetSetting("priceSource", "auto")
+rawset(_G, "Auctionator", nil)
+SR:SetSetting("tooltipDataAge", false)
+SR:SetSetting("tooltipRecipes", "off")
+ageMarket.auction[2589] = savedLinen
 
 ---------------------------------------------------------------------------
 step("recipes in item tooltips, and favorites")
