@@ -146,6 +146,15 @@ local function SetShownInternal(widget, shown)
 	end
 end
 
+-- Dragging: the game refuses to move a frame that isn't movable.
+function Widget:SetMovable(movable) self.__movable = movable and true or false end
+function Widget:IsMovable() return self.__movable or false end
+function Widget:StartMoving()
+	assert(self.__movable, "StartMoving: frame is not movable")
+	self.__moving = true
+end
+function Widget:StopMovingOrSizing() self.__moving = nil end
+
 function Widget:Show() SetShownInternal(self, true) end
 function Widget:Hide() SetShownInternal(self, false) end
 function Widget:SetShown(shown) SetShownInternal(self, shown) end
@@ -983,6 +992,75 @@ C_AuctionHouse.SendSearchQuery = function(itemKey, sorts, separateOwnerItems)
 			M.FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", itemKey.itemID)
 		end
 	end)
+end
+-- Summary scans: a browse search answers with M.browse, a page at a time.
+-- M.browse = { { itemID, minPrice, totalQuantity[, itemLevel] }, ... }.
+-- M.browseFails: the next search answers with AUCTION_HOUSE_BROWSE_FAILURE.
+-- M.browseSilent: searches and page requests get no answer.
+-- A new search replaces the results of the one before (as in the game).
+M.browse = {}
+M.browsePageSize = 500
+M.browseRequests = 0
+M.browseMoreRequests = 0
+local browseQueryID, browseDelivered = 0, 0
+local function BrowseResult(entry)
+	return {
+		itemKey = { itemID = entry[1], itemLevel = entry[4] or 0, itemSuffix = 0, battlePetSpeciesID = 0 },
+		totalQuantity = entry[3], minPrice = entry[2], containsOwnerItem = false,
+	}
+end
+C_AuctionHouse.SendBrowseQuery = function(query)
+	assert(type(query) == "table" and type(query.searchString) == "string" and type(query.sorts) == "table",
+		"SendBrowseQuery: query with searchString and sorts expected")
+	assert(not M.ahSearchThrottled, "SendBrowseQuery while throttled")
+	M.browseRequests = M.browseRequests + 1
+	browseQueryID = browseQueryID + 1
+	browseDelivered = 0
+	local id = browseQueryID
+	if M.browseSilent then
+		return
+	end
+	M.Schedule(0.2, function()
+		if id ~= browseQueryID then
+			return
+		end
+		if M.browseFails then
+			M.browseFails = nil
+			M.FireEvent("AUCTION_HOUSE_BROWSE_FAILURE")
+			return
+		end
+		browseDelivered = math.min(M.browsePageSize, #M.browse)
+		M.FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+	end)
+end
+C_AuctionHouse.RequestMoreBrowseResults = function()
+	M.browseMoreRequests = M.browseMoreRequests + 1
+	local id = browseQueryID
+	if M.browseSilent then
+		return
+	end
+	M.Schedule(0.2, function()
+		if id ~= browseQueryID then
+			return
+		end
+		local from = browseDelivered
+		browseDelivered = math.min(from + M.browsePageSize, #M.browse)
+		local added = {}
+		for index = from + 1, browseDelivered do
+			added[#added + 1] = BrowseResult(M.browse[index])
+		end
+		M.FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", added)
+	end)
+end
+C_AuctionHouse.HasFullBrowseResults = function()
+	return browseDelivered >= #M.browse
+end
+C_AuctionHouse.GetBrowseResults = function()
+	local results = {}
+	for index = 1, browseDelivered do
+		results[index] = BrowseResult(M.browse[index])
+	end
+	return results
 end
 C_AuctionHouse.GetNumCommoditySearchResults = function(itemID) return #ActiveListings(itemID) end
 C_AuctionHouse.GetCommoditySearchResultInfo = function(itemID, index)

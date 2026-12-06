@@ -78,7 +78,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Gathering.lua        gathering guides: nodes, creature levels and zones per skill
 │  ├─ Merchants.lua        records merchant prices
 │  ├─ Bindings.lua         key binding helpers
-│  ├─ AuctionScanner.lua   full auction house scans within the 15-minute limit; login data age
+│  ├─ AuctionScanner.lua   summary scans (retry any time), other addons' full scans; login notices
 │  ├─ AuctionBuyer.lua     searches and buys one item at a time (Buy Lists tab)
 │  ├─ BuyLists.lua         buy lists: items, amounts, recipes, what's left to buy
 │  ├─ ItemSearch.lua       item name search for suggestion lists

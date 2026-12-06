@@ -1,19 +1,23 @@
 --[[ SilkRoad - Core/AuctionScanner.lua
-	A lightweight full scan of the auction house.
+	A basic scan of the auction house: a fallback for players without
+	Auctionator, whose prices are more reliable (see Scanner:AdviseAuctionator).
 
-	One C_AuctionHouse.ReplicateItems() request returns every listing on the
-	auction house at once. The server only allows that request once every
-	15 minutes, so SilkRoad never sends it more often, whether the scan is
-	automatic or manual. The listings are then read a batch per frame so the
-	game stays smooth.
+	SilkRoad's own scan is a summary scan, like Auctionator's default one: an
+	empty browse search (every item on the auction house), read page by page
+	until the server says it has sent everything. It has no 15-minute limit,
+	so it can be retried at any time. It fails when the auction house says so
+	(the browse failure event), when another search replaces its results (the
+	auction house keeps one list of browse results), when the auction house
+	closes, or, as a last resort, when the server stops answering. Only a
+	completed scan is saved and counts as a scan (markets[key].lastScan).
 
-	For each item SilkRoad keeps the lowest unit buyout and the total
-	quantity listed, in markets[realm].auction (see Core/Database.lua).
-	Items missing from a scan keep their last price with quantity 0.
+	For each item SilkRoad keeps the lowest unit buyout and the total quantity
+	listed, in markets[key].auction (see Core/Database.lua). Items missing from
+	a completed scan keep their last price with quantity 0.
 
-	When another addon (Auctionator, for example) runs a full scan, SilkRoad
-	sees the request through a hook on C_AuctionHouse.ReplicateItems and
-	records the results without sending a request of its own.
+	Full scans (C_AuctionHouse.ReplicateItems) that another addon starts, such
+	as Auctionator's replicate mode, are recorded too: SilkRoad sees the
+	request through a hook and reads the listings, a batch per frame.
 
 	Callbacks fired: SCAN_STATUS (state, progress) whenever the state or
 	progress changes, and PRICES_UPDATED when a scan has been saved.
@@ -24,22 +28,26 @@ local Util = SR.Util
 
 local Scanner = SR:NewComponent("Scanner")
 
-Scanner.COOLDOWN = 15 * 60  -- the server allows one full scan per 15 minutes
-local AUTO_SCAN_DELAY = 3   -- seconds after the AH opens, so Blizzard's first query goes first
-local RESPONSE_TIMEOUT = 120 -- seconds to wait for the server's answer (busy AHs can be slow)
-local BATCH_SIZE = 1000     -- listings read per frame
+Scanner.AUTO_SCAN_INTERVAL = 15 * 60 -- automatic scans: when the last completed one is this old
+local AUTO_SCAN_DELAY = 3     -- seconds after the AH opens, so Blizzard's first query goes first
+local RESPONSE_TIMEOUT = 60   -- seconds without any answer before giving up (a last resort)
+local BATCH_SIZE = 1000       -- replicate listings read per frame
 
-Scanner.state = "idle" -- "idle" | "waiting" (request sent) | "processing" (reading listings)
+Scanner.state = "idle" -- "idle" | "waiting" (request sent) | "processing" (reading results)
+Scanner.kind = nil     -- while scanning: "summary" (SilkRoad's own) | "replicate" (another addon's)
 Scanner.progress = 0   -- 0..1 while processing
 Scanner.isAuctionHouseOpen = false
 
 -- Scan in progress. scanID changes whenever a scan starts or stops, so
 -- timers and batches left over from an earlier scan know to do nothing.
 local scanID = 0
+local answerID = 0             -- changes with every request, for the answer timeout
 local minPrice, quantity       -- [itemID] = lowest unit buyout / total quantity
-local itemCount, listingCount  -- distinct items / listings with a buyout
+local itemCount, listingCount  -- distinct items / listings (replicate scans only)
 local nextIndex, totalListings -- replicate indices are 0-based
 local startedAt                -- GetTime() when the scan started
+local pendingQuery             -- summary: "all" or "more", waiting for the search throttle
+local sendingQuery = false     -- true while SilkRoad sends its own browse search
 
 local function SetState(state, progress)
 	Scanner.state = state
@@ -47,35 +55,12 @@ local function SetState(state, progress)
 	SR:Fire("SCAN_STATUS", state, Scanner.progress)
 end
 
----------------------------------------------------------------------------
--- Cooldown
----------------------------------------------------------------------------
-
--- When the last full scan was requested. Auctionator saves the time of its
--- own full scans; counting those too means the two addons never ask the
--- server twice within 15 minutes (its results reach SilkRoad anyway).
-local function LastRequestTime()
-	local lastRequest = SR.DB.global.scanner.lastRequest
-	local auctionatorState = Auctionator and Auctionator.SavedState
-	local auctionatorRequest = type(auctionatorState) == "table" and tonumber(auctionatorState.TimeOfLastReplicateScan)
-	if auctionatorRequest and (not lastRequest or auctionatorRequest > lastRequest) then
-		return auctionatorRequest
-	end
-	return lastRequest
-end
-
--- Seconds until the server accepts another full scan (0 = ready). The time
--- of the last request is saved account-wide, so it survives /reload.
-function Scanner:GetCooldownRemaining()
-	local lastRequest = LastRequestTime()
-	if not lastRequest then
-		return 0
-	end
-	return math.max(0, lastRequest + self.COOLDOWN - time())
-end
-
-local function NextScanText()
-	return L["Next full scan available in %s."]:format(Util.FormatDuration(Scanner:GetCooldownRemaining()))
+local function Reset()
+	scanID = scanID + 1
+	minPrice, quantity = nil, nil
+	pendingQuery = nil
+	Scanner.kind = nil
+	SetState("idle")
 end
 
 function Scanner:CanScan()
@@ -83,22 +68,18 @@ function Scanner:CanScan()
 		return false, L["Open the auction house to scan it."]
 	elseif self.state ~= "idle" then
 		return false, L["A scan is already running."]
-	elseif self:GetCooldownRemaining() > 0 then
-		return false, NextScanText()
 	end
 	return true
 end
 
----------------------------------------------------------------------------
--- Scanning
----------------------------------------------------------------------------
-
 function Scanner:Fail(message)
-	scanID = scanID + 1
-	minPrice, quantity = nil, nil
-	SetState("idle")
+	Reset()
 	SR:Print(message)
 end
+
+---------------------------------------------------------------------------
+-- Saving a completed scan
+---------------------------------------------------------------------------
 
 local function SaveResults()
 	local market = SR.DB:GetMarket()
@@ -127,13 +108,139 @@ end
 
 local function Finish()
 	local seconds = SaveResults()
-	scanID = scanID + 1
-	minPrice, quantity = nil, nil
-	SetState("idle")
-	SR:Print(L["Auction scan complete: %s items from %s auctions (%.1f s)."]:format(
-		Util.FormatNumber(itemCount), Util.FormatNumber(listingCount), seconds))
+	local items, listings = itemCount, listingCount
+	Reset()
+	if listings then
+		SR:Print(L["Auction scan complete: %s items from %s auctions (%.1f s)."]:format(
+			Util.FormatNumber(items), Util.FormatNumber(listings), seconds))
+	else
+		SR:Print(L["Auction scan complete: %s items (%.1f s)."]:format(Util.FormatNumber(items), seconds))
+	end
 	SR:Fire("PRICES_UPDATED")
 end
+
+-- Gives up when the server sends nothing for a while after a request. For
+-- another addon's request, quietly: that addon reports its own failure.
+local function ExpectAnswer()
+	answerID = answerID + 1
+	local id, expected = scanID, answerID
+	C_Timer.After(RESPONSE_TIMEOUT, function()
+		if id ~= scanID or expected ~= answerID or Scanner.state == "idle" then
+			return
+		end
+		if Scanner.kind == "replicate" then
+			Reset()
+		else
+			Scanner:Fail(L.SCAN_NO_RESPONSE)
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Summary scan (SilkRoad's own): an empty browse search, page by page
+---------------------------------------------------------------------------
+
+local function SendQuery(which)
+	if not SR.Game.AuctionCanSearch() then
+		pendingQuery = which -- sent when the throttle is ready
+		return
+	end
+	pendingQuery = nil
+	if which == "all" then
+		sendingQuery = true
+		SR.Game.AuctionBrowseAll()
+		sendingQuery = false
+	else
+		SR.Game.AuctionBrowseMore()
+	end
+	ExpectAnswer()
+end
+
+local function IsSummaryScanning()
+	return Scanner.kind == "summary" and Scanner.state ~= "idle"
+end
+
+-- The server sent everything: keep the lowest price and the total quantity
+-- of every item (an item can come in several rows: item levels, suffixes).
+local function ReadSummary()
+	minPrice, quantity = {}, {}
+	itemCount, listingCount = 0, nil
+	for _, result in ipairs(SR.Game.AuctionReadBrowseResults()) do
+		local itemID, price, count = result.itemID, result.price, result.quantity
+		if price and price > 0 and count and count > 0 then
+			if minPrice[itemID] then
+				minPrice[itemID] = math.min(minPrice[itemID], price)
+				quantity[itemID] = quantity[itemID] + count
+			elseif C_Item.DoesItemExistByID(itemID) then
+				minPrice[itemID], quantity[itemID] = price, count
+				itemCount = itemCount + 1
+			end
+		end
+	end
+	Finish()
+end
+
+-- A page of results arrived: read them all once complete, else ask for more.
+local function OnBrowseResults()
+	if not IsSummaryScanning() then
+		return
+	end
+	answerID = answerID + 1 -- answered
+	if SR.Game.AuctionHasAllBrowseResults() then
+		ReadSummary()
+		return
+	end
+	-- Progress against the last completed scan's item count, when there is one.
+	local stats = SR.DB:GetMarket().lastScanStats
+	local received = #SR.Game.AuctionReadBrowseResults()
+	local progress = stats and stats.items and stats.items > 0 and math.min(0.95, received / stats.items) or 0.5
+	SetState("processing", progress)
+	SendQuery("more")
+end
+
+local function OnBrowseFailed()
+	if IsSummaryScanning() then
+		Scanner:Fail(L.SCAN_BROWSE_FAILED)
+	end
+end
+
+-- Any browse search replaces the results: one not sent by SilkRoad (the
+-- player searching in Blizzard's window, another addon) ends the scan.
+local function OnAnyBrowseQuery()
+	if not sendingQuery and IsSummaryScanning() then
+		Scanner:Fail(L.SCAN_INTERRUPTED)
+	end
+end
+
+local function OnThrottleReady()
+	if pendingQuery and IsSummaryScanning() then
+		SendQuery(pendingQuery)
+	end
+end
+
+-- Starts a summary scan. Automatic scans stay quiet when they can't run;
+-- manual ones explain why. A scan can be retried any time no scan is running.
+function Scanner:StartScan(isAutomatic)
+	local ok, reason = self:CanScan()
+	if not ok then
+		if not isAutomatic then
+			SR:Print(reason)
+		end
+		return false
+	end
+
+	SR:Print(isAutomatic and L["Scanning the auction house (automatic)..."] or L["Scanning the auction house..."])
+	scanID = scanID + 1
+	self.kind = "summary"
+	startedAt = GetTime()
+	SetState("waiting")
+	SendQuery("all")
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Full scans started by other addons (ReplicateItems)
+---------------------------------------------------------------------------
 
 local function ProcessBatch(id)
 	if id ~= scanID or Scanner.state ~= "processing" then
@@ -174,10 +281,10 @@ local function ProcessBatch(id)
 end
 
 -- REPLICATE_ITEM_LIST_UPDATE fires several times per request (again as item
--- data for the listings arrives), so only the first one after a request is
+-- data for the listings arrives), so only the first one with listings is
 -- read; the rest are ignored.
 local function OnReplicateListUpdate()
-	if Scanner.state ~= "waiting" then
+	if Scanner.kind ~= "replicate" or Scanner.state ~= "waiting" then
 		return
 	end
 	local total = C_AuctionHouse.GetNumReplicateItems()
@@ -185,6 +292,7 @@ local function OnReplicateListUpdate()
 		return -- listings not in yet: the event fires again as they arrive (or the wait times out)
 	end
 
+	answerID = answerID + 1
 	scanID = scanID + 1
 	local id = scanID
 	minPrice, quantity = {}, {}
@@ -196,73 +304,57 @@ local function OnReplicateListUpdate()
 	end)
 end
 
--- Sends the full scan request. Automatic scans fail silently when they
--- can't run; manual ones explain why.
-function Scanner:StartScan(isAutomatic)
-	local ok, reason = self:CanScan()
-	if not ok then
-		if not isAutomatic then
-			SR:Print(reason)
-		end
-		return false
-	end
-
-	SR:Print(isAutomatic and L["Scanning the auction house (automatic, at most once every 15 minutes)..."]
-		or L["Scanning the auction house..."])
-	self:BeginWaiting(false)
-	C_AuctionHouse.ReplicateItems()
-	return true
-end
-
--- A full scan request was just sent, by SilkRoad or by another addon: wait
--- for its results, and give up if the server doesn't answer.
-function Scanner:BeginWaiting(isExternal)
+-- Another addon just asked for a full scan: record its results too.
+function Scanner:RecordReplicateScan()
 	scanID = scanID + 1
-	local id = scanID
+	self.kind = "replicate"
 	startedAt = GetTime()
-	SR.DB.global.scanner.lastRequest = time()
 	SetState("waiting")
-
-	C_Timer.After(RESPONSE_TIMEOUT, function()
-		if id ~= scanID or self.state ~= "waiting" then
-			return
-		end
-		if isExternal then
-			-- The other addon's request went unanswered; nothing to report.
-			scanID = scanID + 1
-			SetState("idle")
-		else
-			self:Fail(L.SCAN_NO_RESPONSE)
-		end
-	end)
+	ExpectAnswer()
 end
 
--- Every ReplicateItems call goes through this hook, SilkRoad's own included
--- (it is already waiting by then). A call from another addon means its
--- results are coming: record them too, without a request of our own.
+-- Every ReplicateItems call goes through this hook. SilkRoad never sends
+-- one itself, so a call means another addon's full scan is coming.
 local function OnAnyReplicateRequest()
 	if Scanner.state == "idle" and Scanner.isAuctionHouseOpen then
 		SR:Print(L["Recording prices from a full scan started by another addon."])
-		Scanner:BeginWaiting(true)
+		Scanner:RecordReplicateScan()
 	end
 end
 
 if C_AuctionHouse and type(C_AuctionHouse.ReplicateItems) == "function" then
 	hooksecurefunc(C_AuctionHouse, "ReplicateItems", OnAnyReplicateRequest)
 end
+SR.Game.HookAuctionBrowse(OnAnyBrowseQuery)
 
 ---------------------------------------------------------------------------
 -- Auction house open / close
 ---------------------------------------------------------------------------
 
+-- Whether the last completed scan here is old enough for an automatic one.
+function Scanner:IsAutoScanDue()
+	local lastScan = SR.DB:GetMarket().lastScan
+	return not lastScan or time() - lastScan >= self.AUTO_SCAN_INTERVAL
+end
+
+local function SetAuctionEvents(register)
+	local method = register and SR.RegisterEvent or SR.UnregisterEvent
+	method(SR, "REPLICATE_ITEM_LIST_UPDATE", OnReplicateListUpdate)
+	for _, event in ipairs(SR.Game.browseEvents.results) do
+		method(SR, event, OnBrowseResults)
+	end
+	method(SR, SR.Game.browseEvents.failed, OnBrowseFailed)
+	method(SR, SR.Game.auctionEvents.ready, OnThrottleReady)
+end
+
 local function OnAuctionHouseShow()
 	Scanner.isAuctionHouseOpen = true
-	SR:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", OnReplicateListUpdate)
+	SetAuctionEvents(true)
 	SR:Fire("SCAN_STATUS", Scanner.state, Scanner.progress)
 
-	if SR:GetSetting("autoScan") and Scanner:GetCooldownRemaining() == 0 then
+	if SR:GetSetting("autoScan") and Scanner:IsAutoScanDue() then
 		C_Timer.After(AUTO_SCAN_DELAY, function()
-			if Scanner.isAuctionHouseOpen and SR:GetSetting("autoScan") then
+			if Scanner.isAuctionHouseOpen and SR:GetSetting("autoScan") and Scanner:IsAutoScanDue() then
 				Scanner:StartScan(true)
 			end
 		end)
@@ -271,9 +363,9 @@ end
 
 local function OnAuctionHouseClosed()
 	Scanner.isAuctionHouseOpen = false
-	SR:UnregisterEvent("REPLICATE_ITEM_LIST_UPDATE", OnReplicateListUpdate)
+	SetAuctionEvents(false)
 	if Scanner.state ~= "idle" then
-		Scanner:Fail(L["Auction scan cancelled because the auction house was closed."] .. " " .. NextScanText())
+		Scanner:Fail(L["Auction scan cancelled because the auction house was closed."])
 	else
 		SR:Fire("SCAN_STATUS", Scanner.state, Scanner.progress)
 	end
@@ -328,12 +420,23 @@ function Scanner:AdviseAuctionator()
 	end)
 end
 
+-- Shown as soon as the game world appears after a login or /reload (the
+-- loading screen is gone), once per session.
+local ADVICE_DELAY = 1 -- seconds
+
+local function OnEnteringWorld()
+	SR:UnregisterEvent("PLAYER_ENTERING_WORLD", OnEnteringWorld)
+	C_Timer.After(ADVICE_DELAY, function()
+		Scanner:AdviseAuctionator()
+	end)
+end
+
 function Scanner:OnEnable()
 	SR:RegisterEvent("AUCTION_HOUSE_SHOW", OnAuctionHouseShow)
 	SR:RegisterEvent("AUCTION_HOUSE_CLOSED", OnAuctionHouseClosed)
+	SR:RegisterEvent("PLAYER_ENTERING_WORLD", OnEnteringWorld)
 	C_Timer.After(LOGIN_REPORT_DELAY, function()
 		self:ReportDataAge()
-		self:AdviseAuctionator()
 	end)
 end
 

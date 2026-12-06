@@ -98,7 +98,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
    and read game data from `Data/<Flavor>/`. Both return early unless they match
    `SR.flavor`, which `Core/Init.lua` detects from the interface number. To support
    another game version, add a flavor, an adapter and a data folder. (The auction
-   scanner still calls `C_AuctionHouse.ReplicateItems` directly; don't add more of that.)
+   scanner still reads other addons' `C_AuctionHouse.ReplicateItems` scans directly;
+   don't add more of that.)
 2. **Every visible string goes through `L`.** Short text uses its English text as the
    key (`L["Buy Lists"]`). Long text uses a symbolic key defined in `Locales/enUS.lua`
    (`L.BUYLISTS_DESC`). Add the **Spanish** translation to `Locales/esES.lua` in the same
@@ -243,7 +244,8 @@ first), `M.PickContextMenu(index or label)` (prefer labels), `M.PickDropdown(dro
 index)`, `M.Type(editBox, text)` (typing with userInput), `M.PressKey(editBox, key)`
 ("UP", "DOWN", "ENTER", "ESCAPE"), `M.LoadAuctionHouseUI` / `M.OpenAuctionHouse` /
 `M.CloseAuctionHouse`, `M.LoadProfessionsUI`, `M.CreateBagButton(bag, slot, hidden)`.
-State to set: `M.bags`, `M.containerItems`, `M.loot`, `M.merchant`, `M.replicate`,
+State to set: `M.bags`, `M.containerItems`, `M.loot`, `M.merchant`, `M.browse` (summary
+scans; `M.browseFails`, `M.browseSilent`), `M.replicate` (other addons' full scans),
 `M.ahListings`, `M.ahNotCommodity`, `M.tradeSkill` (with `colors`), `M.professions`,
 `M.nativeFavorites`, `M.regionalRealms`, `M.gameRules`, `M.faction`, `M.modifiers`,
 `M.inCombat`, `M.mouseOver`, `M.tooltipInfo`.
@@ -291,10 +293,15 @@ Visual layout still needs a `/reload` in game.
 
 Details are in `docs/FOREVER_API_NOTES.md`.
 
-- `REPLICATE_ITEM_LIST_UPDATE` fires several times per full-scan request, and the first
-  one can come with no listings yet. The scanner only processes while waiting, keeps
-  waiting until listings arrive (or its timeout), and notices other addons' scans through
-  a hook on `ReplicateItems`.
+- SilkRoad's own scan is a summary scan, like Auctionator's default: an empty
+  `SendBrowseQuery`, then `RequestMoreBrowseResults` until `HasFullBrowseResults`. No
+  15-minute limit, so it can be retried any time; it fails on `AUCTION_HOUSE_BROWSE_FAILURE`,
+  when any other browse search replaces its results (hooked), when the AH closes, or after
+  60 s without an answer. Only completed scans set `lastScan`. Automatic scans run when the
+  last completed one is 15 minutes old.
+- Full scans (`ReplicateItems`) are only recorded when another addon sends one (hooked):
+  their `REPLICATE_ITEM_LIST_UPDATE` fires several times, and the first can come with no
+  listings yet. Extra replicate requests within 15 minutes get no answer at all.
 - Regional realms (`RegionalUniqueNamesEnabled()`, since the November 2026 patch):
   `GetRealmName()` is blank and an auction house is shared per ruleset and faction. Prices
   are filed under `SR.Game.GetAuctionHouseKey()` ("PvP Horde", as Auctionator does); older

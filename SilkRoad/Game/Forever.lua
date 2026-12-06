@@ -21,6 +21,8 @@
 	SR.Game.GetRecipeName / GetItemName / GetProfessionName(id)  names in the client's language, or nil
 	SR.Game.SetWaypoint(uiMapID, x, y, title)  x, y in 0..1; returns true on success
 	SR.Game.Auction*                       searching and buying one item at the auction house
+	SR.Game.AuctionBrowse* / browseEvents  the summary scan: every item, page by page
+	SR.Game.HookAuctionBrowse(onQuery)     onQuery() after any browse search (anyone's)
 	SR.Game.GetAuctionHouseKey()           which auction house the character uses ("PvP Horde"), or nil
 	SR.Game.GetRulesetName()               "PvP", "PvE", "RP", "RPPvP" or "HC"
 	SR.Game.HookRecipeView(onShow)         onShow(form, recipeID) whenever the professions window shows a recipe
@@ -443,6 +445,51 @@ end
 
 function Game.AuctionSearch(itemID)
 	C_AuctionHouse.SendSearchQuery(C_AuctionHouse.MakeItemKey(itemID), PRICE_SORT, false)
+end
+
+---------------------------------------------------------------------------
+-- Auction house: summary scan (an empty browse search, read page by page)
+---------------------------------------------------------------------------
+
+-- Events the scanner listens to while the auction house is open.
+Game.browseEvents = {
+	results = { "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" },
+	failed = "AUCTION_HOUSE_BROWSE_FAILURE",
+}
+
+-- Every item on the auction house: an empty search with no filters (what
+-- Auctionator's default scan sends). Throttled: check AuctionCanSearch first.
+function Game.AuctionBrowseAll()
+	C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
+end
+
+function Game.AuctionBrowseMore()
+	C_AuctionHouse.RequestMoreBrowseResults()
+end
+
+function Game.AuctionHasAllBrowseResults()
+	return C_AuctionHouse.HasFullBrowseResults()
+end
+
+-- The browse results so far: { { itemID, price = lowest unit buyout, quantity }, ... }.
+-- An item can appear more than once (item levels, suffixes); battle pets are left out.
+function Game.AuctionReadBrowseResults()
+	local results = {}
+	for _, result in ipairs(C_AuctionHouse.GetBrowseResults()) do
+		local key = result.itemKey
+		if key and key.itemID and (key.battlePetSpeciesID or 0) == 0 then
+			results[#results + 1] = { itemID = key.itemID, price = tonumber(result.minPrice), quantity = result.totalQuantity }
+		end
+	end
+	return results
+end
+
+-- onQuery() runs after every browse search sent by anyone (Blizzard's own
+-- search box included), so the scanner knows when its results get replaced.
+function Game.HookAuctionBrowse(onQuery)
+	if C_AuctionHouse and type(C_AuctionHouse.SendBrowseQuery) == "function" then
+		hooksecurefunc(C_AuctionHouse, "SendBrowseQuery", onQuery)
+	end
 end
 
 -- Whether stacks of the item are sold by quantity (commodities) rather than

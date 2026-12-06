@@ -66,7 +66,7 @@ function AuctionHouseTab:CreateTab()
 	panel:SetScript("OnShow", function()
 		self:Update()
 	end)
-	-- Keeps the cooldown countdown ticking while the tab is open.
+	-- Keeps "Last scan: x min ago" current while the tab is open.
 	local elapsedSinceUpdate = 0
 	panel:SetScript("OnUpdate", function(_, elapsed)
 		elapsedSinceUpdate = elapsedSinceUpdate + elapsed
@@ -183,9 +183,11 @@ function AuctionHouseTab:Update()
 	local stats = market.lastScanStats
 
 	panel.LastScan:SetText(L["Last scan: %s"]:format(Util.TimeAgo(market.lastScan)))
-	if stats then
+	if stats and stats.listings then
 		panel.ScanDetail:SetText(L["%s items from %s auctions on %s"]:format(
 			Util.FormatNumber(stats.items), Util.FormatNumber(stats.listings), SR.DB:GetMarketKey()))
+	elseif stats then
+		panel.ScanDetail:SetText(L["%s items on %s"]:format(Util.FormatNumber(stats.items), SR.DB:GetMarketKey()))
 	else
 		panel.ScanDetail:SetText(L["No scans on %s yet."]:format(SR.DB:GetMarketKey()))
 	end
@@ -200,12 +202,10 @@ function AuctionHouseTab:Update()
 		panel.Progress.Text:SetText(L["Reading auctions... %d%%"]:format(math.floor(scanner.progress * 100)))
 	end
 
-	local remaining = scanner:GetCooldownRemaining()
-	panel.ScanButton:SetEnabled(state == "idle" and remaining == 0)
+	-- A scan can be started (or retried) whenever none is running.
+	panel.ScanButton:SetEnabled(state == "idle")
 	if state ~= "idle" then
 		panel.Cooldown:SetText(L["Scanning..."])
-	elseif remaining > 0 then
-		panel.Cooldown:SetText(L["Next scan in %s"]:format(Util.FormatDuration(remaining)))
 	else
 		panel.Cooldown:SetText("|cff55ff55" .. L["Ready to scan"] .. "|r")
 	end

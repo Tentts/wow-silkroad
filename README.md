@@ -130,18 +130,20 @@ worked out from current prices instead of a fixed guide.
 
 ### Auction house
 
-- **Automatic scans.** A few seconds after you open the auction house, SilkRoad requests a
-  full scan and saves each item's lowest buyout and the quantity listed, per realm.
+- **A basic price scanner**, in alpha, for players without Auctionator (Auctionator's scans
+  are more reliable, and SilkRoad uses its prices when it's installed). A few seconds after
+  you open the auction house, SilkRoad scans it (at most once every 15 minutes) and saves
+  each item's lowest buyout and the quantity listed.
 - **Kept between sessions**: scan data is saved with your other addon data when you log out
   or `/reload`, per auction house: since Forever's regional realms, that's one per ruleset and
   faction (for example *PvP Horde*), shared by all your characters there. After logging in,
   SilkRoad tells you when those prices are more than 3 hours old.
-- **Respects the server's limit** of one full scan every 15 minutes, automatic or manual.
-  The limit is tracked across characters and reloads.
-- **No stutter.** Listings are processed in small batches across frames.
+- **Retry any time.** A scan that fails (the auction house doesn't answer, you search
+  while it runs, or you close the auction house) saves nothing, and **Scan now** tries again
+  straight away. Only completed scans count.
 - **Shares data with other addons.** When Auctionator or another addon runs a full scan,
   SilkRoad records the results too, without a request of its own.
-- A small **SilkRoad tab** in the auction house window shows the last scan and a countdown,
+- A small **SilkRoad tab** in the auction house window shows the last scan and its progress,
   and has a **Scan now** button, the auto-scan toggle and shortcuts into SilkRoad.
 - A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item.
 

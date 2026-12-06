@@ -1294,113 +1294,153 @@ check(LibAHTab:DoesIDExist("SilkRoad"), "tab created when Blizzard_AuctionHouseU
 local ahPanel = SilkRoadAuctionHousePanel
 check(not ahPanel:IsShown(), "tab content starts hidden")
 
-step("automatic scan when the auction house opens")
-M.replicate = {
-	{ 2589, 20, 900 },  -- Linen Cloth, 45c each
-	{ 2589, 5, 300 },   -- Linen Cloth, 60c each
-	{ 4306, 1, 380 },   -- Silk Cloth, 380c
-	{ 4306, 10, 4500 }, -- Silk Cloth, 450c each
-	{ 2589, 3, 0 },     -- bid only: ignored
-	{ 4306, 0, 100 },   -- no quantity: ignored
-	{ 99999, 1, 5 },    -- an item that doesn't exist: ignored
+step("automatic summary scan when the auction house opens")
+M.browse = {
+	{ 2589, 45, 25 },      -- Linen Cloth: 25 listed, 45c each at the lowest
+	{ 4306, 380, 10 },     -- Silk Cloth
+	{ 4306, 420, 1, 25 },  -- Silk Cloth again (another item level): quantities add up
+	{ 2589, 0, 3, 5 },     -- no price: ignored
+	{ 99999, 5, 1 },       -- an item that doesn't exist: ignored
 }
-for i = 1, 2500 do -- enough listings to need several batches
-	M.replicate[#M.replicate + 1] = { 2320, 1, 20 + (i % 7) } -- Coarse Thread, 20-26c
+for i = 1, 1200 do -- enough rows for three pages
+	M.browse[#M.browse + 1] = { 2320, 20 + (i % 7), 1, 100 + i } -- Coarse Thread, 20-26c
 end
+SR.DB:GetMarket().lastScan = time() - 900 -- the last completed scan was 15 minutes ago
 local scanStartedAt = time()
 M.OpenAuctionHouse()
 check(SR.Scanner.isAuctionHouseOpen, "scanner knows the auction house is open")
-check(M.replicateRequests == 0, "the automatic scan waits a moment after opening")
+check(M.browseRequests == 0, "the automatic scan waits a moment after opening")
 M.RunTimers()
-check(M.replicateRequests == 1, "one full scan requested automatically")
+check(M.browseRequests == 1 and M.browseMoreRequests == 2, "one empty search, then the remaining pages")
+check(M.replicateRequests == 0, "SilkRoad never sends a full (replicate) scan request itself")
 local market = SR.DB:GetMarket()
 local auction = market.auction
-check(auction[2589].price == 45 and auction[2589].quantity == 25, "lowest unit buyout and total quantity")
-check(auction[4306].price == 380 and auction[4306].quantity == 11, "a single cheap listing sets the lowest price")
-check(auction[2320].price == 20 and auction[2320].quantity == 2500, "listings spread over several batches")
+check(auction[2589].price == 45 and auction[2589].quantity == 25, "lowest price and total quantity")
+check(auction[4306].price == 380 and auction[4306].quantity == 11, "rows of the same item are combined")
+check(auction[2320].price == 20 and auction[2320].quantity == 1200, "results spread over several pages")
 check(auction[99999] == nil, "items that don't exist are ignored")
 check(auction[2996].price == 300 and auction[2996].quantity == 0, "items missing from the scan keep their price with quantity 0")
 check(market.lastScan == scanStartedAt, "scan time saved")
-check(market.lastScanStats.items == 3 and market.lastScanStats.listings == 2504, "scan statistics saved")
-check(OutputContains("Auction scan complete: 3 items from 2,504 auctions"), "completion reported in chat")
+check(market.lastScanStats.items == 3 and market.lastScanStats.listings == nil, "scan statistics saved")
+check(OutputContains("Auction scan complete: 3 items ("), "completion reported in chat")
 check(SR.Prices:GetAuctionPrice(2589) == 45, "the price layer serves the new prices")
-check(SR.Scanner:GetCooldownRemaining() == 900, "the 15-minute cooldown starts")
--- The client sent the result event three times for that one request.
-check(CountOutput("Auction scan complete") == 1, "repeated result events don't start another pass")
-check(not OutputContains("started by another addon"), "repeated result events aren't mistaken for another addon's scan")
 check(SR.Scanner.state == "idle", "scanner idle after the scan")
-M.FireEvent("REPLICATE_ITEM_LIST_UPDATE")
+M.FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 M.RunTimers()
 check(SR.Scanner.state == "idle" and CountOutput("Auction scan complete") == 1, "stray result events while idle are ignored")
 
-step("the 15-minute limit")
+step("scans can be retried at any time")
 M.CloseAuctionHouse()
 M.Advance(300)
 M.OpenAuctionHouse()
 M.RunTimers()
-check(M.replicateRequests == 1, "no automatic scan within 15 minutes")
-SlashCmdList.SILKROAD("scan")
-check(M.replicateRequests == 1, "no manual scan within 15 minutes either")
-check(OutputContains("Next full scan available in 10:00."), "the manual scan explains the wait")
+check(M.browseRequests == 1, "no automatic scan within 15 minutes of a completed one")
 LibAHTab:SetSelected("SilkRoad")
 check(ahPanel:IsVisible(), "selecting the tab shows SilkRoad's panel")
 check(AuctionHouseFrame.__title == "SilkRoad", "auction house title follows the tab")
-check(not ahPanel.ScanButton:IsEnabled(), "scan button disabled during the cooldown")
-check(ahPanel.Cooldown:GetText() == "Next scan in 10:00", "countdown shown")
+check(ahPanel.ScanButton:IsEnabled() and ahPanel.Cooldown:GetText():find("Ready to scan", 1, true), "the scan button is ready: no cooldown")
 check(ahPanel.LastScan:GetText() == "Last scan: 5 min ago", "last scan time shown")
-check(ahPanel.ScanDetail:GetText() == "3 items from 2,504 auctions on Test Realm", "scan statistics shown")
+check(ahPanel.ScanDetail:GetText() == "3 items on Test Realm", "scan statistics shown")
 check(ahPanel.AutoScan:GetChecked(), "automatic scan checkbox reflects the setting")
-M.Advance(600)
-M.RunScript(ahPanel, "OnUpdate", 1)
-check(ahPanel.ScanButton:IsEnabled() and ahPanel.Cooldown:GetText():find("Ready to scan", 1, true), "ready again after 15 minutes")
-
-step("manual scan from the tab")
-M.replicate[1] = { 2589, 20, 800 } -- Linen Cloth now 40c
+M.browse[1] = { 2589, 40, 20 } -- Linen Cloth now 40c
 M.Click(ahPanel.ScanButton)
-check(SR.Scanner.state == "waiting" and ahPanel.Progress:IsShown(), "progress shown while waiting for the server")
+check(SR.Scanner.state == "waiting" and ahPanel.Progress:IsShown(), "progress shown while waiting for the auction house")
 check(ahPanel.Progress.Text:GetText() == "Waiting for the auction house...", "waiting text")
+check(not ahPanel.ScanButton:IsEnabled() and ahPanel.Cooldown:GetText() == "Scanning...", "no second scan while one runs")
+SlashCmdList.SILKROAD("scan")
+check(OutputContains("A scan is already running.") and M.browseRequests == 2, "the scan command says one is running")
+local pageProgress = {}
+SR:RegisterCallback("SCAN_STATUS", function(_, state, progress)
+	if state == "processing" then pageProgress[#pageProgress + 1] = progress end
+end)
 M.RunTimers()
-check(M.replicateRequests == 2 and auction[2589].price == 40, "manual scan updates prices")
-check(not ahPanel.Progress:IsShown() and not ahPanel.ScanButton:IsEnabled(), "progress hidden and cooldown restarted")
+-- Progress is measured against the last scan's 3 items: capped while pages arrive.
+check(#pageProgress == 2 and pageProgress[1] == 0.95, "progress shown while the pages arrive")
+check(auction[2589].price == 40 and SR.Scanner.state == "idle", "manual scan updates prices")
+check(not ahPanel.Progress:IsShown() and ahPanel.ScanButton:IsEnabled(), "progress hidden and the button ready again")
+SlashCmdList.SILKROAD("scan")
+M.RunTimers()
+check(M.browseRequests == 3 and CountOutput("Auction scan complete") == 3, "and scanning again right away works too")
+
+step("a failed scan saves nothing and can be retried")
+local lastScanBefore = market.lastScan
+M.Advance(60)
+M.browse[1] = { 2589, 35, 20 }
+M.browseFails = true
+M.Click(ahPanel.ScanButton)
+M.RunTimers()
+check(SR.Scanner.state == "idle" and OutputContains("couldn't answer the scan"), "the auction house's failure answer ends the scan")
+check(auction[2589].price == 40 and market.lastScan == lastScanBefore, "a failed scan isn't saved and doesn't count as a scan")
+check(ahPanel.ScanButton:IsEnabled(), "the button is ready to retry")
+M.Click(ahPanel.ScanButton)
+M.RunTimers()
+check(auction[2589].price == 35 and market.lastScan == lastScanBefore + 60, "the retry completes")
+
+step("a search in the auction house stops the scan")
+M.browse[1] = { 2589, 33, 20 }
+M.Click(ahPanel.ScanButton)
+C_AuctionHouse.SendBrowseQuery({ searchString = "linen", sorts = {} }) -- the player searches
+check(SR.Scanner.state == "idle" and OutputContains("another auction house search replaced its results"),
+	"another search replacing the results stops the scan")
+M.RunTimers()
+check(auction[2589].price == 35, "the other search's results aren't saved")
+
+step("the search throttle")
+M.ahSearchThrottled = true
+local requestsBefore = M.browseRequests
+M.Click(ahPanel.ScanButton)
+check(SR.Scanner.state == "waiting" and M.browseRequests == requestsBefore, "waits for the throttle before searching")
+M.ahSearchThrottled = false
+M.FireEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+M.RunTimers()
+check(M.browseRequests == requestsBefore + 1 and auction[2589].price == 33, "searches once the throttle is ready")
 
 step("closing the auction house cancels a scan")
-M.Advance(900)
+M.browse[1] = { 2589, 30, 20 }
 check(SR.Scanner:StartScan(false), "scan started")
 M.CloseAuctionHouse()
 check(SR.Scanner.state == "idle" and OutputContains("Auction scan cancelled"), "scan cancelled on close")
-M.replicate[1] = { 2589, 20, 600 }
-M.RunTimers() -- the server's late answer arrives after closing and is ignored
-check(auction[2589].price == 40, "a cancelled scan saves nothing")
+M.RunTimers() -- the answer arrives after closing and is ignored
+check(auction[2589].price == 33, "a cancelled scan saves nothing")
 SR.Scanner:StartScan(false)
 check(OutputContains("Open the auction house to scan it."), "scanning needs the auction house open")
 
-step("no answer from the server")
-M.Advance(900)
-M.ahThrottled = true
+step("no answer from the auction house")
 M.OpenAuctionHouse()
-M.RunTimers() -- the automatic request gets no answer
-check(M.replicateRequests == 4 and SR.Scanner.state == "waiting", "still waiting shortly after the request")
-M.Advance(121)
-check(SR.Scanner.state == "idle", "gives up after the timeout")
-check(OutputContains("didn't send scan results"), "explains why")
-M.ahThrottled = false
+M.RunTimers()
+M.browseSilent = true
+SR.Scanner:StartScan(false)
+M.Advance(50)
+check(SR.Scanner.state == "waiting", "still waiting before the timeout")
+M.Advance(15)
+check(SR.Scanner.state == "idle" and OutputContains("stopped answering the scan"), "gives up and explains it")
+M.browseSilent = false
 
 step("full scans started by other addons are recorded")
-M.Advance(60)
+M.replicate = {
+	{ 2589, 20, 600 }, -- Linen Cloth, 30c each
+	{ 2589, 5, 300 },  -- Linen Cloth, 60c each
+	{ 4306, 1, 380 },  -- Silk Cloth
+	{ 2589, 3, 0 },    -- bid only: ignored
+}
+for i = 1, 1500 do -- enough listings to need two batches
+	M.replicate[#M.replicate + 1] = { 2320, 1, 21 }
+end
 local completedBefore = CountOutput("Auction scan complete")
-C_AuctionHouse.ReplicateItems() -- e.g. Auctionator's full scan
+C_AuctionHouse.ReplicateItems() -- e.g. Auctionator's replicate scan
 check(SR.Scanner.state == "waiting" and OutputContains("started by another addon"), "another addon's request noticed")
 M.RunTimers()
-check(auction[2589].price == 30, "prices from another addon's scan saved")
-check(CountOutput("Auction scan complete") == completedBefore + 1, "recorded once")
-check(SR.Scanner:GetCooldownRemaining() == 900, "cooldown restarts after another addon's scan")
-check(M.replicateRequests == 5, "SilkRoad sent no request of its own")
+check(auction[2589].price == 30 and auction[2589].quantity == 25 and auction[2320].quantity == 1500, "prices from another addon's scan saved")
+check(CountOutput("Auction scan complete") == completedBefore + 1 and OutputContains("3 items from 1,503 auctions"), "recorded once")
+LibAHTab:SetSelected("SilkRoad")
+check(ahPanel.ScanDetail:GetText() == "3 items from 1,503 auctions on Test Realm", "full scans show their auction count")
+check(M.replicateRequests == 1, "SilkRoad sent no request of its own")
 M.ahThrottled = true
-M.Advance(900)
 C_AuctionHouse.ReplicateItems() -- another addon's request that goes unanswered
-M.Advance(121)
-check(SR.Scanner.state == "idle", "an unanswered request from another addon times out")
-check(CountOutput("didn't send scan results") == 1, "quietly: that addon reports its own failure")
+local noAnswerBefore = CountOutput("stopped answering")
+M.Advance(61)
+check(SR.Scanner.state == "idle" and CountOutput("stopped answering") == noAnswerBefore,
+	"an unanswered request from another addon times out quietly (that addon reports it)")
 M.ahThrottled = false
 
 step("automatic scan can be turned off")
@@ -1408,23 +1448,16 @@ M.CloseAuctionHouse()
 M.Advance(900)
 M.Click(ahPanel.AutoScan)
 check(SR:GetSetting("autoScan") == false, "checkbox turns automatic scans off")
+requestsBefore = M.browseRequests
 M.OpenAuctionHouse()
 M.RunTimers()
-check(M.replicateRequests == 6, "no automatic scan when turned off")
+check(M.browseRequests == requestsBefore, "no automatic scan when turned off")
 SR:SetSetting("autoScan", true)
-
-step("Auctionator's full scans count toward the cooldown")
 M.CloseAuctionHouse()
-M.Advance(900)
-check(SR.Scanner:GetCooldownRemaining() == 0, "ready before Auctionator scans")
-rawset(_G, "Auctionator", { SavedState = { TimeOfLastReplicateScan = time() - 60 } })
-check(SR.Scanner:GetCooldownRemaining() == 840, "Auctionator's recent scan starts the cooldown")
 M.OpenAuctionHouse()
 M.RunTimers()
-check(M.replicateRequests == 6, "SilkRoad doesn't send a second request")
-rawset(_G, "Auctionator", { SavedState = "unexpected" })
-check(SR.Scanner:GetCooldownRemaining() == 0, "unexpected Auctionator data is ignored")
-rawset(_G, "Auctionator", nil)
+check(M.browseRequests == requestsBefore + 1, "automatic scan once the last completed one is 15 minutes old")
+M.RunTimers()
 
 step("buy lists in the auction house")
 check(LibAHTab:DoesIDExist("SilkRoadBuyLists"), "a Buy Lists tab in the auction house")
@@ -1510,11 +1543,9 @@ M.OpenAuctionHouse()
 M.RunTimers()
 
 step("listings that arrive after the first update")
-SR.DB.global.scanner.lastRequest = nil
-if Auctionator then Auctionator.SavedState = nil end
 local savedReplicate = M.replicate
 M.replicate = {}
-SR.Scanner:BeginWaiting(false)
+SR.Scanner:RecordReplicateScan()
 M.FireEvent("REPLICATE_ITEM_LIST_UPDATE")
 check(SR.Scanner.state == "waiting", "an update with no listings yet keeps waiting instead of failing")
 M.replicate = { { 2589, 10, 400 } }
@@ -1588,7 +1619,6 @@ SR.UI:OpenPage("settings")
 M.Click(tabButtons[3])
 check(settingsPage.PersonalSummary == nil and settingsPage.WipePersonalButton == nil, "no personal data wipe")
 check(settingsPage.MarketSummary:GetText():find("auction prices on 1 auction house(s)", 1, true), "market data summarised")
-local lastRequest = SR.DB.global.scanner.lastRequest
 -- One at a time: auction prices, then merchant prices.
 SR.DB.global.vendorPrices[2320] = { price = 10, seen = time() }
 M.Click(settingsPage.WipeAuctionButton)
@@ -1609,7 +1639,6 @@ M.RunTimers()
 local wiped = SR.DB:GetDataSummary()
 check(wiped.auctionPrices == 0 and wiped.realms == 0 and next(SR.DB.global.vendorPrices) == nil, "auction and merchant prices wiped")
 check(settingsPage.MarketSummary:GetText():find("^0 auction prices on 0 auction house"), "summary updated")
-check(SR.DB.global.scanner.lastRequest == lastRequest, "the scan cooldown survives the wipe")
 check(SR.Prices:GetAuctionPrice(2589) == nil, "prices gone from the price layer")
 
 step("resetting settings")
@@ -1881,9 +1910,19 @@ check(#M.output == printedBefore, "no scans anywhere: nothing to say (a first lo
 for key, value in pairs(savedMarkets) do markets[key] = value end
 
 step("logins without Auctionator: the scanner is in alpha")
+check(rawget(_G, "SilkRoadAdviceFrame") == nil, "not shown before the game world appears")
+M.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+M.RunTimers()
 local advice = SilkRoadAdviceFrame
-check(advice and advice.Text:GetText() == SR.L.SCANNER_ALPHA_NOTICE,
-	"the login timer advised Auctionator (the mock has no Auctionator)")
+check(advice and advice:IsShown() and advice.Text:GetText() == SR.L.SCANNER_ALPHA_NOTICE,
+	"shown once the world appears after login or /reload (the mock has no Auctionator)")
+check(advice:IsMovable() and advice.__scripts.OnDragStart and advice.__scripts.OnDragStop, "the window can be dragged")
+M.RunScript(advice, "OnDragStart", "LeftButton")
+M.RunScript(advice, "OnDragStop")
+advice:Hide()
+M.FireEvent("PLAYER_ENTERING_WORLD", false, false)
+M.RunTimers()
+check(not advice:IsShown(), "only once per session (not after every loading screen)")
 local escapeCloses = false
 for _, name in ipairs(UISpecialFrames) do escapeCloses = escapeCloses or name == "SilkRoadAdviceFrame" end
 check(escapeCloses, "Escape closes it (UISpecialFrames)")

@@ -55,10 +55,12 @@ L.LOOKUP_NOT_FOUND = "SilkRoad doesn't recognise that item. Names only work for 
 L.NO_AUCTION_SOURCE = "none yet"
 
 L.SCANNER_ALPHA_NOTICE = "SilkRoad's auction price scanner is in alpha: it may get some prices wrong or miss some items. For better scans, installing Auctionator is advised; SilkRoad uses its prices when it's there."
-L.SCAN_NO_RESPONSE ="The auction house didn't send scan results. The server allows one full scan every 15 minutes, and another addon may have used it; SilkRoad will try again next time."
-L.AH_SCAN_NOTE = "The server allows one full scan every 15 minutes. Full scans started by other addons, such as Auctionator, are recorded too."
+L.SCAN_NO_RESPONSE ="The auction house stopped answering the scan. Nothing was saved; scan again to retry."
+L.SCAN_BROWSE_FAILED = "The auction house couldn't answer the scan. Nothing was saved; scan again in a moment to retry."
+L.SCAN_INTERRUPTED = "Auction scan stopped: another auction house search replaced its results. Nothing was saved; scan again when you're done searching."
+L.AH_SCAN_NOTE = "A scan can be retried at any time; only completed scans are saved. Searching in the auction house while a scan runs stops it. Full scans started by other addons, such as Auctionator, are recorded too."
 L.AH_ABOUT = "Auction prices from these scans feed SilkRoad's recipe costs, profits and price lookups."
-L.AUTO_SCAN_TOOLTIP = "When the auction house opens, scan it if the last full scan was at least 15 minutes ago."
+L.AUTO_SCAN_TOOLTIP = "When the auction house opens, scan it if the last completed scan was at least 15 minutes ago."
 
 L.KEY_BINDING_TOOLTIP = "Click, then press the key (with Shift, Ctrl or Alt if you like) that should open and close SilkRoad. Escape cancels; right-click clears it."
 L.KEY_BINDING_NOTE = "The same binding is listed under Options > Keybindings > AddOns > SilkRoad."

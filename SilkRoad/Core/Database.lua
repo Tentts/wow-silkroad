@@ -11,12 +11,10 @@
 	                 }
 	                 Auction prices are kept per market (realm) because every
 	                 realm has its own auction house economy. quantity is 0
-	                 for items that were missing from the latest full scan.
+	                 for items that were missing from the latest completed scan.
+	                 lastScan is set only when a scan completes; lastScanStats.listings
+	                 only for full scans (other addons'), not summary scans.
 	  lastMarketKey  the last auction house key the game reported (stands in while it can't)
-	  scanner        { lastRequest = time() | nil }
-	                 When the last full scan was requested (by SilkRoad or
-	                 another addon). Account-wide, to respect the server's
-	                 15-minute limit across characters and reloads.
 	  recentLookups  { itemID, ... } most recent first, at most 20 (Price Database page)
 	  vendorPrices   [itemID] = { price = copper per unit, seen = time() }
 	                 What merchants charge. Vendor prices are the same everywhere.
@@ -91,7 +89,6 @@ DB.ACCOUNT_DEFAULTS = {
 		},
 	},
 	markets = {},
-	scanner = {},
 	recentLookups = {},
 	vendorPrices = {},
 	recipes = {},
@@ -135,6 +132,9 @@ function DB:OnInitialize()
 		settings.tooltipMode = settings.tooltipMode or (settings.tooltipPrices == false and "off" or "single")
 		settings.tooltipPrices = nil
 	end
+	-- Up to 0.7.10 the scanner saved when it last requested a full scan (a
+	-- 15-minute limit); summary scans have no limit.
+	SilkRoadDB.scanner = nil
 	Migrate(SilkRoadCharDB, characterMigrations)
 	Util.CopyDefaults(SilkRoadDB, self.ACCOUNT_DEFAULTS)
 	Util.CopyDefaults(SilkRoadCharDB, self.CHARACTER_DEFAULTS)
@@ -261,9 +261,7 @@ function DB:GetDataSummary()
 	}
 end
 
--- Auction prices from every scan, on every auction house. The scanner's
--- last-request time stays: the server's 15-minute limit doesn't reset with
--- SilkRoad's data.
+-- Auction prices from every scan, on every auction house.
 function DB:WipeAuctionData()
 	Clear(self.global.markets)
 	SR:Fire("PRICES_UPDATED")

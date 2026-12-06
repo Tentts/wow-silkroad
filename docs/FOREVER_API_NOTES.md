@@ -93,6 +93,15 @@ items), not the Classic one. `GetAuctionItemInfo`, `QueryAuctionItems` and
     `hooksecurefunc(C_AuctionHouse, "ReplicateItems", ...)`. Auctionator saves the time
     of its last one in `Auctionator.SavedState.TimeOfLastReplicateScan`.
   - The data is gone once the AH closes: abort a scan on `AUCTION_HOUSE_CLOSED`.
+- Summary scan (what Auctionator's Scan button does by default, and SilkRoad's own scan):
+  `C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {},
+  itemClassFilters = {} })` → `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED`, then
+  `RequestMoreBrowseResults()` → `AUCTION_HOUSE_BROWSE_RESULTS_ADDED (addedResults)` until
+  `HasFullBrowseResults()`. `GetBrowseResults()` returns everything so far:
+  `{ itemKey = { itemID, itemLevel, itemSuffix, battlePetSpeciesID }, totalQuantity, minPrice,
+  containsOwnerItem }`, so an item can appear in several rows. No 15-minute limit (only the
+  search throttle); a refusal comes as `AUCTION_HOUSE_BROWSE_FAILURE`. The AH keeps one list
+  of browse results: any later browse search (the player's, another addon's) replaces it.
 - Targeted queries: `C_AuctionHouse.SendBrowseQuery`, `GetBrowseResults`,
   `SendSearchQuery`, `GetCommoditySearchResultInfo`, `GetItemSearchResultInfo`;
   events `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED`, `COMMODITY_SEARCH_RESULTS_UPDATED`,
