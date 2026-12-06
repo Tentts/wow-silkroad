@@ -19,7 +19,7 @@ mistakes not to repeat and how to work on the repository.
 
 SilkRoad is a crafting and trading addon for **World of Warcraft: Forever**
 (game type "camelot", interface `16001`, Midnight 12.x UI APIs with Classic
-content). Current version: **0.7.10** (`SilkRoad/SilkRoad.toc`). Repository:
+content). Current version: **0.7.11** (`SilkRoad/SilkRoad.toc`). Repository:
 <https://github.com/Tentts/wow-silkroad>, released on CurseForge as "silkroad".
 
 Pages in the SilkRoad window, in sidebar order:
@@ -331,13 +331,14 @@ Details are in `docs/FOREVER_API_NOTES.md`.
 
 ## State and next steps
 
-Done (released up to 0.7.10):
+Done (released up to 0.7.11):
 
 - recipe index for every profession (Forever recipes only), with sources (trainers, vendors,
   drops, quests), waypoints, Cost and Raw cost
-- auction scanning per regional auction house, with a login warning for old data
+- auction scanning per regional auction house (summary scans that can be retried, other
+  addons' full scans recorded), a login warning for old data, an Auctionator notice
 - spellbook-known recipes, recipe tracking, favorites shared with the game
-- tooltips (price modes, stack prices, recipes using the item), key binding, settings,
+- tooltips (price modes, stack prices, recipes using the item, price age), key binding, settings,
   separate data wipes, About page
 - translations (English, Spanish)
 - dynamic levelling planner following the game's recipe colours, gathering guides,
