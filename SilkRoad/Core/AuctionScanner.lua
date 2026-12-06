@@ -313,11 +313,27 @@ function Scanner:ReportDataAge()
 	end
 end
 
+-- SilkRoad's scanner is a fallback for players without Auctionator. A login
+-- that finds Auctionator missing shows a notice: the scanner is in alpha and
+-- Auctionator is advised. "Don't show this again" turns it off for the account.
+function Scanner:AdviseAuctionator()
+	local auctionator = SR.Prices:GetProvider("auctionator")
+	if SR.DB.global.auctionatorNoticeHidden or (auctionator and auctionator:IsAvailable()) then
+		return
+	end
+	return SR.Widgets.Advice(L.SCANNER_ALPHA_NOTICE, function(dontShowAgain)
+		if dontShowAgain then
+			SR.DB.global.auctionatorNoticeHidden = true
+		end
+	end)
+end
+
 function Scanner:OnEnable()
 	SR:RegisterEvent("AUCTION_HOUSE_SHOW", OnAuctionHouseShow)
 	SR:RegisterEvent("AUCTION_HOUSE_CLOSED", OnAuctionHouseClosed)
 	C_Timer.After(LOGIN_REPORT_DELAY, function()
 		self:ReportDataAge()
+		self:AdviseAuctionator()
 	end)
 end
 

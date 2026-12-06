@@ -1290,6 +1290,12 @@ function Widget:GetStringWidth()
 	return #(self.__text or "") * 7
 end
 
+-- Wrapped text: about 7 px per character, 14 px per line.
+function Widget:GetStringHeight()
+	local width = self.__width and self.__width > 0 and self.__width or 400
+	return math.max(1, math.ceil(#(self.__text or "") * 7 / width)) * 14
+end
+
 M.bindings = {}      -- [key] = action
 M.bindingsSaved = 0
 M.modifiers = {}     -- alt / ctrl / shift held

@@ -38,6 +38,9 @@
 	                 recipe's skill-up thresholds (Recipes:GetSkillLevels)
 	  favoriteRecipes [recipeID] = true, favorite recipes: the game's own favorites of
 	                 learned recipes, mirrored, plus favorites of recipes not learned yet
+	  auctionatorNoticeHidden true once "Don't show this again" was ticked on the
+	                 "scanner in alpha, Auctionator advised" login notice
+	                 (Scanner:AdviseAuctionator)
 
 	SilkRoadCharDB (per character)
 	  schemaVersion  number

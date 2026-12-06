@@ -1880,6 +1880,29 @@ SR.Scanner:ReportDataAge()
 check(#M.output == printedBefore, "no scans anywhere: nothing to say (a first login)")
 for key, value in pairs(savedMarkets) do markets[key] = value end
 
+step("logins without Auctionator: the scanner is in alpha")
+local advice = SilkRoadAdviceFrame
+check(advice and advice.Text:GetText() == SR.L.SCANNER_ALPHA_NOTICE,
+	"the login timer advised Auctionator (the mock has no Auctionator)")
+local escapeCloses = false
+for _, name in ipairs(UISpecialFrames) do escapeCloses = escapeCloses or name == "SilkRoadAdviceFrame" end
+check(escapeCloses, "Escape closes it (UISpecialFrames)")
+advice:Hide()
+check(not SR.DB.global.auctionatorNoticeHidden, "closed without the box ticked: not turned off")
+rawset(_G, "Auctionator", { API = { v1 = { GetAuctionPriceByItemID = function() end } } })
+check(SR.Scanner:AdviseAuctionator() == nil and not advice:IsShown(), "Auctionator installed: no notice")
+rawset(_G, "Auctionator", nil)
+check(SR.Scanner:AdviseAuctionator() == advice and advice:IsShown() and not advice.DontShow:GetChecked(),
+	"Auctionator still missing on the next login: shown again, box unticked")
+M.Click(advice.Okay)
+check(not advice:IsShown() and not SR.DB.global.auctionatorNoticeHidden, "Okay alone closes it and keeps it on")
+SR.Scanner:AdviseAuctionator()
+M.Click(advice.DontShow)
+M.Click(advice.Okay)
+check(not advice:IsShown() and SR.DB.global.auctionatorNoticeHidden == true, "\"Don't show this again\" turns it off for the account")
+check(SR.Scanner:AdviseAuctionator() == nil and not advice:IsShown(), "and it isn't shown any more")
+SR.DB.global.auctionatorNoticeHidden = nil
+
 
 -- Forever's regional realms: a blank realm name, auction houses per ruleset and faction.
 local savedFaction, savedLastKey = M.faction, SR.DB.global.lastMarketKey

@@ -54,7 +54,8 @@ L.LOOKUP_HINT = "Type an item ID or name, or shift-click an item link into the b
 L.LOOKUP_NOT_FOUND = "SilkRoad doesn't recognise that item. Names only work for items your client has already seen; item IDs and links always work."
 L.NO_AUCTION_SOURCE = "none yet"
 
-L.SCAN_NO_RESPONSE = "The auction house didn't send scan results. The server allows one full scan every 15 minutes, and another addon may have used it; SilkRoad will try again next time."
+L.SCANNER_ALPHA_NOTICE = "SilkRoad's auction price scanner is in alpha: it may get some prices wrong or miss some items. For better scans, installing Auctionator is advised; SilkRoad uses its prices when it's there."
+L.SCAN_NO_RESPONSE ="The auction house didn't send scan results. The server allows one full scan every 15 minutes, and another addon may have used it; SilkRoad will try again next time."
 L.AH_SCAN_NOTE = "The server allows one full scan every 15 minutes. Full scans started by other addons, such as Auctionator, are recorded too."
 L.AH_ABOUT = "Auction prices from these scans feed SilkRoad's recipe costs, profits and price lookups."
 L.AUTO_SCAN_TOOLTIP = "When the auction house opens, scan it if the last full scan was at least 15 minutes ago."

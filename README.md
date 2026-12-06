@@ -185,7 +185,7 @@ worked out from current prices instead of a fixed guide.
 |---|---|
 | **Game** | World of Warcraft: Forever |
 | **Recommended** | [Questie](https://www.curseforge.com/wow/addons/questie) with its QuestieDB data addon. It provides where recipes are sold or dropped, and which reagents vendors sell (its Forever build; sources in instances Forever doesn't have, such as Zul'Gurub and Ahn'Qiraj, are left out). |
-| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator): its prices are used as an extra source. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides. |
+| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides. |
 
 SilkRoad works on its own; the optional addons only add information.
 
@@ -280,7 +280,6 @@ command creates a file to fill in.
 - [x] Buy lists, bought from the auction house
 - [x] Raw materials: Raw cost and raw buy lists for crafting every step
 - [ ] Crafting queue
-- [ ] Price history and trends
 - [ ] More languages
 - [ ] Other game versions, through the version layer
 

@@ -358,3 +358,63 @@ function Widgets.Notice(text)
 	end
 	StaticPopup_Show(NOTICE_DIALOG, text)
 end
+
+-- A message with an Okay button and a "Don't show this again" checkbox, for
+-- advice shown at login. onClose(dontShowAgain) runs however it's closed
+-- (Okay, the close button or Escape). One at a time: a new one replaces it.
+local ADVICE_FRAME = "SilkRoadAdviceFrame"
+local ADVICE_WIDTH = 420
+local adviceFrame
+
+local function CreateAdviceFrame()
+	local frame = CreateFrame("Frame", ADVICE_FRAME, UIParent, "ButtonFrameTemplate")
+	ButtonFrameTemplate_HidePortrait(frame)
+	frame:SetTitle("SilkRoad")
+	frame:SetWidth(ADVICE_WIDTH)
+	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+	frame:SetFrameStrata("DIALOG")
+	frame:SetToplevel(true)
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	frame:Hide()
+	tinsert(UISpecialFrames, ADVICE_FRAME)
+	frame.Inset:Hide()
+
+	frame.Text = Widgets.CreateLabel(frame, "", "GameFontHighlight")
+	frame.Text:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -36)
+	frame.Text:SetWidth(ADVICE_WIDTH - 36)
+	frame.Text:SetSpacing(2)
+
+	frame.DontShow = Widgets.CreateCheckbox(frame, L["Don't show this again"], nil,
+		function() return frame.dontShowAgain end,
+		function(checked) frame.dontShowAgain = checked end)
+	frame.DontShow:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 12)
+
+	frame.Okay = Widgets.CreateButton(frame, OKAY, 100, function()
+		frame:Hide()
+	end)
+	frame.Okay:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 14)
+
+	frame:SetScript("OnHide", function(self)
+		local onClose = self.onClose
+		self.onClose = nil
+		if onClose then
+			onClose(self.dontShowAgain and true or false)
+		end
+	end)
+	return frame
+end
+
+function Widgets.Advice(text, onClose)
+	adviceFrame = adviceFrame or CreateAdviceFrame()
+	local frame = adviceFrame
+	frame.onClose = nil
+	frame:Hide()
+	frame.Text:SetText(text)
+	frame.dontShowAgain = false
+	frame.DontShow:Refresh()
+	frame:SetHeight(frame.Text:GetStringHeight() + 96)
+	frame.onClose = onClose
+	frame:Show()
+	return frame
+end

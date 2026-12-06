@@ -63,7 +63,9 @@ the recipe shown, with materials, raw cost, auction and vendor prices and profit
 post-hooks the schematic form's `Init` through `SR.Game.HookRecipeView`.
 
 On login (`Core/AuctionScanner.lua`, `Scanner:ReportDataAge`): a chat warning when the
-auction house's prices are more than 3 hours old, or when it has none but others do.
+auction house's prices are more than 3 hours old, or when it has none but others do. Logins
+without Auctionator (`Scanner:AdviseAuctionator`) show a notice (`Widgets.Advice`): SilkRoad's
+scanner is in alpha and Auctionator is advised; "Don't show this again" turns it off.
 
 ## Layout
 
@@ -140,7 +142,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
 - **Widgets:** `CreateButton`, `CreateCheckbox`, `CreateDropdown`, `CreateInput`,
   `CreateSearchBox`, `CreateHeader` (set text with `header.Text`), `CreateTabBar`,
   `Confirm(text, onAccept)`, `Prompt(text, default, onAccept, numeric)`, `Notice(text)`
-  (OK only), `AttachTooltip(frame, title, body)`, `AttachItemSuggestions(editBox, onPick)`
+  (OK only), `Advice(text, onClose)` (Okay plus "Don't show this again",
+  `onClose(dontShowAgain)`), `AttachTooltip(frame, title, body)`,
+  `AttachItemSuggestions(editBox, onPick)`
   (item name suggestions while typing, from `SR.ItemSearch:Find(text, limit)`;
   `SR.ItemSearch:FindByName(text)` for a full name typed without picking).
 - **Settings page controls** go through `self:Track(control)` so Refresh updates them; the
@@ -333,8 +337,9 @@ Done (released up to 0.7.10):
 - prices panel in Blizzard's professions window
 - full-bags helper (optional)
 
-Roadmap (README): crafting queue, price history and trends, more languages, other game
-versions through the version layer.
+Roadmap (README): crafting queue, more languages, other game versions through the version
+layer. No price history: SilkRoad's scanner is a basic fallback for players without
+Auctionator (a login notice says so and recommends Auctionator).
 
 Not yet verified in game: the Buy Lists tab's purchase flow end to end, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
