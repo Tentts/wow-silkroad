@@ -1107,6 +1107,11 @@ check(pricesPage.itemID == 2589, "lookup by item ID")
 check(pricesPage.lines.vendorSell.Value:GetText() == "0g 0s 13c", "vendor sell price shown")
 check(pricesPage.lines["provider:silkroad"].Value:GetText():find("0g 0s 50c", 1, true), "own scan price shown")
 check(pricesPage.lines["provider:auctionator"].Value:GetText():find("Not installed", 1, true), "Auctionator reported missing")
+check(pricesPage.lines.onSale.Value:GetText():find("^200  .*seen 2 min ago"), "how many were on sale in the last scan, and when")
+SR.DB:GetMarket().auction[2589].quantity = 0
+pricesPage:RefreshResult()
+check(pricesPage.lines.onSale.Value:GetText():find("None in the last scan", 1, true), "none listed in the last completed scan")
+SR.DB:GetMarket().auction[2589].quantity = 200
 pricesPage:Lookup("Hearthstone")
 check(pricesPage.itemID == 6948, "lookup by cached item name")
 check(pricesPage.lines.vendorSell.Value:GetText():find("Can't be sold", 1, true), "unsellable items say so")
@@ -1203,13 +1208,18 @@ local settingsPage
 for _, page in ipairs(SR.UI:GetPages()) do
 	if page.id == "settings" then settingsPage = page end
 end
-local minimapCheck, tooltipModeDropdown, dataAgeCheck, tooltipRecipesDropdown, professionPricesCheck, lootSpaceCheck, scaleSlider, cutSlider, sourceDropdown = unpack(settingsPage.controls)
+local minimapCheck, tooltipModeDropdown, dataAgeCheck, quantityCheck, tooltipRecipesDropdown, professionPricesCheck, lootSpaceCheck, scaleSlider, cutSlider, sourceDropdown = unpack(settingsPage.controls)
 check(lootSpaceCheck:GetChecked() == false, "the full-bags helper is off by default")
 check(dataAgeCheck:GetChecked() == false, "the tooltip data age line is off by default")
 M.Click(dataAgeCheck)
 check(SR:GetSetting("tooltipDataAge") == true, "the data age checkbox turns it on")
 M.Click(dataAgeCheck)
 check(SR:GetSetting("tooltipDataAge") == false, "and off")
+check(quantityCheck:GetChecked() == false, "the tooltip on-sale line is off by default")
+M.Click(quantityCheck)
+check(SR:GetSetting("tooltipQuantity") == true, "the on-sale checkbox turns it on")
+M.Click(quantityCheck)
+check(SR:GetSetting("tooltipQuantity") == false, "and off")
 check(professionPricesCheck:GetChecked() == true, "prices in the professions window are on by default")
 check(SR:GetSetting("tooltipRecipes") == "learned", "tooltips list learned recipes and favorites by default")
 M.PickDropdown(tooltipRecipesDropdown, 4)
@@ -1786,6 +1796,37 @@ rawset(_G, "Auctionator", nil)
 SR:SetSetting("tooltipDataAge", false)
 SR:SetSetting("tooltipRecipes", "off")
 ageMarket.auction[2589] = savedLinen
+
+step("how many are on sale, in tooltips")
+local saleMarket = SR.DB:GetMarket()
+local savedSaleLinen = saleMarket.auction[2589]
+saleMarket.auction[2589] = { price = 47, quantity = 1250, seen = time() - 60 }
+SR:SetSetting("tooltipMode", "single")
+local function SaleLines(id, lines)
+	M.tooltipLines = {}
+	addTooltipLines(GameTooltip, { id = id or 2589, lines = lines or { { leftText = "Linen Cloth" } } })
+	return table.concat(M.tooltipLines, "\n")
+end
+check(not SaleLines():find("on sale", 1, true), "no on-sale line while the setting is off")
+SR:SetSetting("tooltipQuantity", true)
+SaleLines()
+check(M.tooltipLines[2]:find("^SilkRoad auction") and M.tooltipLines[3] == "SilkRoad on sale|1,250",
+	"on: right under the auction price")
+saleMarket.auction[2589].quantity = 0
+check(SaleLines():find("SilkRoad on sale|0", 1, true), "0 when the last completed scan had none")
+check(not SaleLines(60001, {}):find("on sale", 1, true), "no line for items SilkRoad's scans never saw")
+check(not SaleLines(2589, { { leftText = "Linen Cloth" }, { leftText = "Soulbound" } }):find("on sale", 1, true),
+	"nor for soulbound items")
+saleMarket.auction[2589].quantity = 1250
+rawset(_G, "Auctionator", { API = { v1 = { GetAuctionPriceByItemID = function() return 30 end } } })
+SR:SetSetting("priceSource", "auctionator")
+check(SaleLines():find("SilkRoad on sale|1,250", 1, true), "SilkRoad's count even when Auctionator gives the price")
+SR:SetSetting("priceSource", "auto")
+rawset(_G, "Auctionator", nil)
+check(select(1, SR.Prices:GetAuctionQuantity(2589)) == 1250 and SR.Prices:GetAuctionQuantity(60001) == nil,
+	"Prices:GetAuctionQuantity")
+SR:SetSetting("tooltipQuantity", false)
+saleMarket.auction[2589] = savedSaleLinen
 
 ---------------------------------------------------------------------------
 step("recipes in item tooltips, and favorites")

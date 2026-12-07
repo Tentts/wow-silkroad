@@ -134,8 +134,18 @@ function Page:BuildGeneral(parent)
 		end))
 	dataAge:SetPoint("TOPLEFT", tooltipNote, "BOTTOMLEFT", -6, -6)
 
+	local quantity = self:Track(Widgets.CreateCheckbox(parent, L["Show how many are on sale in tooltips"],
+		L.TOOLTIP_QUANTITY_TOOLTIP,
+		function()
+			return SR:GetSetting("tooltipQuantity")
+		end,
+		function(checked)
+			SR:SetSetting("tooltipQuantity", checked)
+		end))
+	quantity:SetPoint("TOPLEFT", dataAge, "BOTTOMLEFT", 0, -2)
+
 	local recipesLabel = Widgets.CreateLabel(parent, L["Recipes in item tooltips"], "GameFontHighlight")
-	recipesLabel:SetPoint("TOPLEFT", dataAge, "BOTTOMLEFT", 6, -8)
+	recipesLabel:SetPoint("TOPLEFT", quantity, "BOTTOMLEFT", 6, -8)
 	local tooltipRecipes = self:Track(Widgets.CreateDropdown(parent, 220, {
 		{ value = "off", label = L["Off"] },
 		{ value = "favorites", label = L["Favorites only"] },

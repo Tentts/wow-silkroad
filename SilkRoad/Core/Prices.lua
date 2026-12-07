@@ -108,6 +108,18 @@ function Prices:GetAuctionPriceAge(itemID)
 	end
 end
 
+-- How many were on sale (units listed) in SilkRoad's own scans of this
+-- auction house, and when: returns quantity, seenTime. 0 means the item was
+-- missing from the last completed scan; nil means SilkRoad never saw it.
+-- Other sources (Auctionator) don't share this through their public API.
+function Prices:GetAuctionQuantity(itemID)
+	local entry = itemID and SR.DB:GetMarket().auction[itemID]
+	if entry then
+		return entry.quantity or 0, entry.seen
+	end
+	return nil
+end
+
 function Prices:GetAuctionCut()
 	return (SR:GetSetting("auctionCutPercent") or 0) / 100
 end

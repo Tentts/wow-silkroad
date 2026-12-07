@@ -12,8 +12,10 @@
 	only, learned ones, all, or none (Settings > General), at most
 	MAX_RECIPE_LINES of them, favorites and learned recipes first.
 
-	Optionally (Settings > General), a last line says how old the auction
-	price is: "25 min ago", "1 h 20 min ago", "3 h ago".
+	Optionally (Settings > General), a line under the auction price says how
+	many were on sale in SilkRoad's last scan ("SilkRoad on sale"), and a
+	last line says how old the auction price is: "25 min ago", "1 h 20 min
+	ago", "3 h ago".
 ]]
 local _, SR = ...
 local L = SR.L
@@ -107,6 +109,11 @@ function Tooltip:AddPriceLines(tooltip, data)
 			age = self:GetDataAgeText(itemID)
 		else
 			AddLine(tooltip, L["SilkRoad auction"], Util.ColorText(L["no data"], "ff808080"))
+		end
+		-- How many were on sale, from SilkRoad's own scans (whatever the price source).
+		local onSale = SR:GetSetting("tooltipQuantity") and SR.Prices:GetAuctionQuantity(itemID)
+		if onSale then
+			AddLine(tooltip, L["SilkRoad on sale"], Util.FormatNumber(onSale))
 		end
 		added = true
 	end

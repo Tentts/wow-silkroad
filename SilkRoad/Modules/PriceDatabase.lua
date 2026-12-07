@@ -1,6 +1,6 @@
 --[[ SilkRoad - Modules/PriceDatabase.lua
 	Item price lookup (vendor, merchant and every auction source side by
-	side), a one-line summary of SilkRoad's scan data, and the last items
+	side, and how many SilkRoad's scans saw on sale), a one-line summary of SilkRoad's scan data, and the last items
 	looked up. The scan data itself is never listed in full: it can hold
 	tens of thousands of items.
 ]]
@@ -67,7 +67,7 @@ function Page:OnCreate(frame)
 	local panel = Widgets.CreatePanel(frame, 0.35)
 	panel:SetPoint("TOPLEFT", 0, -34)
 	panel:SetPoint("TOPRIGHT", 0, -34)
-	panel:SetHeight(12 + 40 + 12 + (3 + #providers) * LINE_HEIGHT + 10)
+	panel:SetHeight(12 + 40 + 12 + (4 + #providers) * LINE_HEIGHT + 10)
 	self.Panel = panel
 
 	panel.Icon = panel:CreateTexture(nil, "ARTWORK")
@@ -99,6 +99,7 @@ function Page:OnCreate(frame)
 		addLine("provider:" .. provider.id).Label:SetText(L["Auction: %s"]:format(provider.label))
 	end
 	addLine("net")
+	addLine("onSale").Label:SetText(L["On sale (SilkRoad scans)"])
 
 	-- Scan data summary. The full index can hold tens of thousands of items,
 	-- so it is never listed here; look items up instead.
@@ -212,6 +213,21 @@ function Page:RefreshResult()
 		netText = netText .. "  |cff808080(" .. SR.Prices:GetProvider(source).label .. ")|r"
 	end
 	self.lines.net.Value:SetText(netText)
+
+	-- Units listed in SilkRoad's last scan that saw the item.
+	local onSale, seen = SR.Prices:GetAuctionQuantity(itemID)
+	local onSaleText
+	if not onSale then
+		onSaleText = "|cff808080" .. L["no data"] .. "|r"
+	elseif onSale == 0 then
+		onSaleText = "|cff808080" .. L["None in the last scan"] .. "|r"
+	else
+		onSaleText = Util.FormatNumber(onSale)
+	end
+	if onSale and seen then
+		onSaleText = onSaleText .. "  |cff808080(" .. L["seen %s"]:format(Util.TimeAgo(seen)) .. ")|r"
+	end
+	self.lines.onSale.Value:SetText(onSaleText)
 end
 
 -- At most MAX_RECENT_LOOKUPS rows, so this stays cheap however big the scan data gets.

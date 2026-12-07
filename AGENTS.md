@@ -30,7 +30,7 @@ Pages in the SilkRoad window, in sidebar order:
 | Recipes | `Modules/Recipes.lua` | Every recipe of every profession: sources, Cost, Raw cost, prices, profits, Sell to; Known only filter; favorites starred; right-click menu |
 | Leveling Guide | `Modules/Guide.lua` | Dynamic crafting planner, gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225), shopping list |
 | Buy Lists | `Modules/BuyLists.lua` | Create, rename, copy and delete buy lists and their items (managing only, no buying); item name suggestions |
-| Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions) and recent lookups |
+| Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions, and how many were on sale) and recent lookups |
 | Settings | `Modules/Settings.lua` | General, Prices and Data tabs (pinned to the bottom) |
 | About | `Modules/About.lua` | Version, project links (copyable boxes), how to open an issue; pinned under Settings |
 
@@ -50,7 +50,10 @@ Item tooltips (`UI/Tooltip.lua`): vendor and auction prices (mode: off, single, 
 both; Shift swaps single and stack) and the recipes that use the item (mode: off,
 favorites, learned, all), plus an optional last line with the auction price's age
 (`tooltipDataAge`, off by default; `Prices:GetAuctionPriceAge`, `Util.TimeAgo(t, true)`
-shows minutes between 1 and 2 hours). Favorites are the game's own profession favorites
+shows minutes between 1 and 2 hours), and an optional line under the auction price with
+how many were on sale in SilkRoad's last scan (`tooltipQuantity`, off by default;
+`Prices:GetAuctionQuantity`, SilkRoad's scans only, since Auctionator's API doesn't give it;
+the Price Database shows it too). Favorites are the game's own profession favorites
 (`C_TradeSkillUI.IsRecipeFavorite`, learned recipes only), kept in step both ways, plus
 SilkRoad's own for unlearned recipes, in `SilkRoadDB.favoriteRecipes`.
 
@@ -224,7 +227,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 540 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 610 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method and template used against Ketho's
@@ -338,7 +341,7 @@ Done (released up to 0.7.11):
 - auction scanning per regional auction house (summary scans that can be retried, other
   addons' full scans recorded), a login warning for old data, an Auctionator notice
 - spellbook-known recipes, recipe tracking, favorites shared with the game
-- tooltips (price modes, stack prices, recipes using the item, price age), key binding, settings,
+- tooltips (price modes, stack prices, recipes using the item, price age, number on sale), key binding, settings,
   separate data wipes, About page
 - translations (English, Spanish)
 - dynamic levelling planner following the game's recipe colours, gathering guides,

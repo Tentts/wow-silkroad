@@ -160,6 +160,8 @@ worked out from current prices instead of a fixed guide.
 - **How old the auction price is** (optional, in Settings): a last tooltip line such as
   *25 min ago*, *1 h 20 min ago* or *3 h ago* (minutes only up to 2 hours). With
   Auctionator's prices it shows the day Auctionator saw them.
+- **How many are on sale** (optional, in Settings): a tooltip line under the auction price
+  with the number listed in SilkRoad's last scan, whichever addon gives the price.
 - **In the game's professions window**, under the reagents of the recipe you open: what the
   materials cost at the cheapest price, the raw cost of crafting every step, what the result
   sells for on the auction house (after the cut) and to a vendor, and both profits. Can be
@@ -171,8 +173,8 @@ worked out from current prices instead of a fixed guide.
 - **Merchant prices are recorded** every time you open a vendor, but you never have to visit
   vendors: common reagent prices come from the game data.
 - **Price Database** page: look up any item by ID, name or shift-clicked link to see every
-  known price side by side. Typing part of a name suggests matching items. Your last 20
-  lookups stay one click away.
+  known price side by side, and how many were on sale in SilkRoad's last scan. Typing part
+  of a name suggests matching items. Your last 20 lookups stay one click away.
 
 ### Comfort
 
