@@ -19,7 +19,7 @@ local KIND_LABELS = {
 
 local function Location(source)
 	if not source.zone then
-		return source.kind == "trainer" and L["Any profession trainer"] or ""
+		return source.kind == "trainer" and not source.name and L["Any profession trainer"] or ""
 	end
 	if source.x and source.y then
 		return ("%s (%.1f, %.1f)"):format(source.zone, source.x, source.y)
@@ -119,11 +119,16 @@ local function InfoText(recipe, sources)
 end
 
 function SourcePopup:Show(recipe)
-	local frame = self.frame or self:Create()
 	local sources = SR.Sources:GetRecipeSources(recipe)
+	self:ShowSources(recipe.name, InfoText(recipe, sources), sources,
+		not SR.Sources:HasQuestie() and recipe.recipeItem ~= nil)
+end
 
-	frame:SetTitle(recipe.name or "?")
-	frame.Info:SetText(InfoText(recipe, sources))
+-- Any list of sources (from SR.Sources), with a title and a line or two on top.
+function SourcePopup:ShowSources(title, info, sources, needsQuestie)
+	local frame = self.frame or self:Create()
+	frame:SetTitle(title or "?")
+	frame.Info:SetText(info or "")
 
 	local rows = {}
 	for _, source in ipairs(sources) do
@@ -141,7 +146,7 @@ function SourcePopup:Show(recipe)
 	end
 	frame.Table:SetRows(rows)
 
-	if not SR.Sources:HasQuestie() and recipe.recipeItem then
+	if needsQuestie then
 		frame.Footer:SetText(L.NO_QUESTIE_HINT)
 	else
 		frame.Footer:SetText(L["Click a source with coordinates to set a waypoint."])

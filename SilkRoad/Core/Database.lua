@@ -44,6 +44,9 @@
 	  schemaVersion  number
 	  knownRecipes   [recipeID] = true
 	  scannedProfessions [skillLineID] = time() the profession window was last read
+	  specializations [skillLineID] = key of the specialization chosen on the
+	                 Leveling Guide (SR.ContentData.specializations), or "none";
+	                 unset = the one the character knows (Recipes:GetSpecialization)
 ]]
 local _, SR = ...
 local Util = SR.Util
@@ -102,6 +105,7 @@ DB.ACCOUNT_DEFAULTS = {
 DB.CHARACTER_DEFAULTS = {
 	knownRecipes = {},
 	scannedProfessions = {},
+	specializations = {},
 }
 
 -- Schema upgrades: migrations[n] turns a version n-1 table into version n.

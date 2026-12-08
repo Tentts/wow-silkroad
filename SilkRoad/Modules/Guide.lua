@@ -60,15 +60,43 @@ local function LearnText(step)
 	return L["Drop"]
 end
 
+local function ShowMilestoneTooltip(rowFrame, row)
+	local requirement = row.step.requirement
+	GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
+	GameTooltip:SetText(row.name, 1, 0.82, 0)
+	GameTooltip:AddLine(row.note, 1, 1, 1, true)
+	if requirement and requirement.items then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L["The quest asks for:"], 1, 0.82, 0)
+		for _, entry in ipairs(requirement.items) do
+			local itemID, need = entry[1], entry[2]
+			local have = SR.Game.GetItemCount(itemID)
+			GameTooltip:AddDoubleLine(Util.GetItemDisplay(itemID).name,
+				Util.ColorText(("%d / %d"):format(math.min(have, need), need), have >= need and "ff55ff55" or "ffffffff"), 1, 1, 1)
+		end
+	end
+	if row.step.findable then
+		GameTooltip:AddLine(L["Click to see where to go."], 0.4, 0.75, 1)
+	end
+	GameTooltip:Show()
+end
+
+-- The vendors, quest givers or trainers of a rank with special training.
+local function ShowTrainingSources(row)
+	local step = row.step
+	if step.findable then
+		SR.SourcePopup:ShowSources(row.name, row.note, SR.Sources:GetTrainingSources(step.skillLine, step.requirement),
+			not SR.Sources:HasQuestie())
+	end
+end
+
 local function ShowStepTooltip(rowFrame, row)
 	local step = row.step
-	GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 	if step.milestone then
-		GameTooltip:SetText(row.name, 1, 0.82, 0)
-		GameTooltip:AddLine(row.note, 1, 1, 1, true)
-		GameTooltip:Show()
+		ShowMilestoneTooltip(rowFrame, row)
 		return
 	end
+	GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 	if step.gap then
 		GameTooltip:SetText(L["No recipe for these points"], 1, 0.25, 0.25)
 		GameTooltip:AddLine(L.GUIDE_GAP_HINT, 1, 0.82, 0, true)
@@ -146,6 +174,28 @@ function Page:OnCreate(frame)
 	end)
 	self.ResaleDropdown:SetPoint("LEFT", self.AvailabilityDropdown, "RIGHT", 10, 0)
 
+	-- Specialization to plan with (Blacksmithing, Engineering, Leatherworking).
+	self.SpecDropdown = Widgets.CreateDropdown(frame, 200, function()
+		local options = { { value = "none", label = L["No specialization"] } }
+		for _, spec in ipairs(SR.Recipes:GetSpecializations(self.skillLine)) do
+			local label = spec.displayName
+			if SR.Game.IsSpellKnown(spec.spell) then
+				label = label .. " " .. Util.ColorText(L["(yours)"], COLORS.done)
+			end
+			options[#options + 1] = { value = spec.key, label = label }
+		end
+		return options
+	end, function()
+		local spec = SR.Recipes:GetSpecialization(self.skillLine)
+		return spec and spec.key or "none"
+	end, function(value)
+		SR.Recipes:SetSpecialization(self.skillLine, value)
+		self:Refresh()
+	end)
+	self.SpecDropdown:SetPoint("LEFT", self.ResaleDropdown, "RIGHT", 10, 0)
+	Widgets.AttachTooltip(self.SpecDropdown, L["Specialization"], L.SPECIALIZATION_DROPDOWN_TOOLTIP)
+	self.SpecDropdown:Hide()
+
 	-- Second row: skill range and the plan's summary.
 	self.SkillLabel = Widgets.CreateLabel(frame, "", "GameFontHighlight")
 	self.SkillLabel:SetPoint("TOPLEFT", self.ProfessionDropdown, "BOTTOMLEFT", 2, -12)
@@ -199,11 +249,15 @@ function Page:OnCreate(frame)
 				onClick = function(row)
 					if row.step.recipe and row.step.learn then
 						SR.SourcePopup:Show(row.step.recipe)
+					elseif row.step.findable then
+						ShowTrainingSources(row)
 					end
 				end,
 				tooltip = function(row, tooltip)
 					tooltip:SetText(row.learnText, 1, 1, 1)
-					if row.step.learn then
+					if row.step.findable then
+						tooltip:AddLine(L["Click to see where to go."], 0.4, 0.75, 1)
+					elseif row.step.learn then
 						tooltip:AddLine(L["Click to see where to get this recipe."], 0.4, 0.75, 1)
 					end
 				end,
@@ -243,6 +297,10 @@ function Page:OnCreate(frame)
 		emptyTitle = L["No plan"],
 		emptyBody = L.GUIDE_EMPTY_BODY,
 		onRowEnter = function(rowFrame, row)
+			if row.step.milestone then
+				ShowMilestoneTooltip(rowFrame, row)
+				return
+			end
 			GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 			GameTooltip:SetText(row.targets, 1, 1, 1, 1, true)
 			GameTooltip:AddLine(row.zones, 1, 0.82, 0, true)
@@ -254,7 +312,11 @@ function Page:OnCreate(frame)
 			GameTooltip:Show()
 		end,
 		onRowClick = function(row, _, rowFrame)
-			self:ShowStepOnMap(row.step, rowFrame)
+			if row.step.milestone then
+				ShowTrainingSources(row)
+			else
+				self:ShowStepOnMap(row.step, rowFrame)
+			end
 		end,
 	})
 	self.GatherSteps:SetPoint("TOPLEFT", self.Status, "BOTTOMLEFT", -2, -8)
@@ -340,28 +402,83 @@ end
 -- the character hasn't trained yet (its current cap is profession.maxRank).
 -- Sorted just before the steps at the skill where it can be learned. A skill
 -- exactly at the cap still needs the row: that's when the trainer teaches it.
-function Page:MilestoneRows(profession, from, to)
+--
+-- Ranks with special training (SR.ContentData.training, through Sources) say
+-- so: a book, a quest, only some trainers, a character level.
+local function TrainingTexts(requirement)
+	if requirement.book then
+		local book = Util.GetItemDisplay(requirement.book).name
+		return L["Book: %s"]:format(book), L.TRAINING_BOOK_NOTE:format(book)
+	elseif requirement.quests then
+		local quest = requirement.quest or "?"
+		return L["Quest: %s"]:format(quest), L.TRAINING_QUEST_NOTE:format(quest)
+	elseif requirement.trainers then
+		local names = table.concat(requirement.trainers, ", ")
+		if requirement.where then
+			names = names .. " (" .. requirement.where .. ")"
+		end
+		local text = L["Trainer: %s"]:format(requirement.trainers[1])
+		if #requirement.trainers > 1 then
+			text = text .. " " .. L["(+%d)"]:format(#requirement.trainers - 1)
+		end
+		return text, L.TRAINING_TRAINERS_NOTE:format(names)
+	end
+	return L["Trainer"], nil
+end
+
+-- One training row. notes: the lines that explain it; requirement: the
+-- content data entry (level, items, sources to show), or nil.
+local function TrainingRow(skillLine, name, learnAt, from, notes, learnText, requirement, findable)
+	local tooLow = requirement and requirement.level and (UnitLevel("player") or 0) < requirement.level
+	if requirement and requirement.level then
+		local text = L["Requires character level %d."]:format(requirement.level)
+		notes[#notes + 1] = tooLow and Util.ColorText(text, COLORS.gap) or text
+	end
+	local learnLabel = Util.ColorText(learnText, tooLow and COLORS.gap or COLORS.train)
+	local label = Util.ColorText(name, COLORS.train)
+	return {
+		step = { milestone = true, zoneIDs = {}, requirement = requirement, skillLine = skillLine, findable = findable },
+		from = math.max(learnAt, from) - 0.01, name = name, note = table.concat(notes, " "),
+		skillText = Util.ColorText(tostring(learnAt), COLORS.train), nameText = label, targets = label,
+		zones = learnLabel, crafts = "", learnText = learnLabel, cost = nil,
+	}
+end
+
+function Page:MilestoneRows(profession, from, to, specialization)
 	local ranks = SR.GatheringData and SR.GatheringData.ranks or {}
 	local rows = {}
 	for _, rank in ipairs(ranks) do
 		local trained = profession.learned and (profession.maxRank or 0) > rank.cap
 		if not trained and rank.cap >= from and rank.cap < to then
-			local at = math.max(rank.learnAt, from)
-			local name = L["Train %s %s"]:format(RANK_NAMES[rank.name] or rank.name, profession.name)
-			local note = rank.learnAt < rank.cap
-				and L["Learnable at skill %d; needed to go past %d."]:format(rank.learnAt, rank.cap)
-				or L["The trainer teaches it once your skill reaches %d; needed to go past it."]:format(rank.cap)
-			if rank.cap == 75 then
-				note = note .. " " .. L.TRAINER_STARTING_ZONE_NOTE
+			local requirement = SR.Sources:GetTrainingRequirement(profession.id, rank.name)
+			local learnAt = requirement and requirement.skill or rank.learnAt
+			local notes = {}
+			if learnAt < rank.cap then
+				notes[1] = L["Learnable at skill %d; needed to go past %d."]:format(learnAt, rank.cap)
+			elseif requirement and requirement.quests then
+				notes[1] = L["Available once your skill reaches %d; needed to go past it."]:format(rank.cap)
+			else
+				notes[1] = L["The trainer teaches it once your skill reaches %d; needed to go past it."]:format(rank.cap)
 			end
-			local skillText = Util.ColorText(tostring(rank.learnAt), COLORS.train)
-			local label = Util.ColorText(name, COLORS.train)
-			rows[#rows + 1] = {
-				step = { milestone = true, zoneIDs = {} }, from = at - 0.01, name = name, note = note,
-				skillText = skillText, nameText = label, targets = label, zones = "", crafts = "",
-				learnText = Util.ColorText(L["Trainer"], COLORS.train), cost = nil,
-			}
+			local learnText, special = TrainingTexts(requirement or {})
+			notes[#notes + 1] = special
+			if rank.cap == 75 then
+				notes[#notes + 1] = L.TRAINER_STARTING_ZONE_NOTE
+			end
+			local name = L["Train %s %s"]:format(RANK_NAMES[rank.name] or rank.name, profession.name)
+			rows[#rows + 1] = TrainingRow(profession.id, name, learnAt, from, notes, learnText, requirement, special ~= nil)
 		end
+	end
+	-- The specialization chosen for the plan, until the character has it.
+	local spec = specialization
+	if spec and spec.skill < to and not SR.Game.IsSpellKnown(spec.spell) then
+		local notes = { L.SPECIALIZATION_NOTE:format(spec.skill, spec.quest) }
+		if spec.before then
+			notes[#notes + 1] = L["Before it: the quest chain that starts with %s."]:format(spec.before.quest)
+		end
+		notes[#notes + 1] = L.SPECIALIZATION_PERMANENT_NOTE
+		rows[#rows + 1] = TrainingRow(profession.id, L["Specialization: %s"]:format(spec.displayName), spec.skill, from,
+			notes, L["Quest: %s"]:format(spec.quest), spec, true)
 	end
 	return rows
 end
@@ -386,6 +503,7 @@ end
 function Page:SetMode(gathering)
 	self.AvailabilityDropdown:SetShown(not gathering)
 	self.ResaleDropdown:SetShown(not gathering)
+	self.SpecDropdown:SetShown(not gathering and #SR.Recipes:GetSpecializations(self.skillLine) > 0)
 	self.Steps:SetShown(not gathering)
 	self.Shopping:SetShown(not gathering)
 	self.GatherSteps:SetShown(gathering)
@@ -463,13 +581,16 @@ function Page:Refresh()
 	local target = settings.target or maxSkill
 	target = math.min(math.max(target, from + 1), math.max(maxSkill, from + 1))
 
+	local specialization = SR.Recipes:GetSpecialization(profession.id)
 	local plan = SR.Planner:Plan(profession.id, {
 		from = from, to = target, availability = settings.availability, resale = settings.resale,
+		specialization = specialization and specialization.spell,
 	})
 	self.plan = plan
+	self.SpecDropdown:Refresh()
 
 	local rows, currentIndex = self:BuildStepRows(plan, skill)
-	for _, milestone in ipairs(self:MilestoneRows(profession, from, target)) do
+	for _, milestone in ipairs(self:MilestoneRows(profession, from, target, specialization)) do
 		rows[#rows + 1] = milestone
 	end
 	self.Steps:SetRows(rows)

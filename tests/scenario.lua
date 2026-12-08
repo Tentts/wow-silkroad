@@ -942,8 +942,12 @@ local expertRow
 for _, row in ipairs(guidePage.Steps.rows) do
 	if row.name == "Train Expert Tailoring" then expertRow = row end
 end
-check(expertRow.from < 150 and expertRow.from > 149 and expertRow.note == "The trainer teaches it once your skill reaches 150; needed to go past it.",
+check(expertRow.from < 150 and expertRow.from > 149
+	and expertRow.note:find("The trainer teaches it once your skill reaches 150; needed to go past it.", 1, true) == 1,
 	"placed at 150, where Forever's trainers teach Expert")
+check(expertRow.note:find("Only some trainers teach it: Josef Gregorian, Georgio Bolero.", 1, true)
+	and expertRow.note:find("Requires character level 20.", 1, true), "says which trainers teach Expert, and the level")
+check(expertRow.learnText:find("Trainer: Josef Gregorian (+1)", 1, true), "and names them in the 'How to get it' column")
 local stepRows = guidePage.Steps.rows
 local planRows = 0
 for _, row in ipairs(stepRows) do
@@ -987,6 +991,153 @@ M.professions[1][3], M.professions[1][4] = 75, 150
 M.FireEvent("SKILL_LINES_CHANGED")
 M.RunTimers()
 M.bags[2589] = nil
+
+step("leveling guide: ranks with special training")
+do
+local trainingNpcs = {
+	[8125] = { name = "Dirge Quikcleave", spawns = { [1637] = { { 52.0, 28.0 } } }, friendlyToFaction = "AH" },
+	[9001] = { name = "Wulan", spawns = { [1637] = { { 20.0, 30.0 } } }, friendlyToFaction = "H" },
+	[9002] = { name = "Shandrina", spawns = { [1519] = { { 40.0, 40.0 } } }, friendlyToFaction = "A" },
+	[9003] = { name = "Josef Gregorian", spawns = { [1637] = { { 60.0, 60.0 } } }, friendlyToFaction = "H" },
+	[3363] = { name = "Magar", spawns = { [1637] = { { 63.0, 49.0 } } }, friendlyToFaction = "H" },
+}
+rawset(_G, "LibQuestieDB", {
+	RequireContract = function(version) return version == 4 end,
+	Item = { Get = function(id, key)
+		if id == 16072 and key == "vendors" then return { 9002, 9001 } end -- Expert Cookbook
+	end },
+	Npc = { Get = function(id, key) return trainingNpcs[id] and trainingNpcs[id][key] end },
+	Quest = { Get = function(id, key)
+		if id == 6610 and key == "startedBy" then return { { 8125 } } end
+		if id == 6610 and key == "name" then return "Clamlette Surprise" end
+	end },
+	Object = { Get = function() return nil end },
+})
+rawset(_G, "QuestieLoader", { ImportModule = function(_, name)
+	if name == "Townsfolk" then return { professionTrainers = { [197] = { 3363, 9003 } } } end
+	return { GetUiMapIdByAreaId = function(_, areaID) return areaID == 1637 and 85 or nil end }
+end })
+SR.Sources:ResetCache()
+M.level = 30
+guidePage.skillLine = 185
+SR.DB.settings.guide.profession = 185
+guidePage:Refresh()
+local function GuideRow(rows, name)
+	for _, row in ipairs(rows) do
+		if row.name == name then return row end
+	end
+end
+local cookExpert = GuideRow(guidePage.Steps.rows, "Train Expert Cooking")
+check(cookExpert and cookExpert.from > 124 and cookExpert.from < 125, "Expert Cooking's book is usable at 125, before the cap")
+check(cookExpert.learnText:find("Book: ", 1, true) and cookExpert.note:find("Trainers don't teach it: it's learned from a book", 1, true),
+	"Expert Cooking comes from a book")
+local cookArtisan = GuideRow(guidePage.Steps.rows, "Train Artisan Cooking")
+check(cookArtisan.learnText:find("Quest: Clamlette Surprise", 1, true) and cookArtisan.learnText:find("ffff4040", 1, true),
+	"Artisan Cooking is a quest, in red below the level it needs")
+check(cookArtisan.note:find("Requires character level 35.", 1, true) and cookArtisan.note:find("Available once your skill reaches 225", 1, true),
+	"its note gives the level")
+local artisanFrame
+for _, frame in ipairs(guidePage.Steps.ScrollBox.__active) do
+	if frame.row == cookArtisan then artisanFrame = frame end
+end
+M.RunScript(artisanFrame, "OnEnter")
+M.Click(artisanFrame.cells[4].Button)
+local trainingPopup = SilkRoadSourceFrame
+check(trainingPopup:IsShown() and trainingPopup.__title == "Train Artisan Cooking", "clicking it opens where to go")
+local popupRows = trainingPopup.Table.rows
+check(#popupRows == 1 and popupRows[1].source.name == "Dirge Quikcleave" and popupRows[1].source.kind == "quest"
+	and popupRows[1].source.detail == "Clamlette Surprise", "the quest giver, from QuestieDB")
+check(SR.Sources:CanWaypoint(popupRows[1].source), "with a waypoint")
+trainingPopup:Hide()
+local bookSources = SR.Sources:GetTrainingSources(185, cookExpert.step.requirement)
+check(#bookSources == 2 and bookSources[1].name == "Wulan" and bookSources[2].hostile, "the book's vendors, own faction first")
+M.level = 60
+guidePage.skillLine = 197
+SR.DB.settings.guide.profession = 197
+guidePage:Refresh()
+local tailorExpert = GuideRow(guidePage.Steps.rows, "Train Expert Tailoring")
+local trainerSources = SR.Sources:GetTrainingSources(197, tailorExpert.step.requirement)
+check(#trainerSources == 2 and trainerSources[1].name == "Josef Gregorian" and trainerSources[1].zone == "Orgrimmar"
+	and trainerSources[2].name == "Georgio Bolero" and not trainerSources[2].zone,
+	"only the named trainers: from Questie's list when it has them, else just the name")
+check(not tailorExpert.learnText:find("ffff4040", 1, true), "no red once the character is high enough")
+guidePage.skillLine = 356
+SR.DB.settings.guide.profession = 356
+guidePage:Refresh()
+local fishExpert = GuideRow(guidePage.GatherSteps.rows, "Train Expert Fishing")
+check(fishExpert and fishExpert.zones:find("Book: ", 1, true), "Fishing's Expert book shows in the gathering view too")
+for _, frame in ipairs(guidePage.GatherSteps.ScrollBox.__active) do
+	if frame.row == fishExpert then
+		M.RunScript(frame, "OnEnter")
+		M.Click(frame)
+	end
+end
+check(SilkRoadSourceFrame:IsShown() and SilkRoadSourceFrame.__title == "Train Expert Fishing", "and opens where to get it")
+SilkRoadSourceFrame:Hide()
+rawset(_G, "LibQuestieDB", nil)
+rawset(_G, "QuestieLoader", nil)
+SR.Sources:ResetCache()
+guidePage.skillLine = 197
+SR.DB.settings.guide.profession = 197
+guidePage:Refresh()
+end
+
+step("leveling guide: specializations")
+do
+local tribalRecipe
+for recipeID, row in pairs(SR.StaticData.recipes) do
+	if row[11] == 10660 and (not tribalRecipe or recipeID < tribalRecipe) then tribalRecipe = recipeID end
+end
+check(tribalRecipe and SR.Recipes:GetRecipe(tribalRecipe).requires == 10660, "recipes whose item needs a specialization say which")
+local function Uses(spell)
+	for _, candidate in ipairs(SR.Planner:Candidates(165, { availability = "drop", specialization = spell })) do
+		if candidate.recipe.id == tribalRecipe then return true end
+	end
+	return false
+end
+check(not Uses(nil) and not Uses(10656), "the planner leaves them out without that specialization")
+check(Uses(10660), "and uses them with it")
+M.knownSpells[10660] = true
+check(Uses(nil), "or when the character has it")
+check(SR.Recipes:GetSpecialization(165).key == "tribal", "the character's own is the default choice")
+M.knownSpells[10660] = nil
+
+guidePage.skillLine = 197
+SR.DB.settings.guide.profession = 197
+guidePage:Refresh()
+check(not guidePage.SpecDropdown:IsShown(), "no specialization selector for Tailoring")
+guidePage.skillLine = 165
+SR.DB.settings.guide.profession = 165
+guidePage:Refresh()
+check(guidePage.SpecDropdown:IsShown(), "Leatherworking gets the selector")
+local function SpecRow()
+	for _, row in ipairs(guidePage.Steps.rows) do
+		if row.step.milestone and row.name:find("Specialization", 1, true) then return row end
+	end
+end
+check(SpecRow() == nil, "no specialization step until one is chosen")
+M.PickDropdown(guidePage.SpecDropdown, 4) -- none, Dragonscale, Elemental, Tribal
+check(SR.DB.char.specializations[165] == "tribal", "choosing one is saved for the character")
+local specRow = SpecRow()
+check(specRow and specRow.name == "Specialization: Tribal Leatherworking" and specRow.from > 224 and specRow.from < 225,
+	"its quest becomes a step at 225")
+check(specRow.learnText:find("Quest: Tribal Leatherworking", 1, true)
+	and specRow.note:find("Before it: the quest chain that starts with Wild Leather Armor.", 1, true)
+	and specRow.note:find("Requires character level 40.", 1, true), "with the quest, the chain before it and the level")
+local specSources = SR.Sources:GetTrainingSources(165, specRow.step.requirement)
+check(#specSources == 4 and specSources[1].name == "Wild Leather Armor" and specSources[3].name == "Tribal Leatherworking",
+	"where to go: the chain's first quest, then the specialization's")
+M.knownSpells[10660] = true
+guidePage:Refresh()
+check(SpecRow() == nil, "the step goes once the character has it")
+M.knownSpells[10660] = nil
+M.PickDropdown(guidePage.SpecDropdown, 1)
+check(SR.DB.char.specializations[165] == "none" and SR.Recipes:GetSpecialization(165) == nil, "'No specialization' plans without one")
+SR.DB.char.specializations[165] = nil
+guidePage.skillLine = 197
+SR.DB.settings.guide.profession = 197
+guidePage:Refresh()
+end
 
 step("gathering guides")
 local Gathering = SR.Gathering

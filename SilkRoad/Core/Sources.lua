@@ -247,6 +247,78 @@ function Sources:GetRecipeSources(recipe)
 	return list
 end
 
+---------------------------------------------------------------------------
+-- Profession ranks with special training (SR.ContentData.training)
+---------------------------------------------------------------------------
+
+-- What a rank needs beyond reaching the cap: the entry of the content data,
+-- or nil when any trainer teaches it with no other requirement.
+function Sources:GetTrainingRequirement(skillLine, rankName)
+	local data = SR.ContentData and SR.ContentData.training
+	return data and data[skillLine] and data[skillLine][rankName]
+end
+
+-- Where to go for it: book vendors, quest givers or the only trainers that
+-- teach it (own faction first). Without QuestieDB, entries with names only.
+function Sources:GetTrainingSources(skillLine, requirement)
+	local list = {}
+	if requirement.book then
+		AddAll(list, Get("Item", requirement.book, "vendors"), nil, function(id) return NpcSource("vendor", id) end)
+		if #list == 0 then
+			list[1] = { kind = "item", name = SR.Util.GetItemDisplay(requirement.book).name, itemID = requirement.book }
+		end
+	end
+	-- A chain to do first (requirement.before) comes before the quest itself.
+	for _, quests in ipairs({ requirement.before or {}, requirement }) do
+		for _, questID in ipairs(quests.quests or {}) do
+			local questName = Get("Quest", questID, "name") or quests.quest
+			local startedBy = Get("Quest", questID, "startedBy")
+			local givers = type(startedBy) == "table" and startedBy[1]
+			local count = #list
+			AddAll(list, givers, nil, function(id)
+				local source = NpcSource("quest", id)
+				if source then
+					source.questID, source.detail = questID, questName
+				end
+				return source
+			end)
+			if #list == count then
+				list[#list + 1] = { kind = "quest", questID = questID, name = questName }
+			end
+		end
+	end
+	if requirement.trainers then
+		local wanted = {}
+		for _, name in ipairs(requirement.trainers) do
+			wanted[name] = true
+		end
+		AddAll(list, ProfessionTrainers(skillLine), nil, function(id)
+			local source = wanted[Get("Npc", id, "name") or ""] and NpcSource("trainer", id)
+			if source then
+				wanted[source.name] = nil
+			end
+			return source
+		end)
+		table.sort(list, FriendlyFirst)
+		for _, name in ipairs(requirement.trainers) do
+			if wanted[name] then -- not in Questie's list (or no Questie): name only, last
+				list[#list + 1] = { kind = "trainer", name = name, zone = requirement.where }
+			end
+		end
+		return list
+	end
+	-- Own faction first, otherwise in order (a chain's first quest first).
+	local sorted = {}
+	for _, hostile in ipairs({ false, true }) do
+		for _, source in ipairs(list) do
+			if (source.hostile or false) == hostile then
+				sorted[#sorted + 1] = source
+			end
+		end
+	end
+	return sorted
+end
+
 local function CountKind(list, kind)
 	local count, first = 0, nil
 	for _, source in ipairs(list) do

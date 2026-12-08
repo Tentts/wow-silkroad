@@ -49,7 +49,7 @@ local function Decode(id, row)
 		id = id, skillLine = row[1], name = name, product = row[3] or nil, quantity = row[4],
 		learn = row[5], yellow = row[6], gray = row[7],
 		learnExact = row[8] % 2 == 1, auto = math.floor(row[8] / 2) % 2 == 1,
-		recipeItem = row[9] or nil, reagents = reagents,
+		recipeItem = row[9] or nil, reagents = reagents, requires = row[11],
 	}
 end
 
@@ -135,6 +135,46 @@ function Recipes:IsKnown(recipe)
 		return false
 	end
 	return nil
+end
+
+---------------------------------------------------------------------------
+-- Specializations (Armorsmith, Gnomish Engineer, Tribal Leatherworking...)
+---------------------------------------------------------------------------
+
+-- The specializations a profession offers (SR.ContentData), each with its
+-- name in the client's language. Empty for the others.
+function Recipes:GetSpecializations(skillLine)
+	local data = SR.ContentData and SR.ContentData.specializations
+	local list = data and data[skillLine] or {}
+	for _, spec in ipairs(list) do
+		spec.displayName = spec.displayName or SR.Game.GetSpellName(spec.spell) or spec.name
+	end
+	return list
+end
+
+-- The specialization to plan with: the one chosen on the Leveling Guide,
+-- else the one the character has; nil for none.
+function Recipes:GetSpecialization(skillLine)
+	local chosen = SR.DB.char.specializations[skillLine]
+	for _, spec in ipairs(self:GetSpecializations(skillLine)) do
+		if spec.key == chosen or (chosen == nil and SR.Game.IsSpellKnown(spec.spell)) then
+			return spec
+		end
+	end
+end
+
+-- key: a specialization's key, "none", or nil to follow the character's own.
+function Recipes:SetSpecialization(skillLine, key)
+	SR.DB.char.specializations[skillLine] = key
+end
+
+-- Whether a plan with this specialization (its spell, or nil) may use the
+-- recipe: recipes needing a specialization only with that one, one the
+-- character has, or once learned.
+function Recipes:SpecializationAllows(recipe, specSpell)
+	local requires = recipe.requires
+	return not requires or requires == specSpell or self:IsKnown(recipe) == true
+		or SR.Game.IsSpellKnown(requires) == true
 end
 
 function Recipes:HasRead(skillLine)

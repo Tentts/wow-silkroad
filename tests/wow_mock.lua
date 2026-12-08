@@ -1272,6 +1272,12 @@ define("UnitFactionGroup", function(unit)
 	return M.faction, M.faction
 end)
 
+M.level = 60
+define("UnitLevel", function(unit)
+	assert(type(unit) == "string", "UnitLevel: unit token expected")
+	return M.level
+end)
+
 -- The open profession window: M.tradeSkill = { professionID, name, recipes = { [recipeID] = learned } }
 M.tradeSkill = nil
 M.schematics = {} -- [recipeID] = schematic table for recipes missing from the generated data

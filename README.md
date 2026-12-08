@@ -120,7 +120,17 @@ worked out from current prices instead of a fixed guide.
 - A **shopping list** with what you need, what's already in your bags and bank, and the
   cheapest source for the rest.
 - **Training reminders**: rows marking when to train Journeyman (at 75), Expert (150) and
-  Artisan (225), Forever's trainer requirements, for ranks you haven't trained yet.
+  Artisan (225), Forever's trainer requirements, for ranks you haven't trained yet. Ranks
+  that take more than a trainer say so, with the character level they need: Expert Cooking,
+  Fishing and First Aid come from books, Artisan Cooking (Clamlette Surprise), Fishing (Nat
+  Pagle, Angler Extreme) and First Aid (Triage) from quests, and some ranks only from certain
+  trainers (Artisan Enchanting only from Annora in Uldaman). Click the row to see the
+  vendors, quest givers or trainers, with waypoints when Questie is installed.
+- **Specializations**: Blacksmithing, Engineering and Leatherworking get a selector for the
+  specialization to plan with (Armorsmith or Weaponsmith; Gnomish or Goblin; Dragonscale,
+  Elemental or Tribal). Its recipes may be used and the other specializations' are left
+  out; a step shows when its quest can be done, what it asks for and where to go. It starts
+  with the specialization your character has.
 - **Gathering professions** (Mining, Herbalism, Skinning, Fishing) get a simple route: what to
   gather at each skill and where. Mining and Herbalism list the best node for each bracket and
   the zones it's found in, ranked by node count when GatherMate2's node database is enabled;
@@ -306,6 +316,8 @@ SilkRoad from source, how the code is organised and how to test a change.
 - Ore and herb node locations: [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2)'s GatherMate2_Data, read at runtime.
 - Herbalism requirements, training ranks and Forever's zone notes cross-checked against
   [wow-professions.com](https://www.wow-professions.com/forever/herbalism-leveling-guide)'s Forever guide (facts only).
+- Rank training requirements (books, quests, trainers, character levels) from
+  [wow-professions.com](https://www.wow-professions.com/forever/cooking-leveling-guide)'s Forever profession guides (facts only).
 - Ore, herb and skinning zones cross-checked against [wow.gg](https://wow.gg/professions/forever/mining)'s Forever
   gathering guides (facts only).
 - Bundled libraries, unmodified, in `SilkRoad/Libs/`:

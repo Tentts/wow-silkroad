@@ -18,7 +18,8 @@ What comes from where:
   ItemEffect         trigger type 6 teach the recipe spell
   ItemSparse + Item  item names, quality, icon, vendor buy/sell prices,
                      binding (soulbound items can't be traded), recipe items'
-                     required skill
+                     required skill and required specialization (Armorsmith,
+                     Gnomish Engineer, Tribal Leatherworking...)
 
 Some items are in the Item table but not in ItemSparse: the client gets
 their details from the server when it needs them (many of Forever's own
@@ -192,12 +193,14 @@ def build_data(build, cache, excluded_spells):
                 learn, exact = 1, True
             else:
                 learn, exact = max(1, yellow), False  # trainer: the yellow threshold is the closest value
+            # A specialization (its spell) the recipe item needs, e.g. Armorsmith.
+            required = int(item_sparse[recipe_item]["RequiredAbility"] or 0) if recipe_item in item_sparse else 0
             quantity = max(1, num(create["EffectBasePointsF"])) if create else 0
             recipes[spell] = {
                 "skill": skill_id, "name": spell_names.get(spell, f"Recipe {spell}"),
                 "product": product, "quantity": quantity, "learn": learn, "yellow": yellow,
                 "gray": gray, "exact": exact, "auto": ability["AcquireMethod"] == ACQUIRE_ON_LEARN,
-                "recipeItem": recipe_item, "reagents": reagent_list,
+                "recipeItem": recipe_item, "reagents": reagent_list, "requires": required,
             }
             used_items.update(i for i in (product, recipe_item) if i)
             used_items.update(reagent_list[0::2])
@@ -248,13 +251,15 @@ def write_lua(path, flavor, build, professions, recipes, items, server_items):
     w("")
     w("\t-- [recipeSpellID] = { skillLine, name, productItemID|false, quantity, learnSkill, yellowSkill,")
     w("\t--   graySkill, flags (1 = learnSkill exact, 2 = learned with the profession),")
-    w("\t--   recipeItemID|false, { reagentItemID, count, reagentItemID, count, ... } }")
+    w("\t--   recipeItemID|false, { reagentItemID, count, reagentItemID, count, ... },")
+    w("\t--   specialization spell the recipe item requires (only when it requires one) }")
     w("\trecipes = {")
     for spell, r in sorted(recipes.items()):
         flags = (1 if r["exact"] else 0) | (2 if r["auto"] else 0)
         reagent_text = ", ".join(str(v) for v in r["reagents"])
         w(f'\t\t[{spell}] = {{ {r["skill"]}, {lua_string(r["name"])}, {r["product"] or "false"}, {r["quantity"]}, '
-          f'{r["learn"]}, {r["yellow"]}, {r["gray"]}, {flags}, {r["recipeItem"] or "false"}, {{ {reagent_text} }} }},')
+          f'{r["learn"]}, {r["yellow"]}, {r["gray"]}, {flags}, {r["recipeItem"] or "false"}, {{ {reagent_text} }}'
+          + (f', {r["requires"]}' if r["requires"] else "") + " },")
     w("\t},")
     w("")
     w("\t-- [itemID] = { name, quality, iconFileID, vendorSellPrice, vendorBuyPrice, vendorBuyStack,")

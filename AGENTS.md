@@ -28,7 +28,7 @@ Pages in the SilkRoad window, in sidebar order:
 |---|---|---|
 | Overview | `Modules/Overview.lua` | Dashboard |
 | Recipes | `Modules/Recipes.lua` | Every recipe of every profession: sources, Cost, Raw cost, prices, profits, Sell to; Known only filter; favorites starred; right-click menu |
-| Leveling Guide | `Modules/Guide.lua` | Dynamic crafting planner, gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225), shopping list |
+| Leveling Guide | `Modules/Guide.lua` | Dynamic crafting planner, gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), shopping list |
 | Buy Lists | `Modules/BuyLists.lua` | Create, rename, copy and delete buy lists and their items (managing only, no buying); item name suggestions |
 | Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions, and how many were on sale) and recent lookups |
 | Settings | `Modules/Settings.lua` | General, Prices and Data tabs (pinned to the bottom) |
@@ -172,6 +172,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   showed (`relativeDifficulty`, `SilkRoadDB.recipeColors`); never read `recipe.yellow` /
   `recipe.gray` directly. The planner ranks recipes with `RankingCost` (resale wins back at
   most 75% of the materials), so a profitable craft never counts as free.
+  Recipes needing a specialization (`recipe.requires`, its spell) only count with that
+  specialization (`Recipes:GetSpecialization(skillLine)`: the Guide's choice, else the one
+  the character knows; `Recipes:SpecializationAllows`).
 - **Items:** `Util.GetItemDisplay(itemID)` for name, icon and quality (it asks the client
   for uncached items). Only react to `GET_ITEM_INFO_RECEIVED` for items requested through
   `Util.RequestItem`, because the client sends thousands of these.
@@ -180,7 +183,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   regional auction house, "PvP Horde"), `lastMarketKey`, `scanner`, `vendorPrices`
   (merchant prices = items sold by vendors), `recipes` (live recipes missing from the
   data), `buyLists`, `favoriteRecipes`, `recipeColors`, `recentLookups`. Per character
-  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`. Migrations of old saved data go
+  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`. Migrations of old saved data go
   in `DB:OnInitialize` (see the tooltip-setting and realm-market examples).
 
 ## Pitfalls (learned the hard way)
@@ -345,7 +348,8 @@ Done (released up to 0.7.12):
   separate data wipes, About page
 - translations (English, Spanish)
 - dynamic levelling planner following the game's recipe colours, gathering guides,
-  Forever training levels
+  Forever training levels, ranks needing books, quests or specific trainers,
+  specialization selector
 - buy lists with auction house buying, item name suggestions, raw-material lists
 - prices panel in Blizzard's professions window
 - full-bags helper (optional)
@@ -354,6 +358,8 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: the Buy Lists tab's purchase flow end to end, the Raw cost
+Not yet verified in game: the rank training requirements (from wow-professions.com's
+Forever guides) and their quest givers, vendors and trainers found in QuestieDB,
+the Buy Lists tab's purchase flow end to end, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
 session.

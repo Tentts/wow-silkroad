@@ -84,6 +84,12 @@ L.GUIDE_DESC = "How to level a profession from your skill: the cheapest crafts a
 L.GUIDE_GAP_HINT = "No recipe this plan may use gives skill-ups here. Allow more recipe sources (trainer, vendor, auction house, drops) in the second dropdown."
 L.GUIDE_EMPTY_BODY = "There is nothing to plan for this profession and target."
 L.GATHER_NO_NODE_DATA = "Enable GatherMate2 and GatherMate2_Data for node counts per zone and waypoints to nodes."
+L.TRAINING_BOOK_NOTE = "Trainers don't teach it: it's learned from a book, %s, sold by some vendors (or on the auction house)."
+L.TRAINING_QUEST_NOTE = "Trainers don't teach it: it's learned by completing the quest %s."
+L.TRAINING_TRAINERS_NOTE = "Only some trainers teach it: %s."
+L.SPECIALIZATION_NOTE = "From skill %d, the quest %s grants it."
+L.SPECIALIZATION_PERMANENT_NOTE = "It can't be changed later without unlearning the profession, and it rules out the other specializations."
+L.SPECIALIZATION_DROPDOWN_TOOLTIP = "The specialization to plan with: its recipes may be used, and a step says when and how to get it. Recipes of the other specializations are left out. Starts with the one your character has."
 L.TRAINER_STARTING_ZONE_NOTE = "Starting-zone trainers only teach up to 75: find a trainer in a capital or a larger town."
 
 L.BOUND_REAGENTS_HINT = "Soulbound materials can't be bought: you get them yourself. Cost and the profits count them as 0."

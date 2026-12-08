@@ -19,6 +19,9 @@
 	    game data), spread over the points it can still give.
 	  * Which recipes may be used depends on the availability level chosen:
 	    known only, + trainer, + vendor recipes, + auction recipes, + drops.
+	    Recipes whose item needs a specialization (Armorsmith, Gnomish
+	    Engineer...) only count for options.specialization (its spell), one
+	    the character has, or when the character knows them.
 	  * For every skill point from the start to the target, the recipe with
 	    the lowest cost per expected point wins; consecutive points with the
 	    same recipe become one step.
@@ -149,7 +152,8 @@ function Planner:Candidates(skillLine, options)
 	local usable = {}
 	for _, recipe in ipairs(SR.Recipes:GetRecipes(skillLine)) do
 		local kind, learnCost, source = self:Acquisition(recipe)
-		if kind and AVAILABILITY_RANK[kind] <= allowed then
+		if kind and AVAILABILITY_RANK[kind] <= allowed
+			and SR.Recipes:SpecializationAllows(recipe, options.specialization) then
 			usable[#usable + 1] = { recipe = recipe, kind = kind, learnCost = learnCost, source = source }
 		end
 	end

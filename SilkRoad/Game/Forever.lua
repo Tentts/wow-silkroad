@@ -13,6 +13,8 @@
 	SR.Game.IsRecipeFavorite / SetRecipeFavorite(recipeID[, favorite])  the professions window's favorites
 	SR.Game.GetRecipeProfession(recipeID)  { id, name } for recipes missing from the game data
 	SR.Game.IsRecipeKnown(recipeID)        true / false from the spellbook, nil if unknown
+	SR.Game.IsSpellKnown(spellID)          the same for any spell (specializations)
+	SR.Game.GetSpellName(spellID)          a spell's name in the client's language
 	SR.Game.ReadRecipeSchematic(recipeID)  { name, icon, product, quantityMin, quantityMax, reagents }
 	SR.Game.ReadMerchant()                 { { itemID, price (per item) }, ... }
 	SR.Game.GetAreaName(areaID)            zone / dungeon name
@@ -123,10 +125,20 @@ end
 -- Whether this character knows a recipe, from the spellbook (recipes are
 -- spells). nil when the game can't say.
 function Game.IsRecipeKnown(recipeID)
-	local ok, known = pcall(C_SpellBook.IsSpellKnown, recipeID)
+	return Game.IsSpellKnown(recipeID)
+end
+
+-- Whether this character knows a spell (recipes, specializations). nil when
+-- the game can't say.
+function Game.IsSpellKnown(spellID)
+	local ok, known = pcall(C_SpellBook.IsSpellKnown, spellID)
 	if ok and known ~= nil then
 		return known and true or false
 	end
+end
+
+function Game.GetSpellName(spellID)
+	return C_Spell.GetSpellName(spellID)
 end
 
 function Game.ReadRecipeSchematic(recipeID)

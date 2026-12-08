@@ -207,7 +207,15 @@ that teaches them is in `ItemSparse`). Where recipe items are sold or dropped is
 client tables; SilkRoad reads that from QuestieDB's Forever build at runtime. That build is
 Classic Era data with Forever corrections, so `Core/Sources.lua` leaves out creatures and
 objects found only in instances Forever doesn't have (`Data/Forever/Content.lua`, kept by
-hand) and converts coordinates with `LibQuestieDB.EraToForever`. Trainer
+hand) and converts coordinates with `LibQuestieDB.EraToForever`. `Content.lua` also keeps
+what each profession rank takes beyond reaching the cap (`training`: a book, a quest and
+the items it asks for, the only trainers that teach it, a character level), from
+wow-professions.com's Forever guides; `Sources:GetTrainingSources` finds the vendors, quest
+givers and trainers in QuestieDB for the Leveling Guide's training rows, and
+`specializations` the quests of each profession's specializations. Recipe items that need a
+specialization carry its spell in the client tables (`ItemSparse.RequiredAbility`); the
+generator writes it as the recipe's 11th field (`recipe.requires`), and the planner uses
+those recipes only with that specialization (`Recipes:SpecializationAllows`). Trainer
 recipes have no learn level in the tables (estimated, shown with `~`), and the colours the
 professions window shows correct the thresholds at runtime.
 
