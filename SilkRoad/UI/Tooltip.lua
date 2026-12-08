@@ -62,15 +62,30 @@ local function AddLine(tooltip, label, value)
 	tooltip:AddDoubleLine(label, value, LABEL_R, LABEL_G, LABEL_B, 1, 1, 1)
 end
 
+-- Money for tooltip lines. The game's coin icons ("|T...:0:0:2:0|t") are
+-- shifted 2 px right, which the tooltip leaves out when it measures a line,
+-- so a line with many of them (one item's price and the stack's) ran past
+-- the tooltip's right edge. A space before each icon gives the same gap and
+-- is measured.
+function Tooltip.FormatMoney(copper)
+	return (Util.FormatMoney(copper):gsub("(|T[^:|]+:%d+:%d+):(%-?%d+):(%-?%d+)|t", function(texture, x, y)
+		if x == "0" then
+			return nil -- no offset: leave it as it is
+		end
+		return " " .. texture .. ":0:" .. y .. "|t"
+	end))
+end
+
 -- One price as shown: one item's, the stack's, or one item's with the
 -- stack's total in brackets after it.
 local function AddPrice(tooltip, singleLabel, stackLabel, price, count, shownAs)
+	local Money = Tooltip.FormatMoney
 	if shownAs == "stack" then
-		AddLine(tooltip, stackLabel:format(count), Util.FormatMoney(price * count))
+		AddLine(tooltip, stackLabel:format(count), Money(price * count))
 	elseif shownAs == "both" then
-		AddLine(tooltip, singleLabel, ("%s (%s)"):format(Util.FormatMoney(price), Util.FormatMoney(price * count)))
+		AddLine(tooltip, singleLabel, ("%s (%s)"):format(Money(price), Money(price * count)))
 	else
-		AddLine(tooltip, singleLabel, Util.FormatMoney(price))
+		AddLine(tooltip, singleLabel, Money(price))
 	end
 end
 

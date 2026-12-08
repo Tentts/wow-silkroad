@@ -1726,6 +1726,14 @@ check(#M.tooltipLines == 2
 	and M.tooltipLines[1] == "SilkRoad vendor|" .. Util.FormatMoney(linenVendor) .. " (" .. Util.FormatMoney(linenVendor * 20) .. ")"
 	and M.tooltipLines[2] == "SilkRoad auction|" .. Util.FormatMoney(47) .. " (" .. Util.FormatMoney(47 * 20) .. ")",
 	"Single and stack mode: one line per price, the stack's total in brackets")
+-- The game's coin icons are shifted 2 px, which tooltips don't measure: a space instead.
+local mockMoneyString = _G.GetMoneyString
+_G.GetMoneyString = function()
+	return "12|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:0:0|t 3|TIcon:14:14|t"
+end
+check(SR.Tooltip.FormatMoney(120503) == "12 |TInterface\\MoneyFrame\\UI-GoldIcon:0:0:0:0|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:0:0|t 3|TIcon:14:14|t",
+	"tooltip money: shifted coin icons get a space instead, others stay")
+_G.GetMoneyString = mockMoneyString
 rebuildsBefore = M.tooltipRebuilds
 M.modifiers.shift = true
 M.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
