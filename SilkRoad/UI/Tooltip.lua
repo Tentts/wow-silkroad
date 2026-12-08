@@ -58,10 +58,13 @@ local function ShownAs(mode, count)
 	return stack and "stack" or "single"
 end
 
+-- Spaces after the value: a margin between it and the tooltip's right edge.
+Tooltip.VALUE_PADDING = "  "
+
 -- The value is right-aligned, so a long one (a price with the stack's total)
 -- grows to the left from the tooltip's right edge instead of from its centre.
 local function AddLine(tooltip, label, value)
-	tooltip:AddDoubleLine(label, value, LABEL_R, LABEL_G, LABEL_B, 1, 1, 1)
+	tooltip:AddDoubleLine(label, value .. Tooltip.VALUE_PADDING, LABEL_R, LABEL_G, LABEL_B, 1, 1, 1)
 	local name = tooltip.GetName and tooltip:GetName()
 	local right = name and tooltip.NumLines and _G[name .. "TextRight" .. tooltip:NumLines()]
 	if right and right.SetJustifyH then

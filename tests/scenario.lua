@@ -1728,6 +1728,7 @@ check(#M.tooltipLines == 2
 	"Single and stack mode: one line per price, the stack's total in brackets")
 check(GameTooltipTextRight1:GetJustifyH() == "RIGHT" and GameTooltipTextRight2:GetJustifyH() == "RIGHT"
 	and GameTooltipTextRight3:GetJustifyH() == "CENTER", "price values grow to the left from the right edge")
+check(M.tooltipRightTexts[#M.tooltipRightTexts]:sub(-2) == "  ", "and keep a margin from it")
 -- The game's coin icons are shifted 2 px, which tooltips don't measure: a space instead.
 local mockMoneyString = _G.GetMoneyString
 _G.GetMoneyString = function()

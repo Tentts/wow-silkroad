@@ -1453,8 +1453,11 @@ define("TooltipDataProcessor", {
 		M.tooltipPostCalls[tooltipType] = func
 	end,
 })
+-- Right texts are recorded without trailing spaces (M.tooltipRightTexts keeps them).
+M.tooltipRightTexts = {}
 GameTooltip.AddDoubleLine = function(self, left, right)
-	table.insert(M.tooltipLines, tostring(left) .. "|" .. tostring(right))
+	table.insert(M.tooltipLines, tostring(left) .. "|" .. tostring(right):gsub(" +$", ""))
+	table.insert(M.tooltipRightTexts, tostring(right))
 end
 -- Its line font strings (GameTooltipTextLeft1, GameTooltipTextRight1...),
 -- centred like Forever's right column; NumLines counts the price lines.
