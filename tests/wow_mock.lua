@@ -402,7 +402,9 @@ end
 local VALID_JUSTIFY_H = { LEFT = true, CENTER = true, RIGHT = true }
 function Widget:SetJustifyH(justify)
 	assert(VALID_JUSTIFY_H[justify], "SetJustifyH: invalid value " .. tostring(justify))
+	self.__justifyH = justify
 end
+function Widget:GetJustifyH() return self.__justifyH or "CENTER" end
 
 local VALID_JUSTIFY_V = { TOP = true, MIDDLE = true, BOTTOM = true }
 function Widget:SetJustifyV(justify)
@@ -1453,6 +1455,15 @@ define("TooltipDataProcessor", {
 })
 GameTooltip.AddDoubleLine = function(self, left, right)
 	table.insert(M.tooltipLines, tostring(left) .. "|" .. tostring(right))
+end
+-- Its line font strings (GameTooltipTextLeft1, GameTooltipTextRight1...),
+-- centred like Forever's right column; NumLines counts the price lines.
+for line = 1, 30 do
+	define("GameTooltipTextLeft" .. line, NewWidget("FontString", "GameTooltipTextLeft" .. line, GameTooltip))
+	define("GameTooltipTextRight" .. line, NewWidget("FontString", "GameTooltipTextRight" .. line, GameTooltip))
+end
+GameTooltip.NumLines = function(self)
+	return #M.tooltipLines
 end
 -- Single-column lines go to M.tooltipTexts, so M.tooltipLines keeps counting price lines.
 M.tooltipTexts = {}

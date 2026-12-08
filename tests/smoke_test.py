@@ -48,6 +48,10 @@ VERIFIED_BY_SOURCE = {
     "WOW_PROJECT_MAINLINE",
     "WOW_PROJECT_CAMELOT",
 }
+# Numbered names the client creates: a tooltip's line font strings
+# ($parentTextLeftN / $parentTextRightN of SharedTooltipTemplate, more added
+# as lines are), e.g. GameTooltipTextRight1.
+VERIFIED_PATTERN = re.compile(r"GameTooltipText(Left|Right)\d+")
 
 GUARD = """
 local M = MOCK
@@ -114,7 +118,7 @@ def find_unverified_mocks(lua, api):
     g = lua.globals()
     problems = []
     for name in g.MOCK.defined.values():
-        if name in known:
+        if name in known or VERIFIED_PATTERN.fullmatch(name):
             continue
         value = g[name]
         if lua_type(value) == "table":
