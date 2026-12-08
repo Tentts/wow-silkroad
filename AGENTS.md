@@ -162,7 +162,10 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `GetVendorBuyPrice`, `GetVendorSellPrice`, `GetAcquireCost`). QuestieDB vendor lists are
   trusted for vendor *prices* only; "sold by vendors" (`Prices:IsSoldByVendor`) needs a
   merchant actually seen selling the item with unlimited stock (SilkRoad's records or
-  Auctionator's). `Prices:IsBound` tells soulbound items (generated data, else the client).
+  Auctionator's). Costs (`GetAcquireCost`) only use `Prices:GetStandingVendorPrice`: a
+  merchant seen with unlimited stock, or at least 3 regular vendors in QuestieDB
+  (`Sources:CountVendors`, which leaves out `ContentData.eventVendors`, the Darkmoon Faire and
+  holiday merchants; `Merchants` doesn't record those either). `Prices:IsBound` tells soulbound items (generated data, else the client).
 - **Recipes:** `Recipes:Evaluate(recipe)` gives cost, rawCost, steps, raw materials, sale
   prices and profits. Soulbound reagents nobody sells count as 0 (source `"bound"`,
   `bound` / `rawBound` set, shown with `Recipes.BOUND_ICON`); buy lists leave them out.
@@ -199,8 +202,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `UISpecialFrames` and nothing else.
 - **Realm names:** with Forever's regional realms `GetRealmName()` is blank; always file
   per auction house through `SR.Game.GetAuctionHouseKey()` / `SR.DB:GetMarketKey()`.
-- **Merchants and QuestieDB:** limited-stock offers (`numAvailable >= 0`) aren't vendor
-  items; QuestieDB lists them as vendors anyway, so it can't decide "sold by vendors".
+- **Merchants and QuestieDB:** limited-stock offers (`numAvailable >= 0`) and event vendors
+  (Darkmoon Faire) aren't vendor items; QuestieDB lists them as vendors anyway, so it can't
+  decide "sold by vendors", and its price only counts for costs with 3 or more regular vendors.
 - **`ItemSparse` lacks some items:** items only in the `Item` table are either sent by the
   server (Demon Forged Breastplate's product) or removed from Forever (Thorium Greatsword's
   plans). A recipe is kept when a trainer or an `ItemSparse` item teaches it, whatever its
@@ -230,7 +234,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 610 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 650 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method and template used against Ketho's
@@ -252,7 +256,8 @@ first), `M.PickContextMenu(index or label)` (prefer labels), `M.PickDropdown(dro
 index)`, `M.Type(editBox, text)` (typing with userInput), `M.PressKey(editBox, key)`
 ("UP", "DOWN", "ENTER", "ESCAPE"), `M.LoadAuctionHouseUI` / `M.OpenAuctionHouse` /
 `M.CloseAuctionHouse`, `M.LoadProfessionsUI`, `M.CreateBagButton(bag, slot, hidden)`.
-State to set: `M.bags`, `M.containerItems`, `M.loot`, `M.merchant`, `M.browse` (summary
+State to set: `M.bags`, `M.containerItems`, `M.loot`, `M.merchant`, `M.npcID` (the open
+merchant), `M.browse` (summary
 scans; `M.browseFails`, `M.browseSilent`), `M.replicate` (other addons' full scans),
 `M.ahListings`, `M.ahNotCommodity`, `M.tradeSkill` (with `colors`), `M.professions`,
 `M.nativeFavorites`, `M.regionalRealms`, `M.gameRules`, `M.faction`, `M.modifiers`,

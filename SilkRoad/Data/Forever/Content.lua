@@ -5,6 +5,9 @@
 -- are the instances to leave out (Questie area IDs). Remove an entry when
 -- Forever opens that instance.
 --   missingAreas  [areaID] = English name (for reading only)
+--   eventVendors  [npcID] = English name or event (for reading only): merchants
+--                 only there during a world event (Darkmoon Faire NPCs, and
+--                 the event vendors Questie hides outside their event)
 --   training      [skillLine][rank] = what training that rank takes beyond
 --                 reaching the cap at any trainer (ranks as in
 --                 SR.GatheringData.ranks). Facts from wow-professions.com's
@@ -49,6 +52,28 @@ SR.ContentData = {
 		[3429] = "Ruins of Ahn'Qiraj",
 		[3428] = "Temple of Ahn'Qiraj",
 		[3456] = "Naxxramas",
+	},
+
+	-- Merchants that are only there during a world event: their prices
+	-- don't count for recipe costs, and SilkRoad doesn't record them.
+	eventVendors = {
+		-- Darkmoon Faire
+		[10445] = "Selina Dourman", [14822] = "Sayge", [14823] = "Silas Darkmoon",
+		[14827] = "Burth", [14828] = "Gelvas Grimegate", [14829] = "Yebb Neblegear",
+		[14832] = "Kerri Hicks", [14833] = "Chronos", [14841] = "Rinling",
+		[14844] = "Sylannia", [14845] = "Stamp Thunderhorn", [14846] = "Lhara",
+		[14847] = "Professor Thaddeus Paleo", [14849] = "Darkmoon Faire Carnie",
+		[14860] = "Flik", [14871] = "Morja", [15303] = "Maxima Blastenheimer",
+		-- Feast of Winter Veil (Smokywood Pastures)
+		[13418] = "Smokywood Pastures", [13420] = "Smokywood Pastures", [13429] = "Smokywood Pastures",
+		[13430] = "Smokywood Pastures", [13431] = "Smokywood Pastures", [13432] = "Smokywood Pastures",
+		[13433] = "Smokywood Pastures", [13434] = "Smokywood Pastures", [13435] = "Smokywood Pastures",
+		[13436] = "Smokywood Pastures", [14961] = "Smokywood Pastures", [14962] = "Smokywood Pastures",
+		[14963] = "Smokywood Pastures", [14964] = "Smokywood Pastures", [15124] = "Smokywood Pastures",
+		[15125] = "Smokywood Pastures", [15732] = "Smokywood Pastures",
+		-- Hallow's End, Children's Week
+		[15353] = "Hallow's End", [15354] = "Hallow's End",
+		[14480] = "Children's Week", [14481] = "Children's Week",
 	},
 
 	training = {

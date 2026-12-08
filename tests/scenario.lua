@@ -296,12 +296,13 @@ local npcs = {
 	[1346] = { name = "Georgio Bolero", subName = "Artisan Tailor", spawns = { [1519] = { { 43.0, 73.0 } } }, friendlyToFaction = "A" },
 }
 local townsfolk = { professionTrainers = {} } -- Questie fills it on login
+local itemVendors = { [2321] = { 3364 } } -- Fine Thread: one vendor
 rawset(_G, "LibQuestieDB", {
 	RequireContract = function(version) return version == 4 end,
 	Item = { Get = function(id, key)
 		if id == recipeItem and key == "vendors" then return { 1347, 3364 } end
 		if id == recipeItem and key == "npcDrops" then return { 11350, 3836, 15263 } end
-		if id == 2321 and key == "vendors" then return { 3364 } end -- Fine Thread
+		if key == "vendors" and itemVendors[id] then return itemVendors[id] end
 	end },
 	Npc = { Get = function(id, key) return npcs[id] and npcs[id][key] end },
 	Quest = { Get = function() return nil end },
@@ -325,6 +326,39 @@ check(SR.Prices:GetVendorBuyPrice(2321) == SR.StaticData.items[2321][5] / SR.Sta
 	"vendor-sold reagents priced from the game data")
 check(select(2, SR.Prices:GetVendorBuyPrice(2321)) == "data", "and say where the price comes from")
 check(SR.Prices:GetVendorBuyPrice(2589) == nil, "items no vendor sells have no vendor price")
+
+step("recipe costs: only vendors that always sell the item")
+do
+	-- One vendor in QuestieDB may be a limited-stock offer: the cost uses the auction house.
+	local threadData = SR.Prices:GetVendorBuyPrice(2321)
+	SR.DB:GetMarket().auction[2321] = { price = threadData * 4, quantity = 10, seen = time() }
+	local threadCost, threadSource = SR.Prices:GetAcquireCost(2321)
+	check(threadCost == threadData * 4 and threadSource == "auction",
+		"a reagent QuestieDB lists at one vendor is costed at the auction price")
+	check(SR.Prices:GetStandingVendorPrice(2321) == nil, "its vendor price isn't one to count on")
+	-- Three regular vendors: a trade good every supplies vendor sells.
+	itemVendors[2321] = { 3364, 1347, 3836 }
+	SR.Sources:ResetCache()
+	threadCost, threadSource = SR.Prices:GetAcquireCost(2321)
+	check(threadCost == threadData and threadSource == "vendor", "one listed at three vendors is costed at the vendor price")
+	-- Event vendors (the Darkmoon Faire's Lhara) don't count towards those three.
+	itemVendors[2321] = { 3364, 1347, 14846 }
+	SR.Sources:ResetCache()
+	check(SR.Sources:CountVendors(2321) == 2 and select(2, SR.Prices:GetAcquireCost(2321)) == "auction",
+		"event vendors aren't counted")
+	-- A merchant seen selling it with unlimited stock always counts.
+	SR.DB.global.vendorPrices[2321] = { price = 90, seen = time() }
+	threadCost, threadSource = SR.Prices:GetAcquireCost(2321)
+	check(threadCost == 90 and threadSource == "vendor", "a price recorded at a merchant counts")
+	SR.DB.global.vendorPrices[2321] = nil
+	-- Only event vendors: not a vendor item at all.
+	itemVendors[2321] = { 14846 }
+	SR.Sources:ResetCache()
+	check(SR.Prices:GetVendorBuyPrice(2321) == nil, "an item only event vendors sell has no vendor price")
+	itemVendors[2321] = { 3364 }
+	SR.Sources:ResetCache()
+	SR.DB:GetMarket().auction[2321] = nil
+end
 
 step("recipes: profession trainers from Questie")
 local trainerRecipe
@@ -2278,6 +2312,17 @@ check(vendorPrices[6260].price == 100, "stacks recorded per item")
 check(vendorPrices[9999] == nil, "token purchases skipped")
 check(vendorPrices[4234] == nil, "limited-stock offers aren't recorded as vendor items")
 check(SR.Prices:GetVendorBuyPrice(2678) == 40 and select(2, SR.Prices:GetVendorBuyPrice(2678)) == "recorded", "recorded prices win")
+-- Event vendors aren't recorded: the Darkmoon Faire is gone most of the month.
+M.merchant = { { 2321, 90, 1 } } -- Fine Thread at Lhara, unlimited
+M.npcID = 14846
+M.FireEvent("MERCHANT_SHOW")
+M.RunTimers()
+check(vendorPrices[2321] == nil, "event vendors' prices aren't recorded")
+M.npcID = 3364 -- Borya
+M.FireEvent("MERCHANT_UPDATE")
+M.RunTimers()
+check(vendorPrices[2321] and vendorPrices[2321].price == 90, "regular vendors' are")
+vendorPrices[2321], M.npcID, M.merchant = nil, nil, {}
 
 M.RunTimers()
 return checks

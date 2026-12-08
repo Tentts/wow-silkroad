@@ -57,7 +57,7 @@ Turn any recipe into a **buy list** and buy it item by item from the auction hou
   | **Recipe** | The item made. Recipes you haven't learned are greyed out. |
   | **Level** | Skill needed to learn it, coloured like the profession window for your character (red: not yet, orange, yellow, green, grey). |
   | **Obtained at** | The profession's trainers, learned with the profession, or the vendor, drop, quest or container that gives the recipe. **Click** for every source (every trainer of the profession, for trainer recipes) with zone and coordinates. |
-  | **Cost** | Materials at the cheapest price per reagent, vendor or auction house. A lock before it means some reagents are soulbound (Skin of Shadow for the Persuader): nobody can sell them, so they count as 0 and you get them yourself. |
+  | **Cost** | Materials at the cheapest price per reagent, vendor or auction house. Only vendors that always sell the reagent count: not limited-stock offers or event vendors such as the Darkmoon Faire. A lock before it means some reagents are soulbound (Skin of Shadow for the Persuader): nobody can sell them, so they count as 0 and you get them yourself. |
   | **Raw cost** | The same craft made from raw materials, crafting every intermediate yourself (a Medium Armor Kit for a Forceful one, Medium Leather from Light Leather). `-` when nothing in the recipe can be crafted. |
   | **AH price** / **Vendor price** | What the result sells for. |
   | **AH profit** / **Vendor profit** | Earnings after the material cost (the AH one after the auction house cut). |
@@ -180,8 +180,9 @@ worked out from current prices instead of a fixed guide.
   are full, the cheapest stacks in your bags worth less than the loot glow red for a few
   seconds, and chat lists them, so you know what to throw away. Works with Blizzard's bags and
   with Baganator.
-- **Merchant prices are recorded** every time you open a vendor, but you never have to visit
-  vendors: common reagent prices come from the game data.
+- **Merchant prices are recorded** every time you open a vendor (except limited-stock offers
+  and event vendors such as the Darkmoon Faire), but you never have to visit vendors: common
+  reagent prices come from the game data.
 - **Price Database** page: look up any item by ID, name or shift-clicked link to see every
   known price side by side, and how many were on sale in SilkRoad's last scan. Typing part
   of a name suggests matching items. Your last 20 lookups stay one click away.
@@ -252,7 +253,7 @@ All prices are per item, in copper, shown in gold, silver and copper.
 | **Auction price** | Lowest buyout from SilkRoad's latest scan of your realm, or Auctionator's price if it has one and SilkRoad doesn't. You can prefer one source in Settings. |
 | **Vendor sell price** (what a vendor pays you) | The game's item data. |
 | **Vendor buy price** (what a merchant charges) | In order: a price SilkRoad recorded at a merchant, one Auctionator recorded, or the game's item data for items vendors are known to sell (via QuestieDB). |
-| **Material cost** | Per reagent, the cheaper of its vendor buy price and auction price. Soulbound reagents nobody sells count as 0 (marked with a lock). Left empty when another reagent has no price at all. |
+| **Material cost** | Per reagent, the cheaper of its vendor buy price and auction price. The vendor price only counts when vendors always sell the reagent: a merchant seen selling it with unlimited stock, or at least 3 regular vendors listed in QuestieDB (it can't tell limited-stock offers apart, and event vendors such as the Darkmoon Faire's don't count). Soulbound reagents nobody sells count as 0 (marked with a lock). Left empty when another reagent has no price at all. |
 | **Raw cost** | Material cost with every craftable reagent crafted instead: by a recipe of the same profession, or of another profession your character knows. A reagent that has a price is bought when its own materials can't be priced (Light Leather rather than Ruined Leather Scraps nobody sells). |
 | **AH profit** | Auction price × quantity made, minus the auction house cut (5% by default, adjustable), minus material cost. |
 | **Vendor profit** | Vendor sell price × quantity made, minus material cost. |

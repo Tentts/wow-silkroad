@@ -39,7 +39,7 @@ local MAX_DROP_SOURCES = 40  -- world drops can list hundreds of creatures
 local WORLD_DROP_THRESHOLD = 8
 
 local recipeSources = {} -- [recipeID] = { sources }
-local vendorSold = {}    -- [itemID] = true / false
+local vendorCount = {}   -- [itemID] = regular vendors QuestieDB lists
 
 ---------------------------------------------------------------------------
 -- QuestieDB access (optional; every call is protected)
@@ -65,7 +65,7 @@ end
 function Sources:ResetCache()
 	questie = nil
 	recipeSources = {}
-	vendorSold = {}
+	vendorCount = {}
 end
 
 -- NPC IDs of the profession's trainers in Forever, from Questie's Townsfolk
@@ -379,19 +379,34 @@ end
 -- Reagents and waypoints
 ---------------------------------------------------------------------------
 
--- True when QuestieDB lists vendors for the item, or SilkRoad has seen a
--- merchant sell it.
+-- How many vendors QuestieDB lists for the item, leaving out event vendors
+-- (SR.ContentData.eventVendors). QuestieDB can't tell limited-stock offers
+-- apart, so a count of 1 or 2 may well be one of those.
+function Sources:CountVendors(itemID)
+	local count = vendorCount[itemID]
+	if count == nil then
+		count = 0
+		local vendors = Get("Item", itemID, "vendors")
+		local events = SR.ContentData and SR.ContentData.eventVendors or {}
+		if type(vendors) == "table" then
+			for _, npcID in ipairs(vendors) do
+				if not events[npcID] then
+					count = count + 1
+				end
+			end
+		end
+		vendorCount[itemID] = count
+	end
+	return count
+end
+
+-- True when QuestieDB lists vendors for the item (other than event
+-- vendors), or SilkRoad has seen a merchant sell it.
 function Sources:IsSoldByVendor(itemID)
 	if SR.DB.global.vendorPrices[itemID] then
 		return true
 	end
-	local known = vendorSold[itemID]
-	if known == nil then
-		local vendors = Get("Item", itemID, "vendors")
-		known = type(vendors) == "table" and #vendors > 0
-		vendorSold[itemID] = known
-	end
-	return known
+	return self:CountVendors(itemID) > 0
 end
 
 -- Map ID for an area, through Questie's zone table (QuestieDB itself has no

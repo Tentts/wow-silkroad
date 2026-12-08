@@ -210,9 +210,28 @@ function Prices:IsBound(itemID)
 	return BOUND_ON_PICKUP[bindType] == true
 end
 
+-- QuestieDB vendors needed before its price counts for costs: trade goods
+-- (thread, vials, flux) are sold by dozens of vendors, limited-stock offers
+-- usually by one or two.
+local MIN_LISTED_VENDORS = 3
+
+-- A vendor price that can be counted on for recipe costs: a merchant seen
+-- selling the item with unlimited stock (SilkRoad's records or
+-- Auctionator's), or one QuestieDB lists at enough regular vendors. Event
+-- vendors and limited-stock offers aren't always there to buy from.
+function Prices:GetStandingVendorPrice(itemID)
+	local price, source = self:GetVendorBuyPrice(itemID)
+	if price and (source ~= "data" or SR.Sources:CountVendors(itemID) >= MIN_LISTED_VENDORS) then
+		return price, source
+	end
+	return nil
+end
+
 -- Cheapest known way to get one unit: returns price, "vendor" | "auction".
+-- Vendor prices only count when vendors always sell the item
+-- (GetStandingVendorPrice).
 function Prices:GetAcquireCost(itemID)
-	local vendor = self:GetVendorBuyPrice(itemID)
+	local vendor = self:GetStandingVendorPrice(itemID)
 	local auction = self:GetAuctionPrice(itemID)
 	if vendor and (not auction or vendor <= auction) then
 		return vendor, "vendor"

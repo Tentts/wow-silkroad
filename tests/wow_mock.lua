@@ -1336,6 +1336,15 @@ define("C_MerchantFrame", {
 			numAvailable = entry[5] or -1 } or nil
 	end,
 })
+-- The NPC whose window is open (merchant, trainer): M.npcID, nil for none.
+M.npcID = nil
+define("UnitGUID", function(unit)
+	assert(type(unit) == "string", "UnitGUID: unit token expected")
+	if unit == "npc" and M.npcID then
+		return ("Creature-0-5251-0-12-%d-00004F8A2B"):format(M.npcID)
+	end
+	return nil
+end)
 
 M.areas = { [1637] = "Orgrimmar", [17] = "The Barrens", [209] = "Shadowfang Keep", [1519] = "Stormwind City" }
 M.waypoints = {}

@@ -17,6 +17,7 @@
 	SR.Game.GetSpellName(spellID)          a spell's name in the client's language
 	SR.Game.ReadRecipeSchematic(recipeID)  { name, icon, product, quantityMin, quantityMax, reagents }
 	SR.Game.ReadMerchant()                 { { itemID, price (per item) }, ... }
+	SR.Game.GetMerchantNpcID()             the open merchant's NPC ID, or nil
 	SR.Game.GetAreaName(areaID)            zone / dungeon name
 	SR.Game.GetItemCount(itemID)           how many the character has (bags and bank)
 	SR.Game.IsRecipeTracked / SetRecipeTracked(recipeID[, tracked])  the objective tracker's recipe list
@@ -178,6 +179,19 @@ function Game.ReadMerchant()
 		end
 	end
 	return list
+end
+
+-- The open merchant's NPC ID, from its GUID ("Creature-0-...-npcID-spawnUID"),
+-- or nil (a player's or an object's).
+function Game.GetMerchantNpcID()
+	local guid = UnitGUID("npc")
+	if type(guid) ~= "string" then
+		return nil
+	end
+	local kind, npcID = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+	if kind == "Creature" or kind == "Vehicle" then
+		return tonumber(npcID)
+	end
 end
 
 -- Names in the client's language. The generated game data is English;

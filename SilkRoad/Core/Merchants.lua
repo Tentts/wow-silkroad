@@ -3,6 +3,10 @@
 	bonus on top of the generated data. Nobody has to visit vendors for
 	SilkRoad to know common vendor prices (see Prices:GetVendorBuyPrice), but
 	a recorded price is exact, including any reputation discount.
+
+	Event vendors (SR.ContentData.eventVendors: the Darkmoon Faire...) aren't
+	recorded: they're gone most of the time, so their prices aren't ones to
+	count on.
 ]]
 local _, SR = ...
 local Util = SR.Util
@@ -10,6 +14,11 @@ local Util = SR.Util
 local Merchants = SR:NewComponent("Merchants")
 
 function Merchants:Record()
+	local npcID = SR.Game.GetMerchantNpcID()
+	local events = SR.ContentData and SR.ContentData.eventVendors
+	if npcID and events and events[npcID] then
+		return
+	end
 	local prices = SR.DB.global.vendorPrices
 	local now, changed = time(), false
 	for _, entry in ipairs(SR.Game.ReadMerchant()) do

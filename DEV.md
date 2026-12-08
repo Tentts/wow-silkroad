@@ -151,7 +151,7 @@ The smoke test compiles the addon with real **Lua 5.1** (the game's version) and
 through `tests/scenario.lua` against a mock game client: every page, the auction scanner and
 buyer, recipes and their right-click menu, raw-material breakdowns, the planner, buy lists,
 tooltips, the professions window panel, the full-bags helper, settings and key binding,
-plus a second pass as a Spanish client (about 610 checks). The mock checks every widget
+plus a second pass as a Spanish client (about 650 checks). The mock checks every widget
 method, frame template and game function the addon uses against the API lists generated
 from the Forever client, and rejects layout and global-variable mistakes. Mock helpers and
 debugging tips are in [AGENTS.md](AGENTS.md#testing). Visual checks still need a `/reload`
@@ -207,7 +207,9 @@ that teaches them is in `ItemSparse`). Where recipe items are sold or dropped is
 client tables; SilkRoad reads that from QuestieDB's Forever build at runtime. That build is
 Classic Era data with Forever corrections, so `Core/Sources.lua` leaves out creatures and
 objects found only in instances Forever doesn't have (`Data/Forever/Content.lua`, kept by
-hand) and converts coordinates with `LibQuestieDB.EraToForever`. `Content.lua` also keeps
+hand) and converts coordinates with `LibQuestieDB.EraToForever`. `Content.lua` also lists
+event vendors (`eventVendors`: the Darkmoon Faire's NPCs and the holiday merchants Questie
+hides outside their event), which don't count as vendors for recipe costs, and keeps
 what each profession rank takes beyond reaching the cap (`training`: a book, a quest and
 the items it asks for, the only trainers that teach it, a character level), from
 wow-professions.com's Forever guides; `Sources:GetTrainingSources` finds the vendors, quest
