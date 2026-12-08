@@ -3,10 +3,11 @@
 	  SilkRoad vendor    what a vendor pays for one
 	  SilkRoad auction   lowest auction buyout, for items that can be sold
 	                     (not bind-on-pickup, soulbound, account-bound or quest items)
-	Settings > General picks the mode: off, single item, whole stack, or
-	single and stack (one line each: "SilkRoad vendor" and "SilkRoad vendor
-	x20"). Stacks are the ones in the bags, bank and reagent bag; holding
-	Shift swaps single and stack while hovering.
+	Settings > General picks the mode: off, single item, whole stack
+	("SilkRoad vendor x20"), or single and stack on one line, the stack's
+	total in brackets ("SilkRoad vendor   1s 20c (24s)"). Stacks are the ones
+	in the bags, bank and reagent bag; holding Shift swaps single and whole
+	stack while hovering.
 
 	Below the prices, the recipes that use the item as a reagent: favorites
 	only, learned ones, all, or none (Settings > General), at most
@@ -61,13 +62,15 @@ local function AddLine(tooltip, label, value)
 	tooltip:AddDoubleLine(label, value, LABEL_R, LABEL_G, LABEL_B, 1, 1, 1)
 end
 
--- One price as shown: the single line, the stack line, or both lines.
+-- One price as shown: one item's, the stack's, or one item's with the
+-- stack's total in brackets after it.
 local function AddPrice(tooltip, singleLabel, stackLabel, price, count, shownAs)
-	if shownAs ~= "stack" then
-		AddLine(tooltip, singleLabel, Util.FormatMoney(price))
-	end
-	if shownAs ~= "single" then
+	if shownAs == "stack" then
 		AddLine(tooltip, stackLabel:format(count), Util.FormatMoney(price * count))
+	elseif shownAs == "both" then
+		AddLine(tooltip, singleLabel, ("%s (%s)"):format(Util.FormatMoney(price), Util.FormatMoney(price * count)))
+	else
+		AddLine(tooltip, singleLabel, Util.FormatMoney(price))
 	end
 end
 

@@ -151,8 +151,8 @@ worked out from current prices instead of a fixed guide.
 
 - **Item tooltips** get two lines, like Auctionator's: what a vendor pays, and the lowest
   auction price (only for items that can be sold there). For stacks in your bags, choose in
-  Settings whether they show the price of **one item**, the **whole stack**, or **both** (one
-  line each), or turn the lines off. Holding **Shift** over a stack swaps between one item
+  Settings whether they show the price of **one item**, the **whole stack**, or **both** on one
+  line (the stack's total in brackets), or turn the lines off. Holding **Shift** over a stack swaps between one item
   and the stack.
 - **Which recipes use an item**: tooltips list the recipes that need it as a reagent, with
   their profession. Choose in Settings: your **favorites** only, **learned** recipes and
