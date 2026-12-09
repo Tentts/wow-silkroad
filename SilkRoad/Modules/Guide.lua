@@ -233,6 +233,15 @@ function Page:OnCreate(frame)
 		rowHeight = 20,
 		emptyTitle = L["Nothing to buy"],
 		emptyBody = "",
+		onRowEnter = function(rowFrame, row)
+			GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
+			GameTooltip:SetItemByID(row.itemID)
+			GameTooltip:AddLine(L["Click to see where to farm it."], 0.4, 0.75, 1)
+			GameTooltip:Show()
+		end,
+		onRowClick = function(row)
+			SR.SourcePopup:ShowItem(row.itemID)
+		end,
 	})
 	self.Shopping:SetPoint("BOTTOMLEFT")
 	self.Shopping:SetPoint("BOTTOMRIGHT")

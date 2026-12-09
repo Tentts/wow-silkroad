@@ -3,6 +3,11 @@
 	creature, quest or container that gives the recipe, with its zone and
 	coordinates. Clicking one sets a waypoint (TomTom when installed,
 	otherwise the game's own map pin).
+
+	It also shows where to farm an item (SourcePopup:ShowItem, from
+	SR.Farming): clicking a gathering zone opens the map there, with a
+	waypoint where its nodes are densest, and clicking a recipe that makes
+	the item shows where to learn it.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -15,9 +20,13 @@ local FRAME_NAME = "SilkRoadSourceFrame"
 local KIND_LABELS = {
 	vendor = L["Vendor"], drop = L["Drop"], quest = L["Quest"], container = L["Container"],
 	trainer = L["Trainer"], auto = L["Profession"], item = L["Recipe item"],
+	humanoids = L["Drop"], craft = L["Craft"],
 }
 
 local function Location(source)
+	if source.location then
+		return source.location
+	end
 	if not source.zone then
 		return source.kind == "trainer" and not source.name and L["Any profession trainer"] or ""
 	end
@@ -40,7 +49,22 @@ local function ShowSourceTooltip(rowFrame, row)
 	if source.hostile then
 		GameTooltip:AddLine(L["Belongs to the other faction."], 1, 0.25, 0.25)
 	end
-	if SR.Sources:CanWaypoint(source) then
+	if source.note then
+		local color = source.noteColor or { 0.8, 0.8, 0.8 }
+		GameTooltip:AddLine(source.note, color[1], color[2], color[3], true)
+	end
+	if source.secondary then
+		GameTooltip:AddLine(L["Only some nodes give it."], 0.8, 0.8, 0.8)
+	end
+	if source.nodes then
+		GameTooltip:AddLine(L["%d nodes in this zone (GatherMate2)."]:format(source.nodes), 0.8, 0.8, 0.8)
+	end
+	if source.kind == "craft" then
+		GameTooltip:AddLine(L["Click to see where to get this recipe."], 0.4, 0.75, 1)
+	elseif source.mapID then
+		GameTooltip:AddLine(source.x and L["Click to show it on the map, with a waypoint."]
+			or L["Click to show it on the map."], 0.4, 0.75, 1)
+	elseif SR.Sources:CanWaypoint(source) then
 		GameTooltip:AddLine(L["Click to set a waypoint."], 0.4, 0.75, 1)
 	end
 	GameTooltip:Show()
@@ -84,8 +108,13 @@ function SourcePopup:Create()
 		emptyBody = L.NO_QUESTIE_HINT,
 		onRowEnter = ShowSourceTooltip,
 		onRowClick = function(row)
-			if SR.Sources:CanWaypoint(row.source) then
-				SR.Sources:SetWaypoint(row.source)
+			local source = row.source
+			if source.kind == "craft" then
+				self:Show(source.recipe)
+			elseif source.mapID then
+				SR.Farming:ShowOnMap(source)
+			elseif SR.Sources:CanWaypoint(source) then
+				SR.Sources:SetWaypoint(source)
 			end
 		end,
 	})
@@ -124,8 +153,18 @@ function SourcePopup:Show(recipe)
 		not SR.Sources:HasQuestie() and recipe.recipeItem ~= nil)
 end
 
--- Any list of sources (from SR.Sources), with a title and a line or two on top.
-function SourcePopup:ShowSources(title, info, sources, needsQuestie)
+-- Where to farm an item (SR.Farming), with what buying it would take on top.
+function SourcePopup:ShowItem(itemID)
+	local item = Util.GetItemDisplay(itemID)
+	self:ShowSources(L["Where to farm %s"]:format(item.name or ("#" .. itemID)), SR.Farming:Describe(itemID),
+		SR.Farming:GetSources(itemID), false, SR.Sources:HasQuestie() and L.FARM_FOOTER or L.FARM_NO_QUESTIE)
+	self.itemID = itemID
+end
+
+-- Any list of sources (from SR.Sources), with a title and a line or two on
+-- top. footer: the hint at the bottom (default: click to set a waypoint).
+function SourcePopup:ShowSources(title, info, sources, needsQuestie, footer)
+	self.itemID = nil
 	local frame = self.frame or self:Create()
 	frame:SetTitle(title or "?")
 	frame.Info:SetText(info or "")
@@ -140,7 +179,7 @@ function SourcePopup:ShowSources(title, info, sources, needsQuestie)
 			name = Util.ColorText(name, "ffff6060")
 		end
 		rows[#rows + 1] = {
-			source = source, kindLabel = KIND_LABELS[source.kind] or source.kind,
+			source = source, kindLabel = source.label or KIND_LABELS[source.kind] or source.kind,
 			name = name, location = Location(source),
 		}
 	end
@@ -149,7 +188,7 @@ function SourcePopup:ShowSources(title, info, sources, needsQuestie)
 	if needsQuestie then
 		frame.Footer:SetText(L.NO_QUESTIE_HINT)
 	else
-		frame.Footer:SetText(L["Click a source with coordinates to set a waypoint."])
+		frame.Footer:SetText(footer or L["Click a source with coordinates to set a waypoint."])
 	end
 
 	frame:ClearAllPoints()

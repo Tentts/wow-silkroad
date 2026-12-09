@@ -8,6 +8,12 @@
 --   zones   map ID -> lowest and highest creature level, faction ("A", "H"
 --           or nil for contested), English name (fallback for C_Map)
 --   fishing skill brackets with zones where fish rarely get away
+--   yields  what each node gives: its ore or herb first, then what only
+--           some nodes give (stone, gems, a second herb)
+--   leather leather and hides by the level of the creatures skinned
+--   cloth   cloth by the level of the humanoids that drop it
+-- Leather and cloth levels are the usual ranges (approximate: drops overlap
+-- at the edges).
 -- Node and skinning zones (every zone, best first) are facts from wow.gg's
 -- Forever gathering guides. When GatherMate2's node database is available, it ranks
 -- zones by node count and pinpoints nodes for waypoints instead.
@@ -64,6 +70,56 @@ SR.GatheringData = {
 			{ 429, "Icecap", 290, { 1452 } },
 			{ 431, "Black Lotus", 300, { 1428, 1452, 1423, 1451 } },
 		},
+	},
+
+	-- [nodeID] = { itemID every node gives, itemIDs only some give... }
+	yields = {
+		-- Mining: ore, then stone, then gems.
+		[201] = { 2770, 2835, 774, 818, 1210 },             -- Copper: Rough Stone, Malachite, Tigerseye, Shadowgem
+		[202] = { 2771, 2836, 1210, 1705, 1206, 1529 },     -- Tin: Coarse Stone, Shadowgem, Lesser Moonstone, Moss Agate, Jade
+		[204] = { 2775, 1210, 1705, 1206 },                 -- Silver: Shadowgem, Lesser Moonstone, Moss Agate
+		[203] = { 2772, 2838, 1529, 1705, 3864, 7909 },     -- Iron: Heavy Stone, Jade, Lesser Moonstone, Citrine, Aquamarine
+		[205] = { 2776, 1529, 3864, 1705 },                 -- Gold: Jade, Citrine, Lesser Moonstone
+		[206] = { 3858, 7912, 3864, 7909, 7910 },           -- Mithril: Solid Stone, Citrine, Aquamarine, Star Ruby
+		[208] = { 7911, 7909, 7910, 3864 },                 -- Truesilver: Aquamarine, Star Ruby, Citrine
+		[217] = { 11370, 12361, 12799 },                    -- Dark Iron: Blue Sapphire, Large Opal
+		[214] = { 10620, 12365, 7910, 12361, 12799, 12364, 12800 }, -- Small Thorium: Dense Stone, gems
+		[215] = { 10620, 12365, 12361, 12799, 12364, 12800, 12363 }, -- Rich Thorium: Dense Stone, gems, Arcane Crystal
+		-- Herbalism: the herb, then a second herb some nodes give.
+		[401] = { 2447 }, [402] = { 765 }, [403] = { 2449 },
+		[404] = { 785, 2452 },  -- Mageroyal, Swiftthistle
+		[405] = { 2450, 2452 }, -- Briarthorn, Swiftthistle
+		[407] = { 3820 }, [408] = { 2453 }, [409] = { 3355 }, [410] = { 3369 },
+		[411] = { 3356 }, [412] = { 3357 }, [413] = { 3818 }, [414] = { 3821 },
+		[415] = { 3358 }, [416] = { 3819 }, [417] = { 4625 },
+		[418] = { 8831, 8153 }, -- Purple Lotus, Wildvine
+		[420] = { 8836 }, [421] = { 8838 }, [422] = { 8839 }, [423] = { 8845 },
+		[424] = { 8846 }, [425] = { 13464 }, [426] = { 13463 }, [427] = { 13465 },
+		[428] = { 13466 }, [429] = { 13467 }, [431] = { 13468 },
+	},
+
+	-- [itemID] = { lowest, highest level of the beasts skinned for it }
+	leather = {
+		[2934] = { 1, 20 },   -- Ruined Leather Scraps
+		[2318] = { 5, 25 },   -- Light Leather
+		[783] = { 10, 25 },   -- Light Hide
+		[2319] = { 15, 35 },  -- Medium Leather
+		[4232] = { 20, 35 },  -- Medium Hide
+		[4234] = { 25, 45 },  -- Heavy Leather
+		[4235] = { 30, 45 },  -- Heavy Hide
+		[4304] = { 35, 55 },  -- Thick Leather
+		[8169] = { 40, 55 },  -- Thick Hide
+		[8170] = { 45, 60 },  -- Rugged Leather
+		[8171] = { 50, 60 },  -- Rugged Hide
+	},
+
+	-- [itemID] = { lowest, highest level of the humanoids that drop it }
+	cloth = {
+		[2589] = { 5, 20 },    -- Linen Cloth
+		[2592] = { 14, 30 },   -- Wool Cloth
+		[4306] = { 23, 40 },   -- Silk Cloth
+		[4338] = { 34, 50 },   -- Mageweave Cloth
+		[14047] = { 46, 60 },  -- Runecloth
 	},
 
 	-- Profession ranks (every profession): train the next rank once the

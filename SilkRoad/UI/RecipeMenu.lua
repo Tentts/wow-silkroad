@@ -3,7 +3,8 @@
 	Guide pages: track it in the game's objective tracker (its reagents are
 	listed under the quests), mark it as a favorite, add its reagents (or the
 	raw materials, for crafting every step) to a buy list (soulbound ones
-	are left out: they can't be bought), or see where to get it.
+	are left out: they can't be bought), see where to farm a reagent, or
+	see where to get it.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -41,6 +42,28 @@ local function AddToBuyList(recipe, listID, crafts, raw)
 	end, true)
 end
 
+-- The reagents, then the raw materials crafting every step would need
+-- (when some reagent can be crafted), each once: pick one to see where to
+-- farm it.
+local function ShowFarmMenu(recipe, owner, rawMaterials)
+	local options, seen = {}, {}
+	local function Add(itemID)
+		if not seen[itemID] then
+			seen[itemID] = true
+			options[#options + 1] = { label = Util.GetItemDisplay(itemID).name or ("#" .. itemID), itemID = itemID }
+		end
+	end
+	for _, reagent in ipairs(recipe.reagents) do
+		Add(reagent.itemID)
+	end
+	for _, material in ipairs(rawMaterials or {}) do
+		Add(material.itemID)
+	end
+	SR.Game.ShowMenu(owner, L["Where to farm"], options, function(option)
+		SR.SourcePopup:ShowItem(option.itemID)
+	end)
+end
+
 local function ShowBuyListMenu(recipe, owner, crafts, raw)
 	local options = { { label = L["New buy list"], listID = nil } }
 	for _, list in ipairs(SR.BuyLists:GetLists()) do
@@ -64,9 +87,12 @@ function SR.UI:ShowRecipeMenu(recipe, owner, crafts)
 		{ label = L["Add to a buy list..."], action = "buylist" },
 	}
 	-- Only when some reagent can be crafted (see Recipes:Breakdown).
-	local _, steps = SR.Recipes:Breakdown(recipe, 1, true)
+	local raw, steps = SR.Recipes:Breakdown(recipe, 1, true)
 	if #steps > 0 then
 		options[#options + 1] = { label = L["Add raw materials to a buy list..."], action = "buylist", raw = true }
+	end
+	if #recipe.reagents > 0 then
+		options[#options + 1] = { label = L["Where to farm the materials..."], action = "farm" }
 	end
 	options[#options + 1] = { label = L["Where to get it"], action = "sources" }
 	SR.Game.ShowMenu(owner, recipe.name or L["Recipe"], options, function(option)
@@ -76,6 +102,8 @@ function SR.UI:ShowRecipeMenu(recipe, owner, crafts)
 			SR.Recipes:SetFavorite(recipe, not favorite)
 		elseif option.action == "buylist" then
 			ShowBuyListMenu(recipe, owner, crafts, option.raw)
+		elseif option.action == "farm" then
+			ShowFarmMenu(recipe, owner, #steps > 0 and raw or nil)
 		else
 			SR.SourcePopup:Show(recipe)
 		end

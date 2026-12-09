@@ -38,6 +38,7 @@ Core\Sources.lua
 Core\Recipes.lua
 Core\Planner.lua
 Core\Gathering.lua
+Core\Farming.lua
 Core\Merchants.lua
 Core\Bindings.lua
 Core\AuctionScanner.lua

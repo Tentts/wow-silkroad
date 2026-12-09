@@ -102,3 +102,6 @@ L.AH_BUYLISTS_HINT = "Click an item on the left to search it. Buying takes two c
 
 L.ABOUT_DESC = "Version, links to the project, and where to send suggestions and problems."
 L.ABOUT_FEEDBACK = "Have a suggestion, or found a problem? Open an issue on SilkRoad's GitHub page; every report helps."
+
+L.FARM_FOOTER = "Click a zone to show it on the map, or a recipe to see where to learn it."
+L.FARM_NO_QUESTIE = "Install Questie (with QuestieDB) to also see which creatures, vendors and quests give it."

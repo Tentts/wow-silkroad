@@ -484,7 +484,7 @@ M.AcceptPopup("Spare")
 M.RunTimers()
 check(buyPage:SelectedList().name == "Spare", "Rename")
 M.Click(buyPage.Items.ScrollBox.__active[1], "RightButton")
-M.PickContextMenu(2)
+M.PickContextMenu("Remove")
 M.RunTimers()
 check(#buyPage.Items.rows == 0, "Remove takes an item out")
 for _, itemID in ipairs({ 2589, 2996, 4306 }) do
@@ -1277,6 +1277,224 @@ rawset(_G, "GatherMateData2MineDB", nil)
 Gathering:ResetCache()
 guidePage.skillLine = 197
 SR.DB.settings.guide.profession = 197
+
+---------------------------------------------------------------------------
+step("where to farm: the data")
+do
+	local data = SR.GatheringData
+	for _, kind in ipairs({ "mining", "herbalism" }) do
+		for _, node in ipairs(data.nodes[kind]) do
+			check(data.yields[node[1]] and #data.yields[node[1]] > 0, "every node says what it gives: " .. node[2])
+		end
+	end
+	for nodeID, yields in pairs(data.yields) do
+		check(Gathering:FindNode(nodeID) ~= nil, "yields only for known nodes: " .. nodeID)
+		for _, itemID in ipairs(yields) do
+			check(SR.StaticData.items[itemID] ~= nil, "node yields are items of the game data: " .. itemID)
+		end
+	end
+	for _, tiers in ipairs({ data.leather, data.cloth }) do
+		for itemID, levels in pairs(tiers) do
+			check(SR.StaticData.items[itemID] ~= nil and levels[1] < levels[2], "leather and cloth tiers are game items: " .. itemID)
+		end
+	end
+	check(SR.StaticData.items[2770][1] == "Copper Ore" and data.yields[201][1] == 2770, "a copper vein gives copper ore first")
+end
+
+step("where to farm: ore, stone and gems")
+local Farming = SR.Farming
+do
+	local copper = Farming:GetSources(2770)
+	check(#copper == 4 and copper[1].kind == "node" and copper[1].name == "Copper Vein" and not copper[1].secondary,
+		"copper ore: copper veins, in the four best zones")
+	check(copper[1].zone == "Durotar" and copper[1].mapID == 1411 and copper[1].label == "Mining",
+		"zones of this faction from SilkRoad's list, under the profession's name")
+	check(copper[1].x == nil and copper[1].note == "Needs Mining 1 (you don't have it).", "no spot without GatherMate2; the skill it needs")
+	local stone = Farming:GetSources(2835)
+	check(#stone == 4 and stone[1].secondary and stone[1].name == "Copper Vein", "rough stone: from some copper veins")
+	local jade = Farming:GetSources(1529)
+	local jadeNodes = {}
+	for _, source in ipairs(jade) do jadeNodes[source.name] = true end
+	check(jadeNodes["Tin Vein"] and jadeNodes["Iron Deposit"] and jadeNodes["Gold Vein"] and not jadeNodes["Copper Vein"],
+		"a gem from every node that gives it")
+
+	rawset(_G, "GatherMateData2MineDB", {
+		[1411] = { [4000500000] = 202, [4200520000] = 202, [3900490000] = 202, [3000300000] = 201 }, -- Durotar
+		[1413] = { [5000500000] = 202 },                                         -- The Barrens
+	})
+	Gathering:ResetCache()
+	M.professions[2] = { "Mining", 136248, 50, 75, 0, 0, 186 }
+	local tin = Farming:GetSources(2771)
+	check(#tin == 2 and tin[1].zone == "Durotar" and tin[1].nodes == 3 and tin[2].zone == "The Barrens",
+		"with GatherMate2: the zones with most nodes")
+	check(math.abs(tin[1].x - 40) < 1e-9 and math.abs(tin[1].y - 50) < 1e-9, "and the densest spot")
+	check(tin[1].note == "Needs Mining 65 (you have 50).", "the skill against the character's")
+	M.professions[2] = { "Mining", 136248, 70, 75, 0, 0, 186 }
+	check(Farming:GetSources(2771)[1].note == "Needs Mining 65.", "enough skill")
+
+	SR.SourcePopup:ShowItem(2771)
+	local popup = SilkRoadSourceFrame
+	check(popup:IsShown() and popup.__title == "Where to farm Tin Ore", "the window says what it's for")
+	check(popup.Table.rows[1].kindLabel == "Mining" and popup.Table.rows[1].location == "Durotar (40.0, 50.0)",
+		"rows: profession, node and spot")
+	check(popup.Info:GetText() == "No auction price yet.", "and what buying it would take")
+	check(popup.Footer:GetText() == SR.L.FARM_NO_QUESTIE, "Questie suggested for creatures and vendors")
+	M.RunScript(popup.Table.ScrollBox.__active[1], "OnEnter")
+	check(GameTooltip:IsShown(), "a tooltip with the details")
+	M.openedMap = nil
+	M.Click(popup.Table.ScrollBox.__active[1])
+	local waypoint = M.waypoints[#M.waypoints]
+	check(M.openedMap == 1411 and waypoint.uiMapID == 1411 and math.abs(waypoint.x - 0.4) < 1e-9 and math.abs(waypoint.y - 0.5) < 1e-9,
+		"clicking a zone opens the map with a waypoint at the spot")
+	check(OutputContains("Tin Vein in Durotar: waypoint set (40.0, 50.0)."), "confirmed in chat")
+	popup:Hide()
+	rawset(_G, "GatherMateData2MineDB", nil)
+	Gathering:ResetCache()
+	M.professions[2] = { "Enchanting", 136244, 40, 75, 0, 0, 333 }
+end
+
+step("where to farm: leather and cloth")
+do
+	check(Farming.SkinningSkillFor(15) == 50 and Farming.SkinningSkillFor(20) == 100 and Farming.SkinningSkillFor(40) == 200,
+		"skinning skill for a creature level")
+	check(Gathering.MaxSkinnableLevel(Farming.SkinningSkillFor(35)) == 35, "the inverse of the skinnable level")
+	local leather = Farming:GetSources(4234) -- Heavy Leather, beasts 25-45
+	check(leather[1].kind == "skinning" and leather[1].name == "Beasts level 25-45" and leather[1].skill == 125,
+		"leather: beasts of its levels, and the skill to skin them")
+	for _, source in ipairs(leather) do
+		check(Gathering:ZoneAllowed(source.mapID), "in zones of this faction")
+	end
+	local zones = {}
+	for _, source in ipairs(Farming:GetSources(2589)) do zones[#zones + 1] = source.zone end
+	check(table.concat(zones, ",") == "Silverpine Forest,The Barrens,Durotar,Mulgore",
+		"linen: humanoids in the zones that best match its levels")
+	check(Farming:GetSources(2589)[1].kind == "humanoids", "listed as a drop")
+	local runecloth = Farming:ZonesForLevels(46, 60)
+	check(#runecloth == 4, "four zones for runecloth")
+	for _, mapID in ipairs(runecloth) do
+		check(mapID ~= 1450, "a zone for every level (Moonglade) never matches best")
+	end
+end
+
+step("where to farm: creatures, vendors and recipes")
+do
+	local npcs = {
+		[100] = { name = "Dustwind Harpy", minLevel = 14, maxLevel = 15, spawns = { [17] = { { 30.0, 40.0 } } } },
+		[101] = { name = "Witchwing Harpy", minLevel = 16, maxLevel = 16, spawns = { [17] = { { 35.0, 45.0 } } } },
+		[102] = { name = "Defias Pillager", minLevel = 14, maxLevel = 15, spawns = { [1519] = { { 50.0, 50.0 } } } },
+		[103] = { name = "Kali Remik", subName = "Trade Supplies", spawns = { [1637] = { { 60.0, 50.0 } } }, friendlyToFaction = "H" },
+	}
+	local itemData = {
+		[2321] = { npcDrops = { 102, 100, 101 }, vendors = { 103 } },
+		[2589] = { npcDrops = { 100, 101, 102 } }, -- cloth: humanoids by level instead
+		[2770] = { objectDrops = { 1731 } },        -- ore: QuestieDB lists the veins as containers
+	}
+	rawset(_G, "LibQuestieDB", {
+		RequireContract = function(version) return version == 4 end,
+		Item = { Get = function(id, key) return itemData[id] and itemData[id][key] end },
+		Npc = { Get = function(id, key) return npcs[id] and npcs[id][key] end },
+		Quest = { Get = function() return nil end },
+		Object = { Get = function(id, key)
+			if id == 1731 then return ({ name = "Copper Vein", spawns = { [17] = { { 10.0, 10.0 } } } })[key] end
+		end },
+	})
+	SR.Sources:ResetCache()
+	local thread = Farming:GetSources(2321)
+	check(#thread == 4 and thread[1].kind == "drop" and thread[1].zone == "The Barrens" and thread[2].zone == "The Barrens",
+		"creatures grouped by zone, the zone with most of them first")
+	check(thread[1].name == "Dustwind Harpy" and thread[1].detail == "level 14-15" and thread[2].detail == "level 16",
+		"with their levels")
+	check(thread[3].name == "Defias Pillager" and thread[4].kind == "vendor" and thread[4].detail == "Trade Supplies",
+		"vendors after the creatures")
+	local linen = Farming:GetSources(2589)
+	for _, source in ipairs(linen) do
+		check(source.kind ~= "drop", "cloth isn't listed creature by creature")
+	end
+	for _, source in ipairs(Farming:GetSources(2770)) do
+		check(source.kind == "node", "ore veins aren't listed again as containers")
+	end
+
+	local bolt = Farming:GetSources(2996)
+	check(#bolt == 1 and bolt[1].kind == "craft" and bolt[1].recipe.id == 2963 and bolt[1].location == "Tailoring 1",
+		"crafted items: the recipes that make them")
+	SR.SourcePopup:ShowItem(2996)
+	local popup = SilkRoadSourceFrame
+	check(popup.Footer:GetText() == SR.L.FARM_FOOTER, "with Questie, how to use the window")
+	M.Click(popup.Table.ScrollBox.__active[1])
+	check(popup.__title == "Bolt of Linen Cloth", "clicking a recipe shows where to learn it")
+	popup:Hide()
+
+	-- Buying it instead.
+	SR.DB:GetMarket().auction[2321] = { price = 120, quantity = 35, seen = time() }
+	SR.DB.global.vendorPrices[2321] = { price = 90, seen = time() }
+	check(Farming:Describe(2321) == "Auction house: 0g 1s 20c each, 35 on sale.\nVendors always sell it, for 0g 0s 90c.",
+		"the auction price, how many are on sale, and a vendor that always sells it")
+	SR.DB:GetMarket().auction[2321] = nil
+	SR.DB.global.vendorPrices[2321] = nil
+	rawset(_G, "LibQuestieDB", nil)
+	SR.Sources:ResetCache()
+end
+
+step("where to farm: from menus, pages and the slash command")
+do
+	local popup = SilkRoadSourceFrame
+	SR.UI:ShowRecipeMenu(SR.Recipes:GetRecipe(2963), UIParent)
+	M.PickContextMenu("Where to farm the materials...")
+	check(M.contextMenu.items[1].text == "Where to farm", "the recipe menu lists the materials")
+	M.PickContextMenu("Linen Cloth")
+	check(popup:IsShown() and popup.__title == "Where to farm Linen Cloth", "and opens where to farm the one picked")
+	popup:Hide()
+
+	SR.UI:OpenPage("buylists")
+	local list = SR.BuyLists:Create("Farm test")
+	SR.BuyLists:AddItem(list.id, 2770, 20)
+	local selectedBefore = SR.DB.settings.buyLists.selected
+	SR.DB.settings.buyLists.selected = list.id
+	buyPage:Refresh()
+	M.Click(buyPage.Items.ScrollBox.__active[1], "RightButton")
+	M.PickContextMenu("Where to farm it")
+	check(popup:IsShown() and popup.__title == "Where to farm Copper Ore", "from a buy list item's menu")
+	popup:Hide()
+	SR.BuyLists:Delete(list.id)
+	SR.DB.settings.buyLists.selected = selectedBefore
+
+	SR.UI:OpenPage("prices")
+	local prices
+	for _, page in ipairs(SR.UI:GetPages()) do
+		if page.id == "prices" then prices = page end
+	end
+	prices:Lookup(2447)
+	check(prices.Panel.Farm:IsShown(), "the Price Database offers it for the item looked up")
+	M.Click(prices.Panel.Farm)
+	check(popup:IsShown() and popup.__title == "Where to farm Peacebloom" and popup.Table.rows[1].kindLabel == "Herbalism",
+		"and opens it")
+	popup:Hide()
+	-- Back to a page with nothing looked up, for the Price Database steps.
+	prices.itemID = nil
+	table.remove(SR.DB.global.recentLookups, 1)
+	prices:Refresh()
+	check(not prices.Panel.Farm:IsShown(), "no button without an item")
+
+	SR.UI:OpenPage("guide")
+	guidePage:Refresh()
+	local shoppingRow = guidePage.Shopping.ScrollBox.__active[1]
+	check(shoppingRow ~= nil, "the leveling guide has a shopping list")
+	M.RunScript(shoppingRow, "OnEnter")
+	M.Click(shoppingRow)
+	check(popup:IsShown() and popup.__title == "Where to farm " .. shoppingRow.row.name, "clicking a shopping list item opens it")
+	popup:Hide()
+
+	SlashCmdList.SILKROAD("farm copper ore")
+	check(popup:IsShown() and popup.__title == "Where to farm Copper Ore", "/silkroad farm <name>")
+	popup:Hide()
+	SlashCmdList.SILKROAD("farm 2772")
+	check(popup:IsShown() and popup.__title == "Where to farm Iron Ore", "/silkroad farm <item ID>")
+	popup:Hide()
+	SlashCmdList.SILKROAD("farm Not A Real Item")
+	check(OutputContains("No item called Not A Real Item."), "unknown items say so")
+	SlashCmdList.SILKROAD("farm")
+	check(OutputContains("Name the item"), "and the command says how to use it")
+end
 
 ---------------------------------------------------------------------------
 step("price database")

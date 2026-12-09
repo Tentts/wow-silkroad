@@ -1,7 +1,8 @@
 --[[ SilkRoad - Core/Sources.lua
 	Where things come from: how a recipe is learned (trainer, recipe item
-	sold by a vendor, dropped by creatures, rewarded by a quest...) and
-	whether a reagent is sold by vendors.
+	sold by a vendor, dropped by creatures, rewarded by a quest...), who
+	sells, drops or rewards any item (GetItemSources, for where to farm it:
+	Core/Farming.lua) and whether a reagent is sold by vendors.
 
 	The client's data only says whether a recipe is taught by a recipe item.
 	Who sells or drops that item is server-side knowledge, read at runtime
@@ -28,6 +29,7 @@
 	  areaID   zone or dungeon; zone = its name
 	  x, y     coordinates in percent, when known
 	  hostile  true for NPCs of the other faction
+	  minLevel, maxLevel  creature levels, for NPCs
 ]]
 local _, SR = ...
 local L = SR.L
@@ -159,6 +161,7 @@ local function NpcSource(kind, npcID)
 		kind = kind, npcID = npcID, name = name, detail = Get("Npc", npcID, "subName"),
 		areaID = areaID, zone = SR.Game.GetAreaName(areaID), x = x, y = y,
 		hostile = IsHostile(npcID),
+		minLevel = Get("Npc", npcID, "minLevel"), maxLevel = Get("Npc", npcID, "maxLevel"),
 	}
 end
 
@@ -193,7 +196,7 @@ local function AddAll(list, ids, limit, build)
 end
 
 ---------------------------------------------------------------------------
--- Recipes
+-- Items
 ---------------------------------------------------------------------------
 
 local function FriendlyFirst(a, b)
@@ -202,6 +205,36 @@ local function FriendlyFirst(a, b)
 	end
 	return (a.name or "") < (b.name or "")
 end
+
+-- Who sells, drops or rewards an item, from QuestieDB: vendors (own faction
+-- first), then quests and containers, then creatures. Empty without QuestieDB.
+--   noDrops  true: leave out creatures and containers (for items gathered
+--            from nodes, which QuestieDB lists as containers, or dropped by
+--            every humanoid of a level, like cloth)
+function Sources:GetItemSources(itemID, noDrops)
+	local list, vendors, drops, others = {}, {}, {}, {}
+	AddAll(vendors, Get("Item", itemID, "vendors"), nil, function(id) return NpcSource("vendor", id) end)
+	AddAll(others, Get("Item", itemID, "questRewards"), nil, function(id)
+		local name = Get("Quest", id, "name")
+		return name and { kind = "quest", questID = id, name = name } or nil
+	end)
+	if not noDrops then
+		AddAll(drops, Get("Item", itemID, "npcDrops"), MAX_DROP_SOURCES, function(id) return NpcSource("drop", id) end)
+		AddAll(others, Get("Item", itemID, "objectDrops"), MAX_DROP_SOURCES, ObjectSource)
+	end
+	table.sort(vendors, FriendlyFirst)
+	table.sort(drops, FriendlyFirst)
+	for _, group in ipairs({ vendors, others, drops }) do
+		for _, source in ipairs(group) do
+			list[#list + 1] = source
+		end
+	end
+	return list
+end
+
+---------------------------------------------------------------------------
+-- Recipes
+---------------------------------------------------------------------------
 
 function Sources:GetRecipeSources(recipe)
 	local cached = recipeSources[recipe.id]
@@ -222,21 +255,7 @@ function Sources:GetRecipeSources(recipe)
 		end
 	else
 		local item = recipe.recipeItem
-		local vendors, drops, others = {}, {}, {}
-		AddAll(vendors, Get("Item", item, "vendors"), nil, function(id) return NpcSource("vendor", id) end)
-		AddAll(drops, Get("Item", item, "npcDrops"), MAX_DROP_SOURCES, function(id) return NpcSource("drop", id) end)
-		AddAll(others, Get("Item", item, "questRewards"), nil, function(id)
-			local name = Get("Quest", id, "name")
-			return name and { kind = "quest", questID = id, name = name } or nil
-		end)
-		AddAll(others, Get("Item", item, "objectDrops"), MAX_DROP_SOURCES, ObjectSource)
-		table.sort(vendors, FriendlyFirst)
-		table.sort(drops, FriendlyFirst)
-		for _, group in ipairs({ vendors, others, drops }) do
-			for _, source in ipairs(group) do
-				list[#list + 1] = source
-			end
-		end
+		list = self:GetItemSources(item)
 		if #list == 0 then
 			list[1] = { kind = "item", name = SR.Util.GetItemDisplay(item).name, itemID = item }
 		end
@@ -424,12 +443,18 @@ function Sources:GetUiMapID(areaID)
 	end
 end
 
+-- Sources may give a map ID directly (mapID, as gathering spots do) or an
+-- area ID that Questie's zone table turns into one.
+local function SourceMapID(source)
+	return source.mapID or Sources:GetUiMapID(source.areaID)
+end
+
 function Sources:CanWaypoint(source)
-	return source.x ~= nil and source.y ~= nil and self:GetUiMapID(source.areaID) ~= nil
+	return source.x ~= nil and source.y ~= nil and SourceMapID(source) ~= nil
 end
 
 function Sources:SetWaypoint(source)
-	local mapID = self:GetUiMapID(source.areaID)
+	local mapID = SourceMapID(source)
 	if source.x and mapID and SR.Game.SetWaypoint(mapID, source.x / 100, source.y / 100, source.name) then
 		SR:Print(L["Waypoint set: %s (%s %.1f, %.1f)."]:format(source.name or "?", source.zone or "?", source.x, source.y))
 		return true

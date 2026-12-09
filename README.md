@@ -79,7 +79,29 @@ Turn any recipe into a **buy list** and buy it item by item from the auction hou
     reagents are left out, since they can't be bought.
   - **Add raw materials to a buy list...**: the raw materials for crafting every step
     yourself, shown when something in the recipe can be crafted.
+  - **Where to farm the materials...**: pick a reagent or raw material to see
+    [where to farm it](#where-to-farm-it).
   - **Where to get it**: every source of the recipe.
+
+### Where to farm it
+
+Every way to get a material, gathering first, in one window. Open it from a recipe's
+right-click menu (**Where to farm the materials...**), a buy list item's right-click menu,
+the Leveling Guide's shopping list (click an item), the Price Database (**Where to farm**)
+or with `/silkroad farm <item>`.
+
+- **Ore, stone and gems**: the veins that give them, and **herbs** (Swiftthistle and Wildvine
+  too): the nodes, the skill they need against yours, and the best zones for your faction.
+  With GatherMate2's node database, zones are ranked by node count and **clicking a zone**
+  opens the map with a waypoint where those nodes are densest.
+- **Leather and hides**: beasts of the levels that give them, the Skinning skill to skin
+  them and zones of those levels. **Cloth**: humanoids of the levels that drop it, and where.
+- **Anything else** (elemental drops, rare reagents...), with Questie installed: the creatures
+  that drop it grouped by zone (the zone with most of them first) with their levels, the
+  containers, the quests and the vendors, with waypoints.
+- **Crafted materials**: the recipes that make them; click one to see where to learn it.
+- On top, what buying it instead would take: the auction price and how many are on sale, a
+  vendor that always sells it, or that it's soulbound.
 
 ### Buy lists
 
@@ -203,7 +225,7 @@ worked out from current prices instead of a fixed guide.
 |---|---|
 | **Game** | World of Warcraft: Forever |
 | **Recommended** | [Questie](https://www.curseforge.com/wow/addons/questie) with its QuestieDB data addon. It provides where recipes are sold or dropped, and which reagents vendors sell (its Forever build; sources in instances Forever doesn't have, such as Zul'Gurub and Ahn'Qiraj, are left out). |
-| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides. |
+| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides and in where to farm. |
 
 SilkRoad works on its own; the optional addons only add information.
 
@@ -270,6 +292,7 @@ All prices are per item, in copper, shown in gold, silver and copper.
 | `/silkroad` or `/silk` | Opens or closes the window |
 | `/silkroad recipes` · `guide` · `buylists` · `overview` · `prices` · `settings` · `about` | Opens a page directly |
 | `/silkroad scan` | Scans the auction house (it must be open) |
+| `/silkroad farm <item>` | Where to farm an item (a name, link or item ID) |
 | `/silkroad minimap` | Shows or hides the minimap button |
 | `/silkroad reset` | Resets the window position and size |
 | `/silkroad debug` | Toggles debug messages |
@@ -297,6 +320,9 @@ command creates a file to fill in.
 - [x] Recipe tracking in the objective tracker
 - [x] Buy lists, bought from the auction house
 - [x] Raw materials: Raw cost and raw buy lists for crafting every step
+- [x] Where to farm any material: nodes, skinning, cloth, creatures and vendors
+- [ ] What to farm, from auction house prices
+- [ ] Farming routes and farming sessions
 - [ ] Crafting queue
 - [ ] More languages
 - [ ] Other game versions, through the version layer

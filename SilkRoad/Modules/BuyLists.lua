@@ -217,10 +217,13 @@ function Page:OnCreate(frame)
 			if mouseButton == "RightButton" then
 				SR.Game.ShowMenu(rowFrame, row.name, {
 					{ label = L["Change amount"], action = "amount" },
+					{ label = L["Where to farm it"], action = "farm" },
 					{ label = L["Remove"], action = "remove" },
 				}, function(option)
 					if option.action == "amount" then
 						self:ChangeAmount(list, row)
+					elseif option.action == "farm" then
+						SR.SourcePopup:ShowItem(row.itemID)
 					else
 						SR.BuyLists:RemoveItem(list.id, row.itemID)
 					end

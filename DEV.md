@@ -76,6 +76,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Recipes.lua          all recipes, known recipes, favorites, recipe colours, costs, raw breakdown
 │  ├─ Planner.lua          levelling planner: cheapest route, steps, shopping list
 │  ├─ Gathering.lua        gathering guides: nodes, creature levels and zones per skill
+│  ├─ Farming.lua          where to farm an item: nodes, skinning, cloth, creatures, vendors, crafts
 │  ├─ Merchants.lua        records merchant prices
 │  ├─ Bindings.lua         key binding helpers
 │  ├─ AuctionScanner.lua   summary scans (retry any time), other addons' full scans; login notices
@@ -92,7 +93,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Launcher.lua         minimap button, addon compartment
 │  ├─ OptionsPanel.lua     entry in the game's options
 │  ├─ Tooltip.lua          prices and recipes in item tooltips
-│  ├─ SourcePopup.lua      the "Obtained at" window with waypoints
+│  ├─ SourcePopup.lua      the "Obtained at" and "Where to farm" window with waypoints
 │  ├─ RecipeMenu.lua       the recipe right-click menu
 │  ├─ ItemSuggestions.lua  suggestion list under item boxes
 │  ├─ ProfessionPrices.lua panel in Blizzard's professions window
@@ -220,6 +221,15 @@ generator writes it as the recipe's 11th field (`recipe.requires`), and the plan
 those recipes only with that specialization (`Recipes:SpecializationAllows`). Trainer
 recipes have no learn level in the tables (estimated, shown with `~`), and the colours the
 professions window shows correct the thresholds at runtime.
+
+`Data/Forever/Gathering.lua` is kept by hand: node requirements and zones (from wow.gg's
+Forever gathering guides), what each node gives (`yields`: its ore or herb first, then what
+only some nodes give: stone, gems, a second herb), and the creature levels of each leather
+(`leather`) and cloth (`cloth`) tier. `Core/Farming.lua` turns them into where to farm an
+item, and adds QuestieDB's creatures, vendors and quests for everything else (left out for
+gathered items: QuestieDB lists herb and ore nodes as containers, and cloth drops from
+hundreds of humanoids). The scenario checks that every item in these tables is in the
+generated data.
 
 ## Translations
 

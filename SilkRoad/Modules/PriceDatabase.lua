@@ -80,6 +80,13 @@ function Page:OnCreate(frame)
 	panel.ItemID = Widgets.CreateLabel(panel, "", "GameFontDisableSmall")
 	panel.ItemID:SetPoint("TOPLEFT", panel.Name, "BOTTOMLEFT", 0, -4)
 
+	panel.Farm = Widgets.CreateButton(panel, L["Where to farm"], 130, function()
+		if self.itemID then
+			SR.SourcePopup:ShowItem(self.itemID)
+		end
+	end)
+	panel.Farm:SetPoint("TOPRIGHT", -12, -12)
+
 	panel.Hint = Widgets.CreateLabel(panel, L.LOOKUP_HINT, "GameFontDisable", "CENTER")
 	panel.Hint:SetPoint("CENTER")
 	panel.Hint:SetWidth(460)
@@ -168,6 +175,7 @@ function Page:RefreshResult()
 	panel.Icon:SetShown(hasItem)
 	panel.Name:SetShown(hasItem)
 	panel.ItemID:SetShown(hasItem)
+	panel.Farm:SetShown(hasItem)
 	for _, line in pairs(self.lines) do
 		line.Label:SetShown(hasItem)
 		line.Value:SetShown(hasItem)

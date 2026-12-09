@@ -60,6 +60,21 @@ local function ZoneAllowed(mapID)
 	return not zone or not zone[3] or zone[3] == PlayerFactionKey()
 end
 
+function Gathering:ZoneAllowed(mapID)
+	return ZoneAllowed(mapID)
+end
+
+-- The data's entry for a node ID, and its kind ("mining" or "herbalism").
+function Gathering:FindNode(nodeID)
+	for kind, nodes in pairs(Data().nodes) do
+		for _, node in ipairs(nodes) do
+			if node[1] == nodeID then
+				return node, kind
+			end
+		end
+	end
+end
+
 function Gathering:ZoneName(mapID)
 	local zone = Data().zones[mapID]
 	return SR.Game.GetMapName(mapID) or (zone and zone[4]) or ("#" .. mapID)
@@ -127,7 +142,8 @@ function Gathering:NodeName(kind, node)
 	return node[2]
 end
 
--- Top zones for a node: display texts and their map IDs.
+-- Top zones for a node: display texts and their map IDs (and, from
+-- GatherMate2, how many nodes each has).
 function Gathering:TopZones(kind, nodeID)
 	local list = {}
 	for mapID, count in pairs(self:ZoneCounts(kind)[nodeID] or {}) do
@@ -138,13 +154,14 @@ function Gathering:TopZones(kind, nodeID)
 	table.sort(list, function(a, b)
 		return a.count > b.count or (a.count == b.count and a.mapID < b.mapID)
 	end)
-	local zones, zoneIDs = {}, {}
+	local zones, zoneIDs, counts = {}, {}, {}
 	for i = 1, math.min(MAX_ZONES, #list) do
 		zones[i] = L["%s (%d nodes)"]:format(self:ZoneName(list[i].mapID), list[i].count)
 		zoneIDs[i] = list[i].mapID
+		counts[i] = list[i].count
 	end
 	if #zones > 0 then
-		return zones, zoneIDs
+		return zones, zoneIDs, counts
 	end
 
 	-- No GatherMate2 data: the zones the node is known to be found in.

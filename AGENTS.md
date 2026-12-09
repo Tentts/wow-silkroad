@@ -42,9 +42,17 @@ In the auction house window (tabs added with LibAHTab):
 
 The recipe right-click menu (`UI/RecipeMenu.lua`), shared by Recipes and Leveling Guide:
 Track in objectives / Stop tracking, Add to / Remove from favorites, Add to a buy list...,
-Add raw materials to a buy list... (only when something can be crafted), Where to get it.
+Add raw materials to a buy list... (only when something can be crafted), Where to farm the
+materials... (a reagent or raw material), Where to get it.
 Adding to a buy list adds every reagent; a notice (`Widgets.Notice`) lists the ones a
 merchant was seen selling.
+
+Where to farm an item (`Core/Farming.lua`, shown by `SourcePopup:ShowItem`): nodes that give
+it (`GatheringData.yields`, GatherMate2 zones and spots), skinning and cloth tiers by creature
+level (`leather`, `cloth`), QuestieDB creatures grouped by zone, containers, quests and vendors
+(`Sources:GetItemSources`), and recipes that make it, with what buying it would take on top.
+Opened from the recipe menu, buy list item menus, the Guide's shopping list, the Price
+Database (**Where to farm**) and `/silkroad farm <item>`.
 
 Item tooltips (`UI/Tooltip.lua`): vendor and auction prices (mode: off, single, stack,
 both; Shift swaps single and stack) and the recipes that use the item (mode: off,
@@ -78,7 +86,7 @@ scanner is in alpha and Auctionator is advised; "Don't show this again" turns it
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
-  Data/Forever/    Recipes.lua (generated, don't edit by hand), Gathering.lua and Content.lua (hand-kept facts)
+  Data/Forever/    Recipes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
   UI/              window, DataTable, Widgets, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
@@ -158,6 +166,10 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   updating that `unpack` line in `tests/scenario.lua`. New settings need a default in
   `DB.ACCOUNT_DEFAULTS.settings` and an entry in `SETTING_PATHS` (reset notifies them).
 - **Menus:** `SR.Game.ShowMenu(owner, title, options, onPick)` for flat context menus.
+- **Sources windows:** `SR.SourcePopup:ShowSources(title, info, sources, needsQuestie, footer)`
+  for any list of sources; `ShowItem(itemID)` for where to farm an item. A source with
+  `mapID` opens the map (waypoint when it has `x`, `y` in percent), one with `areaID` and
+  coordinates sets a waypoint, `kind = "craft"` shows its recipe's sources.
 - **Prices:** always through `SR.Prices` (`GetAuctionPrice`, `GetNetAuctionPrice`,
   `GetVendorBuyPrice`, `GetVendorSellPrice`, `GetAcquireCost`). QuestieDB vendor lists are
   trusted for vendor *prices* only; "sold by vendors" (`Prices:IsSoldByVendor`) needs a
@@ -358,12 +370,14 @@ Done (released up to 0.7.14):
 - buy lists with auction house buying, item name suggestions, raw-material lists
 - prices panel in Blizzard's professions window
 - full-bags helper (optional)
+- where to farm any item (unreleased, on `dev`)
 
 Roadmap (README): crafting queue, more languages, other game versions through the version
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: the rank training requirements (from wow-professions.com's
+Not yet verified in game: where to farm's node yields, leather and cloth levels and the
+zones they pick, the rank training requirements (from wow-professions.com's
 Forever guides) and their quest givers, vendors and trainers found in QuestieDB,
 the Buy Lists tab's purchase flow end to end, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
