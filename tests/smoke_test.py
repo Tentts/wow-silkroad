@@ -108,7 +108,9 @@ def load_api(resources):
         r'\["([^"]+)"\]\s*=\s*\{type\s*=\s*"([^"]+)"',
         (resources / "Templates.lua").read_text(encoding="utf-8"),
     ))
-    return widget_methods, api, templates
+    atlas_file = (resources / "AtlasInfo.lua").read_text(encoding="utf-8")
+    atlases = set(re.findall(r'\["([^"]+)"\]\s*=\s*\{\d', atlas_file))
+    return widget_methods, api, (templates, atlases)
 
 
 def find_unverified_mocks(lua, api):
@@ -175,7 +177,9 @@ def load_runtime(locale, api):
         widget_methods, known, templates = api
         mock.widgetMethods = lua.table_from({name: True for name in widget_methods})
         mock.knownAPI = lua.table_from({name: True for name in known})
+        templates, atlases = templates
         mock.templates = lua.table_from(templates)
+        mock.knownAtlases = lua.table_from({name: True for name in atlases})
     lua.execute(GUARD)
     run_chunk = lua.execute(RUN_CHUNK)
     namespace = lua.table()
@@ -211,7 +215,7 @@ def main():
                 print("  -", name)
             return 1
         api = (widget_methods, known, templates)
-        print(f"API check on: {len(widget_methods)} widget names, {len(known)} globals, {len(templates)} templates")
+        print(f"API check on: {len(widget_methods)} widget names, {len(known)} globals, {len(templates[0])} templates, {len(templates[1])} atlases")
     else:
         print("API check off (pass --api to validate names against the Forever client API)")
 

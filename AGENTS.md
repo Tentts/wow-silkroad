@@ -49,8 +49,12 @@ merchant was seen selling.
 
 Where to farm an item (`Core/Farming.lua`, shown by `SourcePopup:ShowItem`): nodes that give
 it (`GatheringData.yields`, GatherMate2 zones and spots), skinning and cloth tiers by creature
-level (`leather`, `cloth`), QuestieDB creatures grouped by zone, containers, quests and vendors
-(`Sources:GetItemSources`), and recipes that make it, with what buying it would take on top.
+level (`leather`, `cloth`; skinning rows start with the zones of `skinnable`'s beasts, their
+QuestieDB spawns grouped by `Farming:BeastZones`), QuestieDB creatures (`Sources:GetItemSources` with `perZone`: a row
+per creature and zone, every spawn there, and a row for all of a zone's creatures together),
+containers, quests and vendors, and recipes that make it, with what buying it would take on
+top. Rows with spots get camps (`SR.Places:Camps`) named by subzone (`Places:Describe`, from the
+map overlays' area IDs and hit rectangles); the waypoint goes to the biggest camp.
 Opened from the recipe menu, buy list item menus, the Guide's shopping list, the Price
 Database (**Where to farm**) and `/silkroad farm <item>`.
 
@@ -86,7 +90,7 @@ scanner is in alpha and Auctionator is advised; "Don't show this again" turns it
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
-  Data/Forever/    Recipes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
+  Data/Forever/    Recipes.lua and MapOverlays.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
   UI/              window, DataTable, Widgets, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
@@ -167,9 +171,11 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `DB.ACCOUNT_DEFAULTS.settings` and an entry in `SETTING_PATHS` (reset notifies them).
 - **Menus:** `SR.Game.ShowMenu(owner, title, options, onPick)` for flat context menus.
 - **Sources windows:** `SR.SourcePopup:ShowSources(title, info, sources, needsQuestie, footer)`
-  for any list of sources; `ShowItem(itemID)` for where to farm an item. A source with
-  `mapID` opens the map (waypoint when it has `x`, `y` in percent), one with `areaID` and
-  coordinates sets a waypoint, `kind = "craft"` shows its recipe's sources.
+  for any list of sources; `ShowItem(itemID)` for where to farm an item. Clicking a row
+  selects it and draws its zone on the map beside the list (`Widgets.CreateMapView`, tiles
+  from `SR.Game.GetMapArt`): `points` (percent) as dots, `x`, `y` as the large waypoint dot.
+  The zone is `mapID`, else `Sources:GetMapID` (Questie's zone table for `areaID`). **Set
+  waypoint** is the only thing that sets one; `kind = "craft"` shows its recipe's sources.
 - **Prices:** always through `SR.Prices` (`GetAuctionPrice`, `GetNetAuctionPrice`,
   `GetVendorBuyPrice`, `GetVendorSellPrice`, `GetAcquireCost`). QuestieDB vendor lists are
   trusted for vendor *prices* only; "sold by vendors" (`Prices:IsSoldByVendor`) needs a
@@ -249,7 +255,7 @@ The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` a
 `tests/scenario.lua` (about 650 checks), first as an English client and then as a Spanish one.
 It also:
 
-- checks every global, widget method and template used against Ketho's
+- checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
   BlizzardInterfaceResources for the Forever branch. Names that exist in the game but are
   missing from those lists, and were checked in Blizzard's UI source, go in
   `VERIFIED_BY_SOURCE` in `tests/smoke_test.py` (with the source file in a comment);
@@ -311,8 +317,9 @@ Visual layout still needs a `/reload` in game.
   Check the build: <https://github.com/Tentts/wow-silkroad/actions> (or the public API,
   `api.github.com/repos/Tentts/wow-silkroad/actions/runs`). New top-level development
   files or folders must be added to the `ignore` list in `.pkgmeta`.
-- `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua` after a game patch;
-  never edit that file by hand.
+- `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua` and `MapOverlays.lua`
+  (every zone map's painted areas: drawn by the sources window's map with no fog, and the
+  subzone names of its camps) after a game patch; never edit those files by hand.
 
 ## Forever quirks worth knowing
 
@@ -376,7 +383,8 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: where to farm's node yields, leather and cloth levels and the
+Not yet verified in game: the sources window's zone map (tiles, overlays and dot positions,
+subzone names of camps), where to farm's node yields, leather and cloth levels and the
 zones they pick, the rank training requirements (from wow-professions.com's
 Forever guides) and their quest givers, vendors and trainers found in QuestieDB,
 the Buy Lists tab's purchase flow end to end, the Raw cost

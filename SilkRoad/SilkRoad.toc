@@ -28,6 +28,7 @@ Core\Init.lua
 Game\Forever.lua
 Data\Forever\Recipes.lua
 Data\Forever\Gathering.lua
+Data\Forever\MapOverlays.lua
 Data\Forever\Content.lua
 
 # Core services (version-agnostic)
@@ -38,6 +39,7 @@ Core\Sources.lua
 Core\Recipes.lua
 Core\Planner.lua
 Core\Gathering.lua
+Core\Places.lua
 Core\Farming.lua
 Core\Merchants.lua
 Core\Bindings.lua
@@ -49,6 +51,7 @@ Core\BagSpace.lua
 
 # UI framework
 UI\Widgets.lua
+UI\MapView.lua
 UI\DataTable.lua
 UI\MainFrame.lua
 UI\Launcher.lua

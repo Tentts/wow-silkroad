@@ -300,6 +300,26 @@ Forever uses the **retail professions UI** (`ProfessionsFrame`, `C_TradeSkillUI`
 - Reagent bags exist (dedicated slot), as in retail.
 - Camping gives tradeskill buffs, and some camps act as crafting stations.
 
+## Zone map art (sources window map)
+
+The sources window draws a zone's map itself, the way Blizzard's world map does
+(`MapCanvasDetailLayerMixin`): `C_Map.GetMapArtLayers(uiMapID)[1]` gives `layerWidth`,
+`layerHeight`, `tileWidth`, `tileHeight`, and `C_Map.GetMapArtLayerTextures(uiMapID, 1)` the
+tiles' file IDs, row by row (`ceil(layerWidth / tileWidth)` per row). Classic zone maps are
+1002 x 668 in 256-pixel tiles, so edge tiles reach past the map and the canvas clips them.
+Dots are the `CircleMask` atlas (a white disc) tinted with `SetVertexColor`, checked with `C_Texture.GetAtlasInfo` and drawn as squares if it's missing. The first version masked a colour texture with a file path that Forever doesn't seem to have, so no dot showed at all: a masked texture with a missing mask is invisible. Prefer atlases, which the tests check against Forever's atlas list (`AtlasInfo.lua`), over texture paths, which nothing checks.
+
+Those tiles are the unexplored map: on Classic-style zone maps the painted terrain is in
+overlays, which the world map adds only for explored areas
+(`C_MapExplorationInfo.GetExploredMapTextures`: the game hands out no others). Every overlay
+is in the client tables (`UiMapXMapArt` → `WorldMapOverlay` + `WorldMapOverlayTile`), so the
+generator writes them all to `Data/Forever/MapOverlays.lua` (572 overlays on 45 zone maps in
+1.60.1.71309; city maps have none and need none). They're drawn the way
+`MapExplorationPinMixin` does: 256-pixel tiles, the last column and row cut from a
+power-of-two file with `SetTexCoord`. Each overlay is one subzone (`AreaID_0`) with a hit
+rectangle in the map's pixels, which `Core/Places.lua` uses to name where a camp is.
+Not yet checked in game: that Forever's zone maps (and its redrawn ones) come out this way.
+
 ## Sources
 
 - Blizzard UI source mirror, `forever` branch: <https://github.com/Gethe/wow-ui-source/tree/forever>

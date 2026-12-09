@@ -23,6 +23,9 @@
 	SR.Game.IsRecipeTracked / SetRecipeTracked(recipeID[, tracked])  the objective tracker's recipe list
 	SR.Game.GetRecipeName / GetItemName / GetProfessionName(id)  names in the client's language, or nil
 	SR.Game.SetWaypoint(uiMapID, x, y, title)  x, y in 0..1; returns true on success
+	SR.Game.GetMapArt(uiMapID)             a zone map's tiles, to draw it in SilkRoad's own frames
+	SR.Game.GetMapOverlays(uiMapID)        its painted areas (subzones), all of them when the data has them
+	SR.Game.HasAtlas(name)                 whether the client has a texture atlas of that name
 	SR.Game.Auction*                       searching and buying one item at the auction house
 	SR.Game.AuctionBrowse* / browseEvents  the summary scan: every item, page by page
 	SR.Game.HookAuctionBrowse(onQuery)     onQuery() after any browse search (anyone's)
@@ -423,6 +426,56 @@ function Game.LoadOptionalAddOn(name)
 	end
 	local ok, loaded = pcall(C_AddOns.LoadAddOn, name)
 	return ok and loaded and true or false
+end
+
+-- The art of a map's first layer: { width, height, tileWidth, tileHeight,
+-- cols, rows, textures = { fileID, ... } } with textures row by row, as the
+-- world map lays them out (MapCanvasDetailLayerMixin). nil when it has none.
+function Game.GetMapArt(uiMapID)
+	if not uiMapID then
+		return nil
+	end
+	local layers = C_Map.GetMapArtLayers(uiMapID)
+	local layer = layers and layers[1]
+	if not layer or not layer.tileWidth or layer.tileWidth <= 0 or layer.tileHeight <= 0 then
+		return nil
+	end
+	local textures = C_Map.GetMapArtLayerTextures(uiMapID, 1)
+	if not textures or #textures == 0 then
+		return nil
+	end
+	return {
+		width = layer.layerWidth, height = layer.layerHeight,
+		tileWidth = layer.tileWidth, tileHeight = layer.tileHeight,
+		cols = math.ceil(layer.layerWidth / layer.tileWidth), rows = math.ceil(layer.layerHeight / layer.tileHeight),
+		textures = textures,
+	}
+end
+
+-- A zone map's painted areas, one per subzone, in the format of
+function Game.HasAtlas(name)
+	return C_Texture.GetAtlasInfo(name) ~= nil
+end
+
+-- Data/<Flavor>/MapOverlays.lua: { { areaID, width, height, offsetX, offsetY,
+-- { hitLeft, hitTop, hitRight, hitBottom }, { fileID, ... } }, ... }. The
+-- generated data has all of them; for maps it lacks, the ones the character
+-- has explored (the game hands out no others), with no area ID.
+function Game.GetMapOverlays(uiMapID)
+	local data = uiMapID and SR.MapOverlays and SR.MapOverlays[uiMapID]
+	if data then
+		return data
+	end
+	local list = {}
+	local explored = uiMapID and C_MapExplorationInfo.GetExploredMapTextures(uiMapID)
+	for _, info in ipairs(explored or {}) do
+		local hit = info.hitRect or {}
+		list[#list + 1] = {
+			0, info.textureWidth, info.textureHeight, info.offsetX, info.offsetY,
+			{ hit.left or 0, hit.top or 0, hit.right or 0, hit.bottom or 0 }, info.fileDataIDs or {},
+		}
+	end
+	return list
 end
 
 function Game.GetAreaName(areaID)

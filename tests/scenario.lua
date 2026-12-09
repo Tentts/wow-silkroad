@@ -393,16 +393,49 @@ check(sourceRows[2].source.hostile, "other-faction vendor flagged")
 check(sourceRows[2].location == "Stormwind City (31.5, 57.0)", "Classic coordinates converted to Forever's")
 check(sourceRows[3].kindLabel == "Drop" and sourceRows[3].location == "The Barrens (50.0, 50.0)", "drops listed too")
 check(sourceRows[4] == nil, "but not creatures of instances Forever doesn't have (Zul'Gurub, Ahn'Qiraj)")
-M.Click(popup.Table.ScrollBox.__active[1])
-local waypoint = M.waypoints[#M.waypoints]
-check(waypoint and waypoint.uiMapID == 85 and math.abs(waypoint.x - 0.63) < 1e-9, "clicking a source sets a waypoint")
-check(OutputContains("Waypoint set: Borya"), "waypoint confirmed in chat")
-rawset(_G, "TomTom", { AddWaypoint = function(self, mapID, x, y, options)
-	M.tomtom = { mapID = mapID, x = x, y = y, title = options.title }
-end })
-M.Click(popup.Table.ScrollBox.__active[1])
-check(M.tomtom and M.tomtom.mapID == 85 and M.tomtom.title == "Borya", "TomTom used when installed")
-rawset(_G, "TomTom", nil)
+do
+	-- The map beside the list: the first source with a map is shown at once.
+	local mapPanel = popup.MapPanel
+	check(SR.SourcePopup.selected == sourceRows[1].source and mapPanel.Map.mapID == 85 and mapPanel.Zone:GetText() == "Orgrimmar",
+		"the map beside the list shows the first source's zone")
+	check(mapPanel.Map.Canvas:IsShown() and #mapPanel.Map.tiles == 12 and mapPanel.Map.tiles[12].__texture == 8512,
+		"drawn from the zone's map tiles")
+	check(math.abs(mapPanel.Map.Canvas:GetWidth() - 312) < 1e-9 and math.abs(mapPanel.Map.Canvas:GetHeight() - 668 * 312 / 1002) < 1e-9,
+		"scaled to fit, keeping the zone's proportions")
+	check(mapPanel.Map.shownPins == 2 and mapPanel.Map.pins[2].dot:IsShown(), "a dot for its spawn and a large one for the waypoint")
+	local mainDot = mapPanel.Map.pins[2].dot.__points.CENTER
+	check(mainDot[1] == "CENTER" and math.abs(mainDot[4] - 0.63 * 312) < 1e-9, "placed at its coordinates")
+	check(mapPanel.Caption:GetText() == "At 63.0, 51.0." and mapPanel.Waypoint:IsEnabled(), "with its coordinates and a waypoint button")
+	local waypointsBefore = #M.waypoints
+	M.Click(popup.Table.ScrollBox.__active[2])
+	check(SR.SourcePopup.selected == sourceRows[2].source and #M.waypoints == waypointsBefore, "clicking a row selects it, no waypoint")
+	check(not mapPanel.Map.Canvas:IsShown() and mapPanel.Map.Empty:GetText() == "No location known."
+		and not mapPanel.Waypoint:IsEnabled(), "a place with no known map says so")
+	M.Click(popup.Table.ScrollBox.__active[1])
+	check(SR.SourcePopup.selected == sourceRows[1].source and mapPanel.Map.Canvas:IsShown(), "back to the first one")
+	M.Click(mapPanel.Waypoint)
+	local waypoint = M.waypoints[#M.waypoints]
+	check(waypoint and waypoint.uiMapID == 85 and math.abs(waypoint.x - 0.63) < 1e-9, "Set waypoint marks it")
+	check(OutputContains("Waypoint set: Borya"), "waypoint confirmed in chat")
+	rawset(_G, "TomTom", { AddWaypoint = function(self, mapID, x, y, options)
+		M.tomtom = { mapID = mapID, x = x, y = y, title = options.title }
+	end })
+	M.Click(mapPanel.Waypoint)
+	check(M.tomtom and M.tomtom.mapID == 85 and M.tomtom.title == "Borya", "TomTom used when installed")
+	rawset(_G, "TomTom", nil)
+	check(mapPanel.Map.shownOverlays == 0, "a map the data has no painted areas for")
+	M.exploredMaps[85] = { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50,
+		fileDataIDs = { 900001, 900002 }, hitRect = { left = 110, top = 60, right = 380, bottom = 240 } } }
+	SR.SourcePopup:ShowLocation(sourceRows[1].source)
+	local secondTile = mapPanel.Map.overlayTextures[2]
+	check(mapPanel.Map.shownOverlays == 2 and secondTile.__texture == 900002
+		and math.abs(secondTile.__width - 44 * 312 / 1002) < 1e-9, "gets the ones the character has explored, the last column cut to size")
+	M.exploredMaps[85] = nil
+	M.noMapArt[85] = true
+	SR.SourcePopup:ShowLocation(sourceRows[1].source)
+	check(not mapPanel.Map.Canvas:IsShown() and mapPanel.Map.Empty:GetText() == "No map of this place.", "a zone the game has no map art for")
+	M.noMapArt[85] = nil
+end
 popup:Hide()
 
 step("recipes: right-click to track in the objectives")
@@ -1332,24 +1365,49 @@ do
 	M.professions[2] = { "Mining", 136248, 70, 75, 0, 0, 186 }
 	check(Farming:GetSources(2771)[1].note == "Needs Mining 65.", "enough skill")
 
+	-- Subzones come from the map's painted areas: (40, 50) in Durotar is in
+	-- Razormane Grounds (area 816) in the generated data.
+	check(SR.Places:AreaAt(1411, 40, 50) == 816 and SR.Places:AreaAt(1411, 1, 99) == nil, "the subzone at a spot")
+	M.areas[816] = "Razormane Grounds"
+	check(SR.Places:Describe(1411, 40, 50) == "Razormane Grounds", "named in the client's language")
+	check(SR.Places:Describe(1411, 90, 10) == "the north-east" and SR.Places.Direction(52, 48) == "the middle"
+		and SR.Places.Direction(50, 95) == "the south", "elsewhere, a direction")
 	SR.SourcePopup:ShowItem(2771)
 	local popup = SilkRoadSourceFrame
 	check(popup:IsShown() and popup.__title == "Where to farm Tin Ore", "the window says what it's for")
-	check(popup.Table.rows[1].kindLabel == "Mining" and popup.Table.rows[1].location == "Durotar (40.0, 50.0)",
-		"rows: profession, node and spot")
+	check(popup.Table.rows[1].kindLabel == "Mining" and popup.Table.rows[1].location == "Durotar (Razormane Grounds)",
+		"rows: profession, node and where they are")
 	check(popup.Info:GetText() == "No auction price yet.", "and what buying it would take")
 	check(popup.Footer:GetText() == SR.L.FARM_NO_QUESTIE, "Questie suggested for creatures and vendors")
 	M.RunScript(popup.Table.ScrollBox.__active[1], "OnEnter")
 	check(GameTooltip:IsShown(), "a tooltip with the details")
+	local mapPanel = popup.MapPanel
+	check(SR.SourcePopup.selected == popup.Table.rows[1].source and mapPanel.Map.mapID == 1411,
+		"the first zone is on the map beside the list")
+	check(mapPanel.Map.shownPins == 4 and mapPanel.Caption:GetText() == "3 nodes, all in one camp: Razormane Grounds.",
+		"every node there, and where they are")
+	check(mapPanel.Map.shownOverlays == 12 and mapPanel.Map.overlayTextures[1].__texture == 8073637,
+		"the map's painted areas drawn, explored or not")
 	M.openedMap = nil
-	M.Click(popup.Table.ScrollBox.__active[1])
+	local waypointsBefore = #M.waypoints
+	M.Click(popup.Table.ScrollBox.__active[2])
+	check(SR.SourcePopup.selected.zone == "The Barrens" and mapPanel.Map.mapID == 1413 and mapPanel.Map.shownPins == 2,
+		"clicking another zone shows that one")
+	check(M.openedMap == nil and #M.waypoints == waypointsBefore, "without opening the world map or setting a waypoint")
+	M.Click(mapPanel.Waypoint)
 	local waypoint = M.waypoints[#M.waypoints]
-	check(M.openedMap == 1411 and waypoint.uiMapID == 1411 and math.abs(waypoint.x - 0.4) < 1e-9 and math.abs(waypoint.y - 0.5) < 1e-9,
-		"clicking a zone opens the map with a waypoint at the spot")
-	check(OutputContains("Tin Vein in Durotar: waypoint set (40.0, 50.0)."), "confirmed in chat")
+	check(waypoint.uiMapID == 1413 and math.abs(waypoint.x - 0.5) < 1e-9 and math.abs(waypoint.y - 0.5) < 1e-9,
+		"Set waypoint marks the spot")
+	check(OutputContains("Waypoint set: Tin Vein (The Barrens 50.0, 50.0)."), "confirmed in chat")
 	popup:Hide()
 	rawset(_G, "GatherMateData2MineDB", nil)
 	Gathering:ResetCache()
+	SR.SourcePopup:ShowItem(2771)
+	check(mapPanel.Map.mapID == 1437 and mapPanel.Map.shownPins == 0 and mapPanel.Caption:GetText() == SR.L.MAP_NEEDS_GATHERMATE
+		and not mapPanel.Waypoint:IsEnabled(), "without GatherMate2: the zone, and how to see the nodes")
+	SR.SourcePopup:ShowItem(4234)
+	check(mapPanel.Caption:GetText() == "Anywhere in the zone: look for creatures of those levels.", "creatures: the whole zone")
+	popup:Hide()
 	M.professions[2] = { "Enchanting", 136244, 40, 75, 0, 0, 333 }
 end
 
@@ -1374,12 +1432,56 @@ do
 	for _, mapID in ipairs(runecloth) do
 		check(mapID ~= 1450, "a zone for every level (Moonglade) never matches best")
 	end
+
+	-- Beasts known to be worth skinning: their zones first, with their spawns.
+	local npcs = {
+		[1022] = { name = "Mottled Scytheclaw", minLevel = 25, maxLevel = 26, spawns = { [11] = { { 40, 40 }, { 42, 41 } } } },
+		[2089] = { name = "Giant Wetlands Crocolisk", minLevel = 25, maxLevel = 26, spawns = { [11] = { { 41, 43 } } } },
+		[682] = { name = "Stranglethorn Tiger", minLevel = 32, maxLevel = 33, spawns = { [33] = { { 30, 20 }, { 31, 22 } } } },
+		[3098] = { name = "Mottled Boar", minLevel = 1, maxLevel = 2, spawns = { [14] = { { 50, 50 } } } }, -- too low
+		[9999] = { name = "Not In The List", minLevel = 30, maxLevel = 30, spawns = { [11] = { { 10, 10 } } } },
+	}
+	rawset(_G, "LibQuestieDB", {
+		RequireContract = function(version) return version == 4 end,
+		Item = { Get = function() return nil end },
+		Npc = { Get = function(id, key) return npcs[id] and npcs[id][key] end },
+		Quest = { Get = function() return nil end },
+		Object = { Get = function() return nil end },
+	})
+	rawset(_G, "QuestieLoader", { ImportModule = function()
+		return { GetUiMapIdByAreaId = function(_, areaID) return ({ [11] = 1437, [33] = 1434, [14] = 1411 })[areaID] end }
+	end })
+	SR.Sources:ResetCache()
+	local heavy = Farming:GetSources(4234)
+	check(heavy[1].mapID == 1437 and #heavy[1].points == 3
+		and table.concat(heavy[1].creatures, ",") == "Mottled Scytheclaw,Giant Wetlands Crocolisk",
+		"skinning: the zone with most spawns of the listed beasts of those levels first")
+	check(heavy[1].x == 42 and heavy[1].y == 41 and #heavy[1].camps == 1, "its waypoint at the densest spawn")
+	check(heavy[2].mapID == 1434 and #heavy[2].points == 2, "then the next zone with them")
+	local seen = {}
+	for i = 3, #heavy do
+		if heavy[i].kind == "skinning" then
+			check(not heavy[i].points and not seen[heavy[i].mapID] and heavy[i].mapID ~= 1437 and heavy[i].mapID ~= 1434,
+				"then other zones of those levels, each once, without spots")
+			seen[heavy[i].mapID] = true
+		end
+	end
+	SR.SourcePopup:ShowItem(4234)
+	local panel = SilkRoadSourceFrame.MapPanel
+	check(panel.Map.mapID == 1437 and panel.Map.shownPins == 4, "the map shows their spawns and the waypoint")
+	SilkRoadSourceFrame:Hide()
+	rawset(_G, "LibQuestieDB", nil)
+	rawset(_G, "QuestieLoader", nil)
+	SR.Sources:ResetCache()
 end
 
 step("where to farm: creatures, vendors and recipes")
 do
 	local npcs = {
-		[100] = { name = "Dustwind Harpy", minLevel = 14, maxLevel = 15, spawns = { [17] = { { 30.0, 40.0 } } } },
+		[100] = { name = "Dustwind Harpy", minLevel = 14, maxLevel = 15, spawns = {
+			[17] = { { 30.0, 40.0 }, { 32.0, 41.0 }, { 31.0, 44.0 }, { 70.0, 70.0 } }, -- a camp, and one far away
+			[1637] = { { 20.0, 20.0 } },                                             -- and in a second zone
+		} },
 		[101] = { name = "Witchwing Harpy", minLevel = 16, maxLevel = 16, spawns = { [17] = { { 35.0, 45.0 } } } },
 		[102] = { name = "Defias Pillager", minLevel = 14, maxLevel = 15, spawns = { [1519] = { { 50.0, 50.0 } } } },
 		[103] = { name = "Kali Remik", subName = "Trade Supplies", spawns = { [1637] = { { 60.0, 50.0 } } }, friendlyToFaction = "H" },
@@ -1398,14 +1500,53 @@ do
 			if id == 1731 then return ({ name = "Copper Vein", spawns = { [17] = { { 10.0, 10.0 } } } })[key] end
 		end },
 	})
+	rawset(_G, "QuestieLoader", { ImportModule = function(_, name)
+		assert(name == "ZoneDB", "unexpected Questie module")
+		return { GetUiMapIdByAreaId = function(_, areaID) return areaID == 17 and 1413 or nil end }
+	end })
 	SR.Sources:ResetCache()
 	local thread = Farming:GetSources(2321)
-	check(#thread == 4 and thread[1].kind == "drop" and thread[1].zone == "The Barrens" and thread[2].zone == "The Barrens",
-		"creatures grouped by zone, the zone with most of them first")
-	check(thread[1].name == "Dustwind Harpy" and thread[1].detail == "level 14-15" and thread[2].detail == "level 16",
-		"with their levels")
-	check(thread[3].name == "Defias Pillager" and thread[4].kind == "vendor" and thread[4].detail == "Trade Supplies",
-		"vendors after the creatures")
+	local kinds = {}
+	for i, source in ipairs(thread) do kinds[i] = source.kind .. ":" .. (source.zone or "?") end
+	check(table.concat(kinds, ",") == "dropzone:The Barrens,drop:The Barrens,drop:The Barrens,drop:Orgrimmar,drop:Stormwind City,vendor:Orgrimmar",
+		"by zone, the zone with most spawns first; a row for all its creatures, then each; vendors last")
+	check(thread[1].name == "2 creatures that drop it" and thread[1].detail == "level 14-16" and #thread[1].points == 5
+		and table.concat(thread[1].creatures, ",") == "Dustwind Harpy,Witchwing Harpy", "the zone row: every creature's spawns there")
+	check(thread[2].name == "Dustwind Harpy" and thread[2].detail == "level 14-15" and #thread[2].points == 4
+		and thread[3].detail == "level 16", "each creature with its levels and its spawns in that zone")
+	check(thread[4].name == "Dustwind Harpy" and #thread[4].points == 1, "a creature in two zones gets a row in each")
+	check(#thread[2].camps == 2 and thread[2].camps[1].count == 3 and thread[2].camps[2].count == 1,
+		"spawns close together are one camp, the biggest first")
+	check(thread[2].x == 32 and thread[2].y == 41, "the waypoint goes to the spawn in the middle of the biggest camp")
+	local place = SR.Places:Describe(1413, 32, 41)
+	check(thread[2].place == place and thread[2].location == "The Barrens (" .. place .. ")", "and the row says where that is")
+	check(thread[6].detail == "Trade Supplies", "vendors keep their title")
+
+	SR.SourcePopup:ShowItem(2321)
+	local mapPanel = SilkRoadSourceFrame.MapPanel
+	check(SR.SourcePopup.selected == thread[1] or SR.SourcePopup.selected.kind == "dropzone", "the zone row first")
+	check(mapPanel.Map.mapID == 1413 and mapPanel.Map.shownPins == 6, "every spawn, and the biggest camp")
+	local view = mapPanel.Map
+	local dot, waypoint = view.pins[2].dot, view.pins[1].dot
+	local anchor = dot.__points.CENTER
+	check(dot.__atlas == "CircleMask" and dot:IsShown(), "dots are a disc atlas the client has, tinted")
+	check(anchor[2] == view.Canvas and math.abs(anchor[4] - 0.30 * view.canvasWidth) < 1e-9
+		and math.abs(anchor[5] + 0.40 * view.canvasHeight) < 1e-9, "placed by the map's own size")
+	check(math.abs(waypoint.__points.CENTER[4] - 0.32 * view.canvasWidth) < 1e-9 and waypoint.__width == 11,
+		"the waypoint's dot comes first, so the dot limit never drops it")
+	local campPlaces = {}
+	for _, camp in ipairs(SR.SourcePopup.selected.camps) do campPlaces[#campPlaces + 1] = ("%s (%d)"):format(camp.place, camp.count) end
+	check(mapPanel.Caption:GetText() == ("5 spawns in 2 camps: %s. The large dot is the biggest camp."):format(table.concat(campPlaces, ", ")),
+		"the caption names the camps and how many spawn in each")
+	M.RunScript(SilkRoadSourceFrame.Table.ScrollBox.__active[1], "OnEnter")
+	check(GameTooltip:IsShown(), "the zone row's tooltip lists its creatures")
+	M.Click(SilkRoadSourceFrame.Table.ScrollBox.__active[2])
+	check(SR.SourcePopup.selected.name == "Dustwind Harpy" and mapPanel.Map.shownPins == 5,
+		"one creature: its spawns and its waypoint")
+	SilkRoadSourceFrame:Hide()
+	local camps = SR.Places:Camps({ { 10, 10 }, { 12, 10 }, { 14, 10 }, { 50, 50 }, { 52, 52 } })
+	check(#camps == 2 and camps[1].count == 3 and camps[1].x == 12 and camps[2].count == 2, "camps chain spots within reach")
+	rawset(_G, "QuestieLoader", nil)
 	local linen = Farming:GetSources(2589)
 	for _, source in ipairs(linen) do
 		check(source.kind ~= "drop", "cloth isn't listed creature by creature")

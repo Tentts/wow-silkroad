@@ -113,6 +113,34 @@ SR.GatheringData = {
 		[8171] = { 50, 60 },  -- Rugged Hide
 	},
 
+	-- Beasts worth skinning, by zone and skill (timesaver.gg's Forever skinning
+	-- maps, facts only): [npcID] = { lowest, highest level }. Their spawns come
+	-- from QuestieDB; zones without any here get no dots.
+	skinnable = {
+		-- Durotar
+		[3098] = { 1, 2 }, [3099] = { 3, 7 }, [3123] = { 8, 10 },
+		-- Elwynn Forest
+		[299] = { 1, 1 }, [69] = { 2, 2 }, [113] = { 5, 6 }, [118] = { 9, 10 },
+		-- The Barrens
+		[3244] = { 11, 12 }, [3242] = { 13, 14 }, [3425] = { 14, 15 }, [3256] = { 16, 18 },
+		-- Loch Modan
+		[1190] = { 10, 11 }, [1693] = { 14, 15 }, [1188] = { 13, 14 }, [1192] = { 16, 17 }, [1189] = { 16, 17 },
+		-- Wetlands
+		[1417] = { 21, 22 }, [1020] = { 22, 23 }, [1021] = { 24, 25 }, [1022] = { 25, 26 },
+		[2089] = { 25, 26 }, [1018] = { 27, 28 },
+		-- Stranglethorn Vale
+		[681] = { 30, 31 }, [682] = { 32, 33 }, [686] = { 35, 36 }, [687] = { 40, 41 }, [1713] = { 42, 43 },
+		-- Blasted Lands
+		[5990] = { 47, 48 }, [5992] = { 48, 49 }, [5985] = { 49, 50 }, [5988] = { 49, 51 },
+		-- Un'Goro Crater
+		[9166] = { 50, 52 }, [6513] = { 51, 52 }, [6501] = { 52, 53 }, [6502] = { 52, 54 },
+		[9167] = { 52, 54 }, [6498] = { 54, 55 },
+		-- Silithus
+		[11735] = { 54, 55 }, [11736] = { 56, 56 }, [11737] = { 57, 58 },
+		-- Winterspring
+		[7443] = { 55, 56 }, [7448] = { 55, 57 }, [7431] = { 56, 57 }, [7433] = { 58, 59 }, [7434] = { 59, 60 },
+	},
+
 	-- [itemID] = { lowest, highest level of the humanoids that drop it }
 	cloth = {
 		[2589] = { 5, 20 },    -- Linen Cloth

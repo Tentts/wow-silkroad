@@ -66,8 +66,15 @@ Turn any recipe into a **buy list** and buy it item by item from the auction hou
 - Hover a recipe for a **per-reagent cost breakdown** showing where each price comes from,
   and, when reagents can be crafted, the **intermediate crafts and raw materials** behind
   the Raw cost.
-- Click a source to set a **waypoint**, through [TomTom](https://www.curseforge.com/wow/addons/tomtom)
-  if installed, otherwise the game's own map pin.
+- The sources window has a **map of the zone beside the list**, fully drawn (no fog over the
+  parts you haven't explored): click a source to see where it is, with a dot for every spawn
+  point of a creature or every node of a gathering spot, a dot for each camp where they're
+  together, and a larger one on the biggest camp, where the waypoint goes. The line under the
+  map names the camps by their subzone (*Razor Hill*, *Jasperlode Mine*), or by a direction
+  where no subzone covers them. **Set waypoint** marks it, through
+  [TomTom](https://www.curseforge.com/wow/addons/tomtom) if installed, otherwise the game's own
+  map pin. The same map is in [where to farm it](#where-to-farm-it) and in the Leveling Guide's
+  training rows.
 - **Right-click** a recipe (here or in a Leveling Guide step) for its menu:
   - **Track in objectives**: the game's objective tracker lists it under your quests and
     counts its reagents as you gather them.
@@ -93,12 +100,16 @@ or with `/silkroad farm <item>`.
 - **Ore, stone and gems**: the veins that give them, and **herbs** (Swiftthistle and Wildvine
   too): the nodes, the skill they need against yours, and the best zones for your faction.
   With GatherMate2's node database, zones are ranked by node count and **clicking a zone**
-  opens the map with a waypoint where those nodes are densest.
+  shows every node there on the map beside the list, the densest spot marked for a waypoint.
 - **Leather and hides**: beasts of the levels that give them, the Skinning skill to skin
-  them and zones of those levels. **Cloth**: humanoids of the levels that drop it, and where.
+  them and zones of those levels. With Questie installed, the zones of the beasts best worth
+  skinning come first, with every spawn on the map, which beasts they are, and the biggest
+  camp for the waypoint. **Cloth**: humanoids of the levels that drop it, and where.
 - **Anything else** (elemental drops, rare reagents...), with Questie installed: the creatures
-  that drop it grouped by zone (the zone with most of them first) with their levels, the
-  containers, the quests and the vendors, with waypoints.
+  that drop it, zone by zone (the zone with most spawns first). Each zone where several drop
+  it starts with a row for all of them together, then one row per creature with its levels
+  and every spawn point it has in that zone, and where its biggest camp is. Then the
+  containers, the quests and the vendors.
 - **Crafted materials**: the recipes that make them; click one to see where to learn it.
 - On top, what buying it instead would take: the auction price and how many are on sale, a
   vendor that always sells it, or that it's soulbound.
@@ -311,7 +322,7 @@ command creates a file to fill in.
 ## Roadmap
 
 - [x] Recipe list for every profession with costs, profits and where to sell
-- [x] Recipe sources with waypoints
+- [x] Recipe sources with waypoints and a zone map
 - [x] Automatic auction house scanning
 - [x] Known recipes from the spellbook
 - [x] Tooltip prices, key binding, translations
@@ -345,6 +356,8 @@ SilkRoad from source, how the code is organised and how to test a change.
   [wow-professions.com](https://www.wow-professions.com/forever/herbalism-leveling-guide)'s Forever guide (facts only).
 - Rank training requirements (books, quests, trainers, character levels) from
   [wow-professions.com](https://www.wow-professions.com/forever/cooking-leveling-guide)'s Forever profession guides (facts only).
+- The beasts worth skinning in each zone, from [timesaver.gg](https://timesaver.gg/tools/wow-forever/professions/skinning)'s
+  Forever skinning maps (facts only: which creatures, their levels).
 - Ore, herb and skinning zones cross-checked against [wow.gg](https://wow.gg/professions/forever/mining)'s Forever
   gathering guides (facts only).
 - Bundled libraries, unmodified, in `SilkRoad/Libs/`:

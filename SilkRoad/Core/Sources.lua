@@ -28,6 +28,9 @@
 	  detail   NPC title, e.g. "Tailoring Supplies"
 	  areaID   zone or dungeon; zone = its name
 	  x, y     coordinates in percent, when known
+	  points   every known spot in that zone, { { x, y }, ... } in percent
+	           (a creature's spawns, a gathering node's nodes), for a map
+	  mapID    map ID, when the source gives one directly (gathering)
 	  hostile  true for NPCs of the other faction
 	  minLevel, maxLevel  creature levels, for NPCs
 ]]
@@ -147,6 +150,24 @@ local function FirstSpawn(spawns, fallbackArea)
 	end
 end
 
+-- Every spawn point in that area, in Forever's coordinates (percent).
+local MAX_POINTS = 100
+local function SpawnPoints(spawns, areaID)
+	local points = {}
+	local list = areaID and type(spawns) == "table" and spawns[areaID]
+	if type(list) == "table" then
+		for _, point in ipairs(list) do
+			if type(point) == "table" and point[1] and point[1] >= 0 then
+				points[#points + 1] = { ToForever(areaID, point[1], point[2]) }
+				if #points >= MAX_POINTS then
+					break
+				end
+			end
+		end
+	end
+	return points
+end
+
 local function NpcSource(kind, npcID)
 	local name = Get("Npc", npcID, "name")
 	if not name then
@@ -160,9 +181,42 @@ local function NpcSource(kind, npcID)
 	return {
 		kind = kind, npcID = npcID, name = name, detail = Get("Npc", npcID, "subName"),
 		areaID = areaID, zone = SR.Game.GetAreaName(areaID), x = x, y = y,
+		points = SpawnPoints(Get("Npc", npcID, "spawns"), areaID),
 		hostile = IsHostile(npcID),
 		minLevel = Get("Npc", npcID, "minLevel"), maxLevel = Get("Npc", npcID, "maxLevel"),
 	}
+end
+
+-- One source per area the creature spawns in (Forever's areas only), each
+-- with all its spawn points there: for farming, everywhere it lives matters,
+-- not only its first spawn.
+local function NpcZoneSources(kind, npcID)
+	local list = {}
+	local name = Get("Npc", npcID, "name")
+	local spawns = Get("Npc", npcID, "spawns")
+	if name and type(spawns) == "table" then
+		local areas = {}
+		for areaID in pairs(spawns) do
+			if InForever(areaID) then
+				areas[#areas + 1] = areaID
+			end
+		end
+		table.sort(areas)
+		for _, areaID in ipairs(areas) do
+			local points = SpawnPoints(spawns, areaID)
+			list[#list + 1] = {
+				kind = kind, npcID = npcID, name = name, detail = Get("Npc", npcID, "subName"),
+				areaID = areaID, zone = SR.Game.GetAreaName(areaID),
+				x = points[1] and points[1][1], y = points[1] and points[1][2], points = points,
+				hostile = IsHostile(npcID),
+				minLevel = Get("Npc", npcID, "minLevel"), maxLevel = Get("Npc", npcID, "maxLevel"),
+			}
+		end
+	end
+	if #list == 0 then
+		list[1] = NpcSource(kind, npcID) -- no spawns: its zone, if Questie knows it
+	end
+	return list
 end
 
 local function ObjectSource(objectID)
@@ -175,7 +229,10 @@ local function ObjectSource(objectID)
 		return nil
 	end
 	areaID = areaID or nil
-	return { kind = "container", name = name, areaID = areaID, zone = SR.Game.GetAreaName(areaID), x = x, y = y }
+	return {
+		kind = "container", name = name, areaID = areaID, zone = SR.Game.GetAreaName(areaID), x = x, y = y,
+		points = SpawnPoints(Get("Object", objectID, "spawns"), areaID),
+	}
 end
 
 local function AddAll(list, ids, limit, build)
@@ -208,18 +265,34 @@ end
 
 -- Who sells, drops or rewards an item, from QuestieDB: vendors (own faction
 -- first), then quests and containers, then creatures. Empty without QuestieDB.
+-- options (optional):
 --   noDrops  true: leave out creatures and containers (for items gathered
 --            from nodes, which QuestieDB lists as containers, or dropped by
 --            every humanoid of a level, like cloth)
-function Sources:GetItemSources(itemID, noDrops)
+--   perZone  true: a creature that spawns in several zones gets a source in
+--            each, with every spawn point there (where to farm it)
+function Sources:GetItemSources(itemID, options)
+	options = options or {}
 	local list, vendors, drops, others = {}, {}, {}, {}
 	AddAll(vendors, Get("Item", itemID, "vendors"), nil, function(id) return NpcSource("vendor", id) end)
 	AddAll(others, Get("Item", itemID, "questRewards"), nil, function(id)
 		local name = Get("Quest", id, "name")
 		return name and { kind = "quest", questID = id, name = name } or nil
 	end)
-	if not noDrops then
+	if options.perZone and not options.noDrops then
+		local npcIDs = Get("Item", itemID, "npcDrops")
+		for i, npcID in ipairs(type(npcIDs) == "table" and npcIDs or {}) do
+			if i > MAX_DROP_SOURCES then
+				break
+			end
+			for _, source in ipairs(NpcZoneSources("drop", npcID)) do
+				drops[#drops + 1] = source
+			end
+		end
+	elseif not options.noDrops then
 		AddAll(drops, Get("Item", itemID, "npcDrops"), MAX_DROP_SOURCES, function(id) return NpcSource("drop", id) end)
+	end
+	if not options.noDrops then
 		AddAll(others, Get("Item", itemID, "objectDrops"), MAX_DROP_SOURCES, ObjectSource)
 	end
 	table.sort(vendors, FriendlyFirst)
@@ -447,6 +520,22 @@ end
 -- area ID that Questie's zone table turns into one.
 local function SourceMapID(source)
 	return source.mapID or Sources:GetUiMapID(source.areaID)
+end
+
+-- A creature's spawns, a source per Forever area it lives in (each with
+-- areaID, points in percent, name, minLevel, maxLevel). Empty without QuestieDB.
+function Sources:GetNpcZones(npcID)
+	local list = {}
+	for _, source in ipairs(NpcZoneSources("npc", npcID)) do
+		if source.points and #source.points > 0 then
+			list[#list + 1] = source
+		end
+	end
+	return list
+end
+
+function Sources:GetMapID(source)
+	return SourceMapID(source)
 end
 
 function Sources:CanWaypoint(source)

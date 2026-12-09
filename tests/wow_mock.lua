@@ -19,6 +19,7 @@ MOCK = {
 	widgetMethods = nil, -- set of real widget method names, or nil = permissive
 	templates = nil,     -- template name -> frame type, or nil = permissive
 	knownAPI = nil,      -- set of real global API names, or nil = permissive
+	knownAtlases = nil,  -- set of the client's atlas names, or nil = permissive
 	tocFields = {},
 	pendingItems = {},
 	loadingItems = {},
@@ -189,7 +190,7 @@ function Widget:GetParent() return self.__parent end
 function Widget:GetName() return self.__name end
 function Widget:GetObjectType() return self.__type end
 
-local REGION_TYPES = { Texture = true, FontString = true }
+local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true }
 function Widget:IsObjectType(objectType)
 	return objectType == self.__type or (objectType == "Frame" and not REGION_TYPES[self.__type])
 end
@@ -371,8 +372,30 @@ function Widget:GetPoint(index)
 	return first[1], first[2], first[3], first[4], first[5]
 end
 
-function Widget:CreateTexture(name, layer)
+function Widget:CreateTexture(name, layer, inherits, sublevel)
+	assert(sublevel == nil or (type(sublevel) == "number" and sublevel >= -8 and sublevel <= 7), "CreateTexture: sublevel -8..7")
 	return NewWidget("Texture", name, self)
+end
+
+function Widget:CreateMaskTexture(name, layer)
+	return NewWidget("MaskTexture", name, self)
+end
+
+function Widget:AddMaskTexture(mask)
+	assert(type(mask) == "table" and mask.__type == "MaskTexture", "AddMaskTexture: mask texture expected")
+	self.__masks = self.__masks or {}
+	table.insert(self.__masks, mask)
+end
+
+function Widget:SetColorTexture(r, g, b, a)
+	assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetColorTexture: r, g, b expected")
+	self.__color = { r, g, b, a }
+end
+
+function Widget:SetDrawLayer(layer, sublevel)
+	assert(type(layer) == "string", "SetDrawLayer: layer name expected")
+	assert(sublevel == nil or (sublevel >= -8 and sublevel <= 7), "SetDrawLayer: sublevel -8..7")
+	self.__drawLayer, self.__sublevel = layer, sublevel
 end
 
 function Widget:CreateFontString(name, layer, fontObject)
@@ -465,6 +488,7 @@ end
 
 function Widget:SetAtlas(atlas, useAtlasSize)
 	assert(type(atlas) == "string", "SetAtlas: atlas name expected")
+	assert(not M.knownAtlases or M.knownAtlases[atlas], "SetAtlas: the client has no atlas " .. atlas)
 	self.__atlas = atlas
 end
 
@@ -1622,6 +1646,45 @@ end
 M.mapNames = {}
 C_Map.GetMapInfo = function(uiMapID)
 	return M.mapNames[uiMapID] and { name = M.mapNames[uiMapID] } or nil
+end
+define("C_Texture", {
+	GetAtlasInfo = function(atlas)
+		assert(type(atlas) == "string", "GetAtlasInfo: atlas name expected")
+		if M.knownAtlases and not M.knownAtlases[atlas] then
+			return nil
+		end
+		return { width = 64, height = 64, filename = atlas }
+	end,
+})
+-- Explored areas the game hands out (only for maps SilkRoad's data lacks).
+M.exploredMaps = {}
+define("C_MapExplorationInfo", {
+	GetExploredMapTextures = function(uiMapID)
+		assert(type(uiMapID) == "number", "GetExploredMapTextures: map ID expected")
+		return M.exploredMaps[uiMapID] or {}
+	end,
+})
+-- Map art: every map has a Classic-sized zone map (1002 x 668 in 256-pixel
+-- tiles, 4 x 3) unless M.noMapArt[uiMapID] is set.
+M.noMapArt = {}
+C_Map.GetMapArtLayers = function(uiMapID)
+	assert(type(uiMapID) == "number", "GetMapArtLayers: map ID expected")
+	if M.noMapArt[uiMapID] then
+		return {}
+	end
+	return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256,
+		minScale = 1, maxScale = 1, additionalZoomSteps = 0 } }
+end
+C_Map.GetMapArtLayerTextures = function(uiMapID, layerIndex)
+	assert(type(uiMapID) == "number" and type(layerIndex) == "number", "GetMapArtLayerTextures: map ID and layer index expected")
+	if M.noMapArt[uiMapID] then
+		return {}
+	end
+	local textures = {}
+	for i = 1, 12 do
+		textures[i] = uiMapID * 100 + i
+	end
+	return textures
 end
 M.loadAddOnCalls = {}
 C_AddOns.LoadAddOn = function(name)

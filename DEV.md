@@ -77,6 +77,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Planner.lua          levelling planner: cheapest route, steps, shopping list
 │  ├─ Gathering.lua        gathering guides: nodes, creature levels and zones per skill
 │  ├─ Farming.lua          where to farm an item: nodes, skinning, cloth, creatures, vendors, crafts
+│  ├─ Places.lua           spots grouped into camps, and the subzone or direction they're in
 │  ├─ Merchants.lua        records merchant prices
 │  ├─ Bindings.lua         key binding helpers
 │  ├─ AuctionScanner.lua   summary scans (retry any time), other addons' full scans; login notices
@@ -85,7 +86,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ ItemSearch.lua       item name search for suggestion lists
 │  └─ BagSpace.lua         full bags while looting: which bag items are worth less
 ├─ Game/Forever.lua        SR.Game: every Forever-specific API call (see its header)
-├─ Data/Forever/           Recipes.lua (generated recipes and items), Gathering.lua and Content.lua (hand-kept facts)
+├─ Data/Forever/           Recipes.lua and MapOverlays.lua (generated), Gathering.lua and Content.lua (hand-kept facts)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
 │  ├─ DataTable.lua        the sortable, virtualised table
@@ -93,7 +94,8 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Launcher.lua         minimap button, addon compartment
 │  ├─ OptionsPanel.lua     entry in the game's options
 │  ├─ Tooltip.lua          prices and recipes in item tooltips
-│  ├─ SourcePopup.lua      the "Obtained at" and "Where to farm" window with waypoints
+│  ├─ SourcePopup.lua      the "Obtained at", "Where to farm" and training window, with its map
+│  ├─ MapView.lua          a small static zone map with dots (the sources window's)
 │  ├─ RecipeMenu.lua       the recipe right-click menu
 │  ├─ ItemSuggestions.lua  suggestion list under item boxes
 │  ├─ ProfessionPrices.lua panel in Blizzard's professions window
@@ -104,7 +106,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 ├─ Locales/                enUS (base) and esES
 └─ Libs/                   LibStub, LibAHTab
 tools/
-├─ generate_data.py        builds Data/<Version>/Recipes.lua from Blizzard's client tables
+├─ generate_data.py        builds Data/<Version>/Recipes.lua and MapOverlays.lua from Blizzard's client tables
 └─ locales.py              translation checks and templates
 tests/
 ├─ wow_mock.lua            mock game client (widgets, game APIs, events, timers)
@@ -153,7 +155,7 @@ through `tests/scenario.lua` against a mock game client: every page, the auction
 buyer, recipes and their right-click menu, raw-material breakdowns, the planner, buy lists,
 tooltips, the professions window panel, the full-bags helper, settings and key binding,
 plus a second pass as a Spanish client (about 650 checks). The mock checks every widget
-method, frame template and game function the addon uses against the API lists generated
+method, frame template, texture atlas and game function the addon uses against the API lists generated
 from the Forever client, and rejects layout and global-variable mistakes. Mock helpers and
 debugging tips are in [AGENTS.md](AGENTS.md#testing). Visual checks still need a `/reload`
 in game.
@@ -188,8 +190,8 @@ in game.
 
 ## Game data
 
-`SilkRoad/Data/Forever/Recipes.lua` is generated from the game's own client tables, published
-by [wago.tools](https://wago.tools):
+`SilkRoad/Data/Forever/Recipes.lua` and `MapOverlays.lua` are generated from the game's own
+client tables, published by [wago.tools](https://wago.tools):
 
 ```powershell
 python tools/generate_data.py                       # pinned Forever build

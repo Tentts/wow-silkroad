@@ -183,24 +183,35 @@ local function DecodeLocation(coord)
 	return math.floor(coord / 1000000) / 10000, math.floor(coord % 1000000 / 100) / 10000
 end
 
+-- Every node of a type in a zone (GatherMate2): { { x, y }, ... } in 0..1,
+-- sorted so the list doesn't depend on table order.
+function Gathering:NodePoints(kind, nodeID, mapID)
+	local db = NodeDatabase(kind)
+	local nodes = db and db[mapID]
+	local points = {}
+	if type(nodes) == "table" then
+		for coord, id in pairs(nodes) do
+			if id == nodeID then
+				points[#points + 1] = { DecodeLocation(coord) }
+			end
+		end
+	end
+	table.sort(points, function(a, b)
+		return a[1] < b[1] or (a[1] == b[1] and a[2] < b[2])
+	end)
+	return points
+end
+
 -- Where a node type is densest in a zone: the node closest to the average
 -- position of all of them there. Returns x, y (0..1) or nil.
 function Gathering:NodeSpot(kind, nodeID, mapID)
-	local db = NodeDatabase(kind)
-	local nodes = db and db[mapID]
-	if type(nodes) ~= "table" then
-		return nil
-	end
-	local points, sumX, sumY = {}, 0, 0
-	for coord, id in pairs(nodes) do
-		if id == nodeID then
-			local x, y = DecodeLocation(coord)
-			points[#points + 1] = { x, y }
-			sumX, sumY = sumX + x, sumY + y
-		end
-	end
+	local points = self:NodePoints(kind, nodeID, mapID)
 	if #points == 0 then
 		return nil
+	end
+	local sumX, sumY = 0, 0
+	for _, point in ipairs(points) do
+		sumX, sumY = sumX + point[1], sumY + point[2]
 	end
 	local centerX, centerY = sumX / #points, sumY / #points
 	local best, bestDistance

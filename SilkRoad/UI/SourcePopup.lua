@@ -1,13 +1,17 @@
 --[[ SilkRoad - UI/SourcePopup.lua
 	The window that opens from a recipe's "Obtained at" cell: every vendor,
 	creature, quest or container that gives the recipe, with its zone and
-	coordinates. Clicking one sets a waypoint (TomTom when installed,
-	otherwise the game's own map pin).
+	coordinates. It also shows where to farm an item (SourcePopup:ShowItem,
+	from SR.Farming) and, for the Leveling Guide, where to train a rank.
 
-	It also shows where to farm an item (SourcePopup:ShowItem, from
-	SR.Farming): clicking a gathering zone opens the map there, with a
-	waypoint where its nodes are densest, and clicking a recipe that makes
-	the item shows where to learn it.
+	Beside the list, a small map of the selected row's zone (UI/MapView.lua)
+	shows where it is: a creature's or object's spawn points, a gathering
+	node's nodes (GatherMate2), with a dot for each camp (where they're
+	together) and the largest one where the waypoint goes; the line under it
+	names the camps (their subzones, from SR.Places).
+	Clicking a row selects it; Set waypoint marks that dot (TomTom when
+	installed, otherwise the game's own map pin). Clicking a recipe that
+	makes the item shows where to learn it instead.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -16,11 +20,14 @@ local Widgets = SR.Widgets
 
 local SourcePopup = SR:NewComponent("SourcePopup")
 
+local MARKED_CAMPS = 3 -- camps with their own dot, the ones the caption names
+
 local FRAME_NAME = "SilkRoadSourceFrame"
+local MAP_WIDTH, MAP_HEIGHT = 312, 208
 local KIND_LABELS = {
 	vendor = L["Vendor"], drop = L["Drop"], quest = L["Quest"], container = L["Container"],
 	trainer = L["Trainer"], auto = L["Profession"], item = L["Recipe item"],
-	humanoids = L["Drop"], craft = L["Craft"],
+	humanoids = L["Drop"], dropzone = L["Drop"], craft = L["Craft"],
 }
 
 local function Location(source)
@@ -58,22 +65,104 @@ local function ShowSourceTooltip(rowFrame, row)
 	end
 	if source.nodes then
 		GameTooltip:AddLine(L["%d nodes in this zone (GatherMate2)."]:format(source.nodes), 0.8, 0.8, 0.8)
+	elseif source.points and #source.points > 1 then
+		GameTooltip:AddLine(L["%d spawn points in this zone."]:format(#source.points), 0.8, 0.8, 0.8)
+	end
+	if source.creatures then
+		GameTooltip:AddLine(table.concat(source.creatures, ", "), 1, 1, 1, true)
 	end
 	if source.kind == "craft" then
 		GameTooltip:AddLine(L["Click to see where to get this recipe."], 0.4, 0.75, 1)
-	elseif source.mapID then
-		GameTooltip:AddLine(source.x and L["Click to show it on the map, with a waypoint."]
-			or L["Click to show it on the map."], 0.4, 0.75, 1)
-	elseif SR.Sources:CanWaypoint(source) then
-		GameTooltip:AddLine(L["Click to set a waypoint."], 0.4, 0.75, 1)
+	elseif SR.Sources:GetMapID(source) then
+		GameTooltip:AddLine(L["Click to show it on the map."], 0.4, 0.75, 1)
 	end
 	GameTooltip:Show()
+end
+
+-- The line under the map: where the camps are, what the dots are, or why
+-- there are none.
+local function CampsText(source, places)
+	local camps = source.camps
+	local named = {}
+	for _, camp in ipairs(camps) do
+		if camp.place then
+			named[#named + 1] = L["%s (%d)"]:format(camp.place, camp.count)
+		end
+	end
+	if #camps == 1 then
+		return (source.kind == "node" and L["%d nodes, all in one camp: %s."] or L["%d spawns, all in one camp: %s."])
+			:format(places, camps[1].place or "?")
+	end
+	local text = (source.kind == "node" and L["%d nodes in %d camps: %s."] or L["%d spawns in %d camps: %s."])
+		:format(places, #camps, table.concat(named, ", "))
+	return text .. " " .. L["The large dot is the biggest camp."]
+end
+
+local function MapCaption(source, pins)
+	if pins > 1 and source.camps then
+		return CampsText(source, pins)
+	elseif pins > 1 then
+		return source.kind == "node" and L["%d nodes; the large dot is where they're densest."]:format(pins)
+			or L["%d places; the large dot is where the waypoint goes."]:format(pins)
+	elseif pins == 1 then
+		return L["At %.1f, %.1f."]:format(source.x or 0, source.y or 0)
+	elseif source.kind == "node" then
+		return L.MAP_NEEDS_GATHERMATE
+	elseif source.kind == "skinning" or source.kind == "humanoids" then
+		return L["Anywhere in the zone: look for creatures of those levels."]
+	end
+	return L["Somewhere in this zone."]
+end
+
+-- Shows the selected source on the map beside the list.
+function SourcePopup:ShowLocation(source)
+	local panel = self.frame.MapPanel
+	self.selected = source
+	panel.Zone:SetText(source and source.zone or "")
+	panel.Waypoint:SetEnabled(source ~= nil and SR.Sources:CanWaypoint(source))
+	local mapID = source and SR.Sources:GetMapID(source)
+	if not mapID then
+		panel.Map:Clear(L["No location known."])
+		panel.Caption:SetText("")
+		return
+	end
+	if not panel.Map:SetMap(mapID) then
+		panel.Caption:SetText("")
+		return
+	end
+	-- The waypoint and the named camps first, so the map's dot limit never
+	-- drops them; draw layers keep them on top.
+	local pins = {}
+	if source.x and source.y then
+		pins[#pins + 1] = { source.x / 100, source.y / 100, main = true }
+	end
+	for i, camp in ipairs(source.camps or {}) do
+		if i > 1 and i <= MARKED_CAMPS and camp.count > 1 then
+			pins[#pins + 1] = { camp.x / 100, camp.y / 100, camp = true }
+		end
+	end
+	for _, point in ipairs(source.points or {}) do
+		pins[#pins + 1] = { point[1] / 100, point[2] / 100 }
+	end
+	local shown = panel.Map:SetPins(pins)
+	-- Camp and main dots repeat some of the points; count places, not dots.
+	local places = #(source.points or {})
+	if places == 0 and shown > 0 then
+		places = 1
+	end
+	panel.Caption:SetText(MapCaption(source, places))
+end
+
+function SourcePopup:Select(row)
+	self.frame.Table:SetSelected(function(other) return other == row end)
+	self.frame.Table:Refresh(true)
+	self:ShowLocation(row and row.source)
 end
 
 function SourcePopup:Create()
 	local frame = CreateFrame("Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
 	ButtonFrameTemplate_HidePortrait(frame)
-	frame:SetSize(620, 360)
+	frame:SetSize(960, 400)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
@@ -96,7 +185,30 @@ function SourcePopup:Create()
 
 	frame.Inset:ClearAllPoints()
 	frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -72)
-	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 26)
+	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(MAP_WIDTH + 22), 26)
+
+	-- The selected row's zone, on a small map of its own.
+	local panel = CreateFrame("Frame", nil, frame)
+	panel:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -72)
+	panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 26)
+	panel:SetWidth(MAP_WIDTH)
+	frame.MapPanel = panel
+	panel.Zone = Widgets.CreateLabel(panel, "", "GameFontNormal")
+	panel.Zone:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+	panel.Zone:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+	panel.Map = Widgets.CreateMapView(panel, MAP_WIDTH, MAP_HEIGHT)
+	panel.Map:SetPoint("TOPLEFT", panel.Zone, "BOTTOMLEFT", 0, -6)
+	panel.Caption = Widgets.CreateLabel(panel, "", "GameFontHighlightSmall")
+	panel.Caption:SetPoint("TOPLEFT", panel.Map, "BOTTOMLEFT", 0, -6)
+	panel.Caption:SetPoint("TOPRIGHT", panel.Map, "BOTTOMRIGHT", 0, -6)
+	panel.Caption:SetWordWrap(true)
+	panel.Waypoint = Widgets.CreateButton(panel, L["Set waypoint"], 140, function()
+		if self.selected then
+			SR.Sources:SetWaypoint(self.selected)
+		end
+	end)
+	panel.Waypoint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 4)
+	Widgets.AttachTooltip(panel.Waypoint, L["Set waypoint"], L.SET_WAYPOINT_TOOLTIP)
 
 	frame.Table = Widgets.CreateDataTable(frame.Inset, {
 		columns = {
@@ -108,13 +220,10 @@ function SourcePopup:Create()
 		emptyBody = L.NO_QUESTIE_HINT,
 		onRowEnter = ShowSourceTooltip,
 		onRowClick = function(row)
-			local source = row.source
-			if source.kind == "craft" then
-				self:Show(source.recipe)
-			elseif source.mapID then
-				SR.Farming:ShowOnMap(source)
-			elseif SR.Sources:CanWaypoint(source) then
-				SR.Sources:SetWaypoint(source)
+			if row.source.kind == "craft" then
+				self:Show(row.source.recipe)
+			else
+				self:Select(row)
 			end
 		end,
 	})
@@ -162,7 +271,7 @@ function SourcePopup:ShowItem(itemID)
 end
 
 -- Any list of sources (from SR.Sources), with a title and a line or two on
--- top. footer: the hint at the bottom (default: click to set a waypoint).
+-- top. footer: the hint at the bottom (default: click a row for its map).
 function SourcePopup:ShowSources(title, info, sources, needsQuestie, footer)
 	self.itemID = nil
 	local frame = self.frame or self:Create()
@@ -184,11 +293,20 @@ function SourcePopup:ShowSources(title, info, sources, needsQuestie, footer)
 		}
 	end
 	frame.Table:SetRows(rows)
+	-- Start on the first row with a map, so the map isn't empty.
+	local first = rows[1]
+	for _, row in ipairs(rows) do
+		if SR.Sources:GetMapID(row.source) then
+			first = row
+			break
+		end
+	end
+	self:Select(first)
 
 	if needsQuestie then
 		frame.Footer:SetText(L.NO_QUESTIE_HINT)
 	else
-		frame.Footer:SetText(footer or L["Click a source with coordinates to set a waypoint."])
+		frame.Footer:SetText(footer or L.SOURCES_FOOTER)
 	end
 
 	frame:ClearAllPoints()
