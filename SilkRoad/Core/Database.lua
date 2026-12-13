@@ -7,13 +7,15 @@
 	  markets        [marketKey] = {
 	                   auction  = { [itemID] = { price = lowest unit buyout, quantity = n listed, seen = time() } },
 	                   lastScan = time() | nil,
-	                   lastScanStats = { items = n, listings = n, seconds = n } | nil,
+	                   lastScanStats = { items = n, listings = n, variants = n, seconds = n } | nil,
 	                 }
 	                 Auction prices are kept per market (realm) because every
 	                 realm has its own auction house economy. quantity is 0
 	                 for items that were missing from the latest completed scan.
 	                 lastScan is set only when a scan completes; lastScanStats.listings
-	                 only for full scans (other addons'), not summary scans.
+	                 only for full scans (other addons'), not summary scans;
+	                 lastScanStats.variants (rows per item level and suffix) only
+	                 for summary scans (older saved scans don't have it).
 	  lastMarketKey  the last auction house key the game reported (stands in while it can't)
 	  recentLookups  { itemID, ... } most recent first, at most 20 (Price Database page)
 	  vendorPrices   [itemID] = { price = copper per unit, seen = time() }

@@ -44,6 +44,7 @@ local scanID = 0
 local answerID = 0             -- changes with every request, for the answer timeout
 local minPrice, quantity       -- [itemID] = lowest unit buyout / total quantity
 local itemCount, listingCount  -- distinct items / listings (replicate scans only)
+local variantCount             -- browse rows kept: items per item level and suffix (summary scans only)
 local nextIndex, totalListings -- replicate indices are 0-based
 local startedAt                -- GetTime() when the scan started
 local pendingQuery             -- summary: "all" or "more", waiting for the search throttle
@@ -102,19 +103,20 @@ local function SaveResults()
 
 	local seconds = Util.Round(GetTime() - startedAt, 1)
 	market.lastScan = now
-	market.lastScanStats = { items = itemCount, listings = listingCount, seconds = seconds }
+	market.lastScanStats = { items = itemCount, listings = listingCount, variants = variantCount, seconds = seconds }
 	return seconds
 end
 
 local function Finish()
 	local seconds = SaveResults()
-	local items, listings = itemCount, listingCount
+	local items, listings, variants = itemCount, listingCount, variantCount
 	Reset()
 	if listings then
 		SR:Print(L["Auction scan complete: %s items from %s auctions (%.1f s)."]:format(
 			Util.FormatNumber(items), Util.FormatNumber(listings), seconds))
 	else
-		SR:Print(L["Auction scan complete: %s items (%.1f s)."]:format(Util.FormatNumber(items), seconds))
+		SR:Print(L["Auction scan complete: %s items, %s variants (%.1f s)."]:format(
+			Util.FormatNumber(items), Util.FormatNumber(variants), seconds))
 	end
 	SR:Fire("PRICES_UPDATED")
 end
@@ -162,18 +164,22 @@ end
 
 -- The server sent everything: keep the lowest price and the total quantity
 -- of every item (an item can come in several rows: item levels, suffixes).
+-- The rows kept are counted as variants: Auctionator keeps a price for each
+-- suffix of a piece of gear as well as the item, so its count is higher.
 local function ReadSummary()
 	minPrice, quantity = {}, {}
-	itemCount, listingCount = 0, nil
+	itemCount, listingCount, variantCount = 0, nil, 0
 	for _, result in ipairs(SR.Game.AuctionReadBrowseResults()) do
 		local itemID, price, count = result.itemID, result.price, result.quantity
 		if price and price > 0 and count and count > 0 then
 			if minPrice[itemID] then
 				minPrice[itemID] = math.min(minPrice[itemID], price)
 				quantity[itemID] = quantity[itemID] + count
+				variantCount = variantCount + 1
 			elseif C_Item.DoesItemExistByID(itemID) then
 				minPrice[itemID], quantity[itemID] = price, count
 				itemCount = itemCount + 1
+				variantCount = variantCount + 1
 			end
 		end
 	end
@@ -296,7 +302,7 @@ local function OnReplicateListUpdate()
 	scanID = scanID + 1
 	local id = scanID
 	minPrice, quantity = {}, {}
-	itemCount, listingCount = 0, 0
+	itemCount, listingCount, variantCount = 0, 0, nil
 	nextIndex, totalListings = 0, total
 	SetState("processing", 0)
 	C_Timer.After(0, function()

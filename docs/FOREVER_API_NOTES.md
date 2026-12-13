@@ -102,6 +102,11 @@ items), not the Classic one. `GetAuctionItemInfo`, `QueryAuctionItems` and
   containsOwnerItem }`, so an item can appear in several rows. No 15-minute limit (only the
   search throttle); a refusal comes as `AUCTION_HOUSE_BROWSE_FAILURE`. The AH keeps one list
   of browse results: any later browse search (the player's, another addon's) replaces it.
+  - Auctionator's "Finished processing N items" counts database keys, not items: on Forever
+    each suffix of a piece of gear ("of the Bear") gets its own key (`gr:itemID:suffix`)
+    besides the plain item ID, so its count runs about twice SilkRoad's item count (about
+    10,000 against 5,000 in December 2026). SilkRoad reports both: item IDs and variants
+    (the browse rows it kept).
 - Targeted queries: `C_AuctionHouse.SendBrowseQuery`, `GetBrowseResults`,
   `SendSearchQuery`, `GetCommoditySearchResultInfo`, `GetItemSearchResultInfo`;
   events `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED`, `COMMODITY_SEARCH_RESULTS_UPDATED`,

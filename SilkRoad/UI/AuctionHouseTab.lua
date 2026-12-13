@@ -186,6 +186,9 @@ function AuctionHouseTab:Update()
 	if stats and stats.listings then
 		panel.ScanDetail:SetText(L["%s items from %s auctions on %s"]:format(
 			Util.FormatNumber(stats.items), Util.FormatNumber(stats.listings), SR.DB:GetMarketKey()))
+	elseif stats and stats.variants then
+		panel.ScanDetail:SetText(L["%s items, %s variants on %s"]:format(
+			Util.FormatNumber(stats.items), Util.FormatNumber(stats.variants), SR.DB:GetMarketKey()))
 	elseif stats then
 		panel.ScanDetail:SetText(L["%s items on %s"]:format(Util.FormatNumber(stats.items), SR.DB:GetMarketKey()))
 	else
