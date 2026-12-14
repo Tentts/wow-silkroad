@@ -1,6 +1,7 @@
-# SilkRoad 0.8.2
+# SilkRoad 0.8.3
 
-## Changed
+## New
 
-- **Leveling Guide dropdowns have titles**, so you can tell what each one chooses: Profession,
-  Mode, Recipes to use, Resale and Specialization.
+- **Shift-click a recipe to open it** in the game's professions window, from the Recipes page
+  or a Leveling Guide step. It works for recipes you've learned; SilkRoad's window closes so
+  you can see it.
