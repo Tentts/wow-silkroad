@@ -1,8 +1,9 @@
-# SilkRoad 0.8.4
+# SilkRoad 0.8.5
 
-## Changed
+## Fixed
 
-- **The Leveling Guide no longer tells you to mass-craft green gear.** In the Cheapest and
-  Profitable modes, a weapon or armour that has turned green takes so many crafts that you
-  couldn't sell them all, so it's only used where no other recipe gives a skill point (the
-  step's tooltip says so). Consumables and materials sell in bulk and are planned as before.
+- **Cheaper levelling plans.** The game doesn't say when a trainer teaches a recipe, and the
+  Leveling Guide assumed you could only learn it once it was yellow, so it skipped cheap
+  recipes and could cost far more than the Static guide. Where the guides craft a recipe
+  earlier, SilkRoad now knows you can learn it by then.
+- Recipes turn green at the same skill as in the game (some were shown one point late).
