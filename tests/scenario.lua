@@ -1114,6 +1114,12 @@ local savedTarget = SR.DB.settings.guide.target
 SR.DB.settings.guide.target = nil
 M.PickDropdown(guidePage.ModeDropdown, 3)
 check(SR.DB.settings.guide.mode == "static" and guidePage.plan.mode == "static", "the mode dropdown picks the static guide")
+local titles = {}
+for _, name in ipairs({ "Profession", "Mode", "Availability", "Resale", "Spec" }) do
+	titles[#titles + 1] = guidePage[name .. "Dropdown"].Title:GetText()
+end
+check(table.concat(titles, ",") == table.concat({ SR.L["Profession"], SR.L["Mode"], SR.L["Recipes to use"], SR.L["Resale"], SR.L["Specialization"] }, ","),
+	"every dropdown says what it chooses")
 check(not guidePage.AvailabilityDropdown:IsShown() and guidePage.ResaleDropdown:IsShown(),
 	"recipe availability doesn't apply to a fixed route")
 check(guidePage.Status:GetText():find("wow-professions.com", 1, true), "and the route is credited")

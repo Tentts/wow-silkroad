@@ -135,6 +135,13 @@ local function ShowStepTooltip(rowFrame, row)
 	GameTooltip:Show()
 end
 
+-- What a dropdown chooses, above it. A part of the dropdown, so they show and
+-- hide together.
+local function AddTitle(dropdown, text)
+	dropdown.Title = Widgets.CreateLabel(dropdown, text, "GameFontNormalSmall")
+	dropdown.Title:SetPoint("BOTTOMLEFT", dropdown, "TOPLEFT", 2, 2)
+end
+
 function Page:OnCreate(frame)
 	local settings = SR.DB.settings.guide
 
@@ -154,7 +161,8 @@ function Page:OnCreate(frame)
 		settings.target = nil
 		self:Refresh()
 	end)
-	self.ProfessionDropdown:SetPoint("TOPLEFT", 0, 0)
+	self.ProfessionDropdown:SetPoint("TOPLEFT", 0, -14)
+	AddTitle(self.ProfessionDropdown, L["Profession"])
 
 	local modeOptions = {}
 	for _, mode in ipairs(SR.Planner.MODES) do
@@ -168,6 +176,7 @@ function Page:OnCreate(frame)
 	end)
 	self.ModeDropdown:SetPoint("LEFT", self.ProfessionDropdown, "RIGHT", 10, 0)
 	Widgets.AttachTooltip(self.ModeDropdown, L["Leveling mode"], L.GUIDE_MODE_TOOLTIP)
+	AddTitle(self.ModeDropdown, L["Mode"])
 
 	local availabilityOptions = {}
 	for _, level in ipairs(SR.Planner.AVAILABILITY) do
@@ -180,6 +189,7 @@ function Page:OnCreate(frame)
 		self:Refresh()
 	end)
 	self.AvailabilityDropdown:SetPoint("LEFT", self.ModeDropdown, "RIGHT", 10, 0)
+	AddTitle(self.AvailabilityDropdown, L["Recipes to use"])
 
 	local resaleOptions = {}
 	for _, mode in ipairs(SR.Planner.RESALE) do
@@ -192,9 +202,10 @@ function Page:OnCreate(frame)
 		self:Refresh()
 	end)
 	self.ResaleDropdown:SetPoint("LEFT", self.AvailabilityDropdown, "RIGHT", 10, 0)
+	AddTitle(self.ResaleDropdown, L["Resale"])
 
 	-- Specialization to plan with (Blacksmithing, Engineering, Leatherworking).
-	self.SpecDropdown = Widgets.CreateDropdown(frame, 200, function()
+	self.SpecDropdown = Widgets.CreateDropdown(frame, 160, function()
 		local options = { { value = "none", label = L["No specialization"] } }
 		for _, spec in ipairs(SR.Recipes:GetSpecializations(self.skillLine)) do
 			local label = spec.displayName
@@ -212,7 +223,11 @@ function Page:OnCreate(frame)
 		self:Refresh()
 	end)
 	-- On the second row: the first is full at the window's smallest width.
-	self.SpecDropdown:SetPoint("TOPRIGHT", 0, -30)
+	self.SpecDropdown:SetPoint("TOPRIGHT", 0, -44)
+	-- Its title goes beside it: the first row is right above.
+	AddTitle(self.SpecDropdown, L["Specialization"])
+	self.SpecDropdown.Title:ClearAllPoints()
+	self.SpecDropdown.Title:SetPoint("RIGHT", self.SpecDropdown, "LEFT", -6, 0)
 	Widgets.AttachTooltip(self.SpecDropdown, L["Specialization"], L.SPECIALIZATION_DROPDOWN_TOOLTIP)
 	self.SpecDropdown:Hide()
 
@@ -233,7 +248,7 @@ function Page:OnCreate(frame)
 
 	self.Summary = Widgets.CreateLabel(frame, "", "GameFontHighlightSmall")
 	self.Summary:SetPoint("LEFT", self.TargetInput, "RIGHT", 16, 0)
-	self.Summary:SetPoint("RIGHT", self.SpecDropdown, "LEFT", -8, 0)
+	self.Summary:SetPoint("RIGHT", self.SpecDropdown.Title, "LEFT", -8, 0)
 	self.Summary:SetJustifyH("LEFT")
 	self.Summary:SetWordWrap(false)
 
