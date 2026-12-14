@@ -347,6 +347,10 @@ L["Stop tracking"] = "Dejar de seguir"
 L["Where to get it"] = "Dónde conseguirla"
 L["(tracked)"] = "(en seguimiento)"
 L["Right-click to track it in the objectives."] = "Clic derecho para seguirla en los objetivos."
+L["You don't have %s."] = "No tienes %s."
+L["You haven't learned %s."] = "No has aprendido %s."
+L["The game couldn't open %s. Open your profession window and try again."] = "El juego no ha podido abrir %s. Abre la ventana de tu profesión y vuelve a intentarlo."
+L["Shift-click to open it in the professions window."] = "Mayús+clic para abrirla en la ventana de profesiones."
 L["The game didn't track %s; it may only track recipes this character can craft."] = "El juego no ha seguido %s; quizá solo sigue recetas que este personaje puede fabricar."
 
 -- Buy lists

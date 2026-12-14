@@ -47,6 +47,9 @@ skin's dividers show through), then a top bar at Blizzard's search bar height an
   shows the **temporary list** (`BuyLists.TEMP_ID`, memory only, not in `GetLists()`), filled
   by `Tab:SearchRecipe` and kept with `BuyLists:SaveTemporary`.
 
+Shift-click on a learned recipe's row (Recipes and Leveling Guide) opens it in the
+professions window (`SR.UI:OpenInProfession`, `SR.Game.OpenRecipe`) and closes SilkRoad's.
+
 The recipe right-click menu (`UI/RecipeMenu.lua`), shared by Recipes and Leveling Guide:
 Track in objectives / Stop tracking, Add to / Remove from favorites, Add to a buy list...,
 Add raw materials to a buy list... (only when something can be crafted), Where to farm the
@@ -368,6 +371,9 @@ Details are in `docs/FOREVER_API_NOTES.md`.
 - Recipe tracking is `C_TradeSkillUI.SetRecipeTracked(recipeID, tracked, isRecraft)`, with
   `TRACKED_RECIPE_UPDATE`. The game may refuse recipes the character can't craft;
   SilkRoad checks one second later and says so.
+- Opening a recipe: `C_TradeSkillUI.OpenRecipe` alone opens nothing when the professions
+  window is closed (seen in game). `ProfessionsUtil.OpenProfessionFrameToRecipe` (the
+  game's own helper) loads the window, opens the profession and selects the recipe.
 - Profession favorites: `C_TradeSkillUI.IsRecipeFavorite` / `SetRecipeFavorite`, learned
   recipes only, `TRADE_SKILL_FAVORITES_CHANGED (isFavorite, recipeID)`.
 - Forever loads its own professions layout (`Blizzard_Professions/Camelot`,

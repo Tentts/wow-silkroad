@@ -1626,6 +1626,17 @@ C_TradeSkillUI.SetRecipeFavorite = function(recipeID, favorite)
 	M.nativeFavorites[recipeID] = favorite or nil
 	M.FireEvent("TRADE_SKILL_FAVORITES_CHANGED", favorite, recipeID)
 end
+-- The game's helper (Blizzard_FrameXMLUtil): false when it can't open the recipe.
+define("ProfessionsUtil", {
+	OpenProfessionFrameToRecipe = function(recipeID)
+		assert(type(recipeID) == "number", "OpenProfessionFrameToRecipe: recipeID expected")
+		if M.openRecipeFails then
+			return false
+		end
+		M.openedRecipe = recipeID
+		return true
+	end,
+})
 C_TradeSkillUI.IsRecipeTracked = function(recipeID, isRecraft)
 	assert(type(recipeID) == "number" and type(isRecraft) == "boolean", "IsRecipeTracked: recipeID, isRecraft expected")
 	return M.tracked[recipeID] == true

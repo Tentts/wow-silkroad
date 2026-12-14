@@ -240,8 +240,8 @@ function DataTableMixin:BuildRow(rowFrame)
 			highlight:SetColorTexture(0.4, 0.75, 1, 0.15)
 			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 			button:SetScript("OnClick", function(_, mouseButton)
-				if mouseButton == "RightButton" then
-					self:OnRowClicked(rowFrame, mouseButton) -- the row's menu, not the cell's action
+				if mouseButton == "RightButton" or IsShiftKeyDown() then
+					self:OnRowClicked(rowFrame, mouseButton) -- the row's action, not the cell's
 				elseif rowFrame.row then
 					column.onClick(rowFrame.row, button)
 				end

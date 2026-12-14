@@ -165,6 +165,9 @@ local function ShowRecipeTooltip(rowFrame, row)
 		tooltip:AddLine(" ")
 		tooltip:AddLine(L["You haven't learned this recipe."], 1, 0.25, 0.25)
 	end
+	if row.known then
+		tooltip:AddLine(L["Shift-click to open it in the professions window."], 0.4, 0.75, 1)
+	end
 	tooltip:AddLine(L["Right-click to track it in the objectives."], 0.4, 0.75, 1)
 	tooltip:Show()
 end
@@ -268,6 +271,8 @@ function Page:OnCreate(frame)
 		onRowClick = function(row, mouseButton, rowFrame)
 			if mouseButton == "RightButton" then
 				SR.UI:ShowRecipeMenu(row.recipe, rowFrame)
+			elseif IsShiftKeyDown() then
+				SR.UI:OpenInProfession(row.recipe)
 			end
 		end,
 		onRefresh = function(_, shown, total)

@@ -131,6 +131,9 @@ local function ShowStepTooltip(rowFrame, row)
 	if step.unpriced then
 		GameTooltip:AddLine(L["Some materials have no known price; the cost is incomplete."], 1, 0.25, 0.25, true)
 	end
+	if SR.Recipes:IsKnown(step.recipe) then
+		GameTooltip:AddLine(L["Shift-click to open it in the professions window."], 0.4, 0.75, 1)
+	end
 	GameTooltip:AddLine(L["Right-click to track it in the objectives."], 0.4, 0.75, 1)
 	GameTooltip:Show()
 end
@@ -324,8 +327,13 @@ function Page:OnCreate(frame)
 		emptyBody = L.GUIDE_EMPTY_BODY,
 		onRowEnter = ShowStepTooltip,
 		onRowClick = function(row, mouseButton, rowFrame)
-			if mouseButton == "RightButton" and row.step.recipe then
+			if not row.step.recipe then
+				return
+			end
+			if mouseButton == "RightButton" then
 				SR.UI:ShowRecipeMenu(row.step.recipe, rowFrame, row.step.crafts)
+			elseif IsShiftKeyDown() then
+				SR.UI:OpenInProfession(row.step.recipe)
 			end
 		end,
 	})

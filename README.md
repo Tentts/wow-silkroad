@@ -76,6 +76,8 @@ auction house.
   [TomTom](https://www.curseforge.com/wow/addons/tomtom) if installed, otherwise the game's own
   map pin. The same map is in [where to farm it](#where-to-farm-it) and in the Leveling Guide's
   training rows.
+- **Shift-click** a recipe you know (here or in a Leveling Guide step) to open it in the
+  game's professions window. SilkRoad's window closes so you can see it.
 - **Right-click** a recipe (here or in a Leveling Guide step) for its menu:
   - **Track in objectives**: the game's objective tracker lists it under your quests and
     counts its reagents as you gather them.

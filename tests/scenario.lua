@@ -466,6 +466,33 @@ M.Click(rowFrame, "RightButton")
 M.PickContextMenu("Where to get it")
 check(popup:IsShown(), "'Where to get it' opens the sources window")
 popup:Hide()
+do
+	local id, skillLine = itemRecipe.recipe.id, itemRecipe.recipe.skillLine
+	local knownBefore = SR.DB.char.knownRecipes[id]
+	M.modifiers.shift = true
+	SR.DB.char.knownRecipes[id] = nil
+	M.Click(rowFrame)
+	check(M.openedRecipe == nil and OutputContains("You haven't learned " .. itemRecipe.recipe.name),
+		"shift-click on a recipe not learned says so")
+	SR.DB.char.knownRecipes[id] = true
+	M.openRecipeFails = true
+	M.Click(rowFrame)
+	check(SR.UI:IsShown() and OutputContains("couldn't open"), "stays open and says so when the game can't open it")
+	M.openRecipeFails = nil
+	M.Click(rowFrame.cells[3].Button)
+	check(M.openedRecipe == id and not popup:IsShown(),
+		"shift-click opens a learned recipe in the professions window, on a clickable cell too")
+	check(not SR.UI:IsShown(), "SilkRoad's window gets out of its way")
+	M.openedRecipe = nil
+	local professions = M.professions
+	M.professions = {}
+	SR.UI:OpenInProfession(SR.Recipes:GetRecipe(id))
+	check(M.openedRecipe == nil and OutputContains("You don't have "), "not without the profession")
+	M.professions = professions
+	M.modifiers.shift = false
+	SR.DB.char.knownRecipes[id] = knownBefore
+	SR.UI:OpenPage("recipes")
+end
 rawset(_G, "LibQuestieDB", nil)
 rawset(_G, "QuestieLoader", nil)
 SR.Sources:ResetCache()
@@ -1029,6 +1056,21 @@ end
 check(planRows == #guidePage.plan.steps and planRows > 0, "one row per step, plus training rows")
 check(stepRows[1].current and stepRows[1].step.from == 75, "the current step is highlighted")
 check(guidePage.Status:GetText():find("step 1 of", 1, true) or guidePage.Status:GetText():find("no usable recipe", 1, true), "status line")
+do
+	local frame = guidePage.Steps.ScrollBox.__active[1]
+	local recipe = frame.row.step.recipe
+	local knownBefore = SR.DB.char.knownRecipes[recipe.id]
+	SR.DB.char.knownRecipes[recipe.id] = true
+	M.openedRecipe = nil
+	M.Click(frame)
+	check(M.openedRecipe == nil, "a plain click on a guide step opens nothing")
+	M.modifiers.shift = true
+	M.Click(frame)
+	M.modifiers.shift = false
+	check(M.openedRecipe == recipe.id, "shift-click on a guide step opens its recipe")
+	SR.DB.char.knownRecipes[recipe.id] = knownBefore
+	SR.UI:OpenPage("guide")
+end
 check(#guidePage.Shopping.rows == #guidePage.plan.shopping, "shopping list shown")
 M.RunScript(guidePage.Steps.ScrollBox.__active[1], "OnEnter")
 

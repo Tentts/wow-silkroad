@@ -80,6 +80,28 @@ local function ShowBuyListMenu(recipe, owner, crafts, raw)
 	end)
 end
 
+-- Shift-click on a recipe: shows it in the professions window, when the
+-- character has the profession and the recipe. SilkRoad's window closes, as
+-- it would cover that one.
+function SR.UI:OpenInProfession(recipe)
+	local profession
+	for _, entry in ipairs(SR.Recipes:GetProfessions()) do
+		if entry.id == recipe.skillLine then
+			profession = entry
+			break
+		end
+	end
+	if not (profession and profession.learned) then
+		SR:Print(L["You don't have %s."]:format(profession and profession.name or "?"))
+	elseif not (recipe.auto or SR.Recipes:IsKnown(recipe)) then
+		SR:Print(L["You haven't learned %s."]:format(recipe.name))
+	elseif SR.Game.OpenRecipe(recipe.id) then
+		self:Hide()
+	else
+		SR:Print(L["The game couldn't open %s. Open your profession window and try again."]:format(recipe.name))
+	end
+end
+
 -- crafts: suggested number of crafts (the guide step's), default 1.
 function SR.UI:ShowRecipeMenu(recipe, owner, crafts)
 	if not recipe then

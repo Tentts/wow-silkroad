@@ -21,6 +21,7 @@
 	SR.Game.GetAreaName(areaID)            zone / dungeon name
 	SR.Game.GetItemCount(itemID)           how many the character has (bags and bank)
 	SR.Game.IsRecipeTracked / SetRecipeTracked(recipeID[, tracked])  the objective tracker's recipe list
+	  SR.Game.OpenRecipe(recipeID)           shows it in the professions window
 	SR.Game.GetRecipeName / GetItemName / GetProfessionName(id)  names in the client's language, or nil
 	SR.Game.SetWaypoint(uiMapID, x, y, title)  x, y in 0..1; returns true on success
 	SR.Game.GetMapArt(uiMapID)             a zone map's tiles, to draw it in SilkRoad's own frames
@@ -417,6 +418,14 @@ end
 function Game.GetMapName(uiMapID)
 	local info = uiMapID and C_Map.GetMapInfo(uiMapID)
 	return info and info.name or nil
+end
+
+-- Opens Blizzard's professions window on a learned recipe, with the game's own
+-- helper: it loads the window, opens the recipe's profession and selects it.
+-- (C_TradeSkillUI.OpenRecipe alone opens nothing when the window is closed.)
+-- Returns whether it did. From a click only.
+function Game.OpenRecipe(recipeID)
+	return ProfessionsUtil.OpenProfessionFrameToRecipe(recipeID) and true or false
 end
 
 -- Loads a load-on-demand addon if it's installed and enabled; harmless otherwise.
