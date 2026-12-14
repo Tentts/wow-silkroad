@@ -9,7 +9,7 @@
 Find out which recipes make gold, where to sell what you craft, where to get the recipes you're missing, the cheapest way to level a profession, and buy everything a craft needs in a few clicks.
 
 ![Game](https://img.shields.io/badge/WoW-Forever-c79c6e)
-![Version](https://img.shields.io/badge/version-0.7.14-informational)
+![Version](https://img.shields.io/badge/version-0.8.0-informational)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Espa%C3%B1ol-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -21,8 +21,9 @@ SilkRoad lists **every recipe of every profession** and works out, for each one,
 what its materials cost and what the result sells for, on the auction house and to
 a vendor, whether you buy the reagents or craft every step yourself. It scans the
 auction house on its own, knows which reagents vendors sell and for how much, tells
-you where each recipe is obtained, and marks the recipes your character already knows.
-Turn any recipe into a **buy list** and buy it item by item from the auction house.
+you where each recipe is obtained and where to farm its materials, and marks the recipes your
+character already knows. Turn any recipe into a **buy list** and buy it item by item from the
+auction house.
 
 ## Contents
 
@@ -218,7 +219,8 @@ worked out from current prices instead of a fixed guide.
 - **In the game's professions window**, under the reagents of the recipe you open: what the
   materials cost at the cheapest price, the raw cost of crafting every step, what the result
   sells for on the auction house (after the cut) and to a vendor, and both profits. Can be
-  turned off in Settings.
+  turned off in Settings. While the auction house is open, it also has the
+  [Search materials](#buy-lists) button.
 - **Full bags while looting** (optional, off by default): when looting fails because your bags
   are full, the cheapest stacks in your bags worth less than the loot glow red for a few
   seconds, and chat lists them, so you know what to throw away. Works with Blizzard's bags and
@@ -246,7 +248,7 @@ worked out from current prices instead of a fixed guide.
 |---|---|
 | **Game** | World of Warcraft: Forever |
 | **Recommended** | [Questie](https://www.curseforge.com/wow/addons/questie) with its QuestieDB data addon. It provides where recipes are sold or dropped, and which reagents vendors sell (its Forever build; sources in instances Forever doesn't have, such as Zul'Gurub and Ahn'Qiraj, are left out). |
-| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides and in where to farm. |
+| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides and in where to farm. EllesmereUI: SilkRoad takes on its look. |
 
 SilkRoad works on its own; the optional addons only add information.
 
@@ -284,7 +286,8 @@ The app keeps SilkRoad up to date; there's nothing to copy by hand.
    crafts first.
 4. Want to level up? Open **Leveling Guide**, pick the profession and follow the steps.
 5. Right-click a recipe and choose **Add to a buy list...**, then buy the list from the
-   **Buy Lists** tab of the auction house.
+   **Buy Lists** tab of the auction house. Or, with the auction house and a profession open,
+   press **Search materials** on the recipe you're looking at.
 6. Optional: set a key in **Settings > General > Key binding** to open SilkRoad instantly.
 
 ## How prices are worked out
