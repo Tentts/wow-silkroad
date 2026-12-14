@@ -38,8 +38,7 @@ In the auction house window (tabs added with LibAHTab). Each tab is built with
 `SR.AuctionFrames` (`UI/AuctionFrames.lua`): `CreateTabPanel` covers the window from the
 title to the money bar with its own background (else the previous Blizzard tab's boxes and a
 skin's dividers show through), then a top bar at Blizzard's search bar height and
-`CreateInset` boxes from `CONTENT_TOP` down. Pass the panel's controls to `SR.Skin`
-(`UI/Skin.lua`), which hands them to EllesmereUI's public `RegisterSkin` API when installed.
+`Widgets.CreateInset` boxes from `CONTENT_TOP` down.
 
 - **SilkRoad** tab (`UI/AuctionHouseTab.lua`): scan status, Scan now, auto-scan, shortcuts.
 - **Buy Lists** tab (`UI/AuctionHouseBuyLists.lua`): buys a list item by item through
@@ -167,6 +166,12 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `kind` (money, profit, item...), `onClick` and `tooltip`. Config can have `onRowClick(row,
   mouseButton, rowFrame)`, `onRowEnter`, `onRefresh`. `tbl:SetSelected(predicate)` before
   `SetRows` highlights rows. Right-clicking a clickable cell goes to the row's menu.
+- **Look:** one style everywhere, the auction house's framed boxes. Windows built on
+  `ButtonFrameTemplate` call `Widgets.DressWindow(frame)`; boxes come from
+  `Widgets.CreateInset(parent, atlas)` / `DressInset(inset, atlas)`. `SR.Skin`
+  (`UI/Skin.lua`) applies EllesmereUI's theme through its public `RegisterSkin` API; the
+  `Widgets` factories and DataTable pass their controls to it, so create controls through
+  them (or call `SR.Skin:Widgets(kind, frame)` for a hand-made one).
 - **Widgets:** `CreateButton`, `CreateCheckbox`, `CreateDropdown`, `CreateInput`,
   `CreateSearchBox`, `CreateHeader` (set text with `header.Text`), `CreateTabBar`,
   `Confirm(text, onAccept)`, `Prompt(text, default, onAccept, numeric)`, `Notice(text)`
@@ -402,6 +407,7 @@ Forever guides) and their quest givers, vendors and trainers found in QuestieDB,
 the Buy Lists tab's purchase flow end to end, whether the professions window stays open
 next to the auction house, the layout of the Search materials button and of the Buy Lists
 tab's list and add-item rows, both auction house tabs' backgrounds with and without
-EllesmereUI, the Raw cost
+EllesmereUI, the same style in the main and sources windows and the professions
+prices box, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
 session.

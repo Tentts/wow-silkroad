@@ -64,7 +64,7 @@ function Page:OnCreate(frame)
 
 	-- Result panel
 	local providers = SR.Prices:GetProviders()
-	local panel = Widgets.CreatePanel(frame, 0.35)
+	local panel = Widgets.CreateInset(frame)
 	panel:SetPoint("TOPLEFT", 0, -34)
 	panel:SetPoint("TOPRIGHT", 0, -34)
 	panel:SetHeight(12 + 40 + 12 + (4 + #providers) * LINE_HEIGHT + 10)

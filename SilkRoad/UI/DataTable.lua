@@ -122,6 +122,7 @@ function DataTableMixin:CreateList()
 	scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
 	scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
 	self.ScrollBar = scrollBar
+	SR.Skin:Widgets("ScrollBar", scrollBar)
 
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtent(self.rowHeight)

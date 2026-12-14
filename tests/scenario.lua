@@ -2124,6 +2124,7 @@ do
 	local skinned, selected = {}, {}
 	local facade = setmetatable({
 		SetTabSelection = function(tab, on) selected[tab] = on end,
+		Panel = function(frame) skinned.Panel = skinned.Panel or {}; skinned.Panel[frame] = true end,
 	}, { __index = function(_, kind)
 		return function(frame) skinned[kind] = skinned[kind] or {}; skinned[kind][frame] = true end
 	end })
@@ -2134,11 +2135,18 @@ do
 		and skinned.Dropdown[buyTab.ListDropdown] and skinned.EditBox[buyTab.ItemInput]
 		and skinned.Checkbox[SilkRoadAuctionHousePanel.AutoScan], "and so do the boxes and controls")
 	local button = LibAHTab:GetButton("SilkRoadBuyLists")
+	local made = SR.Widgets.CreateButton(SilkRoadMainFrame, "x")
+	check(skinned.Button[made], "controls made afterwards are skinned as they're made")
 	check(skinned.Tab[button], "and the tab buttons")
 	LibAHTab:SetSelected("SilkRoadBuyLists")
 	check(selected[button] == true, "the open tab is marked")
 	LibAHTab:SetSelected("SilkRoad")
 	check(selected[button] == false, "and unmarked when another opens")
+	local main = SilkRoadMainFrame
+	check(main and skinned.Shell[main] and skinned.Panel[main.Sidebar] and skinned.Panel[main.Inset],
+		"the main window, its sidebar and its content too")
+	check(next(skinned.ScrollBar) and next(skinned.Dropdown) and next(skinned.Checkbox) and next(skinned.EditBox),
+		"and every kind of control already made")
 	local late
 	SR.Skin:Apply(function(skin) late = skin end)
 	check(late == facade, "frames made later are skinned at once")

@@ -162,6 +162,7 @@ end
 function SourcePopup:Create()
 	local frame = CreateFrame("Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
 	ButtonFrameTemplate_HidePortrait(frame)
+	Widgets.DressWindow(frame)
 	frame:SetSize(960, 400)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetToplevel(true)
@@ -186,6 +187,7 @@ function SourcePopup:Create()
 	frame.Inset:ClearAllPoints()
 	frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -72)
 	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(MAP_WIDTH + 22), 26)
+	Widgets.DressInset(frame.Inset)
 
 	-- The selected row's zone, on a small map of its own.
 	local panel = CreateFrame("Frame", nil, frame)

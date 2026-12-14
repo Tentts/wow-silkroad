@@ -87,7 +87,7 @@ function Tab:Create(LibAHTab)
 	self:CreateCard(panel)
 
 	-- Left: the list's items, their total and the add row, in one box.
-	local box = AuctionFrames.CreateInset(panel, "auctionhouse-background-index")
+	local box = Widgets.CreateInset(panel, "auctionhouse-background-index")
 	box:SetPoint("TOPLEFT", 0, AuctionFrames.CONTENT_TOP)
 	box:SetPoint("BOTTOMRIGHT", self.Card, "BOTTOMLEFT", -4, 0)
 	self.ListBox = box
@@ -139,13 +139,6 @@ function Tab:Create(LibAHTab)
 
 	LibAHTab:CreateTab(TAB_ID, panel, L["Buy Lists"], L["Buy Lists"])
 	AuctionFrames.SkinTab(LibAHTab, TAB_ID, panel)
-
-	local card = self.Card
-	SR.Skin:Widgets("Button", self.NewButton, self.RenameButton, self.CopyButton, self.DeleteButton,
-		manage, self.AddButton, card.BuyButton, card.CancelButton, card.NextButton)
-	SR.Skin:Widgets("Dropdown", self.ListDropdown)
-	SR.Skin:Widgets("EditBox", self.ItemInput, self.AmountInput, card.Quantity)
-	SR.Skin:Widgets("ScrollBar", self.Items.ScrollBar)
 end
 
 -- Bottom left: put another item on the list.
@@ -189,7 +182,7 @@ function Tab:CreateAddRow(panel)
 end
 
 function Tab:CreateCard(panel)
-	local card = AuctionFrames.CreateInset(panel, "auctionhouse-background-index")
+	local card = Widgets.CreateInset(panel, "auctionhouse-background-index")
 	card:SetPoint("TOPRIGHT", 0, AuctionFrames.CONTENT_TOP)
 	card:SetPoint("BOTTOMRIGHT")
 	card:SetWidth(CARD_WIDTH)

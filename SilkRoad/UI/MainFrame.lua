@@ -173,6 +173,8 @@ function UI:CreateMainFrame()
 	-- Close with Escape, like Blizzard's own panels.
 	tinsert(UISpecialFrames, FRAME_NAME)
 
+	Widgets.DressWindow(frame)
+
 	self:RestoreGeometry()
 	self:CreateHeader()
 	self:CreateSidebar()
@@ -215,7 +217,7 @@ end
 
 function UI:CreateSidebar()
 	local frame = self.frame
-	local sidebar = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
+	local sidebar = Widgets.CreateInset(frame, "auctionhouse-background-categories")
 	sidebar:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -60)
 	sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 4, 26)
 	sidebar:SetWidth(SIDEBAR_WIDTH)
@@ -225,6 +227,7 @@ function UI:CreateSidebar()
 	frame.Inset:ClearAllPoints()
 	frame.Inset:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 4, 0)
 	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 26)
+	Widgets.DressInset(frame.Inset)
 
 	self.navButtons = {}
 	local lastTop, lastBottom

@@ -37,20 +37,6 @@ function AuctionFrames.CreateTabPanel(name)
 	return panel
 end
 
--- A framed box with one of the auction house's own list backgrounds.
-function AuctionFrames.CreateInset(parent, atlas)
-	local inset = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
-	local background = inset:CreateTexture(nil, "BACKGROUND", nil, 1)
-	background:SetPoint("TOPLEFT", 3, -3)
-	background:SetPoint("BOTTOMRIGHT", -3, 3)
-	background:SetAtlas(atlas)
-	SR.Skin:Apply(function(skin)
-		skin.Inset(inset)
-		skin.Panel(inset, { inset = true })
-	end)
-	return inset
-end
-
 -- The tab button under the window, once LibAHTab has made it.
 function AuctionFrames.SkinTab(LibAHTab, tabID, panel)
 	local button = LibAHTab:GetButton(tabID)

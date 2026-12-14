@@ -527,6 +527,8 @@ local templateBuilders = {}
 templateBuilders.ButtonFrameTemplate = function(frame)
 	frame.Inset = NewWidget("Frame", nil, frame)
 	frame.TitleContainer = NewWidget("Frame", nil, frame)
+	frame.NineSlice = NewWidget("Frame", nil, frame)
+	frame.CloseButton = NewWidget("Button", nil, frame)
 	frame.SetTitle = function(self, title)
 		assert(type(title) == "string", "SetTitle: string expected")
 		self.__title = title

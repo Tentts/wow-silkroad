@@ -82,7 +82,7 @@ end
 
 -- Left, where Blizzard lists categories: into SilkRoad's pages.
 function AuctionHouseTab:CreateSidebar(panel)
-	local sidebar = AuctionFrames.CreateInset(panel, "auctionhouse-background-categories")
+	local sidebar = Widgets.CreateInset(panel, "auctionhouse-background-categories")
 	sidebar:SetPoint("TOPLEFT", 0, AuctionFrames.CONTENT_TOP)
 	sidebar:SetPoint("BOTTOMLEFT")
 	sidebar:SetWidth(SIDEBAR_WIDTH)
@@ -103,7 +103,6 @@ function AuctionHouseTab:CreateSidebar(panel)
 			end
 		end)
 		button:SetPoint("TOPLEFT", 8, -8 - (index - 1) * 26)
-		SR.Skin:Widgets("Button", button)
 	end
 end
 
@@ -120,7 +119,7 @@ function AuctionHouseTab:CreateScanCard(panel)
 	panel.Cooldown = Widgets.CreateLabel(panel, "", "GameFontHighlightSmall")
 	panel.Cooldown:SetPoint("RIGHT", panel.ScanButton, "LEFT", -12, 0)
 
-	local card = AuctionFrames.CreateInset(panel, "auctionhouse-background-index")
+	local card = Widgets.CreateInset(panel, "auctionhouse-background-index")
 	card:SetPoint("TOPLEFT", panel.Sidebar, "TOPRIGHT", 4, 0)
 	card:SetPoint("BOTTOMRIGHT")
 	panel.ScanCard = card
@@ -168,9 +167,6 @@ function AuctionHouseTab:CreateScanCard(panel)
 	about:SetPoint("TOPLEFT", aboutHeader, "BOTTOMLEFT", 0, -10)
 	about:SetWidth(TEXT_WIDTH)
 	about:SetSpacing(2)
-
-	SR.Skin:Widgets("Button", panel.ScanButton)
-	SR.Skin:Widgets("Checkbox", panel.AutoScan)
 end
 
 function AuctionHouseTab:Update()

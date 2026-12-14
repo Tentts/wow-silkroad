@@ -27,6 +27,7 @@ local ProfessionPrices = SR:NewComponent("ProfessionPrices")
 
 local PANEL_WIDTH = 300
 local LINE_HEIGHT = 14
+local PADDING = 8 -- inside the box's frame
 local LABEL_R, LABEL_G, LABEL_B = 0.9, 0.76, 0.36 -- SilkRoad gold
 local LINES = { "materials", "raw", "bound", "auction", "auctionProfit", "vendor", "vendorProfit" }
 
@@ -53,20 +54,20 @@ function ProfessionPrices:OnEnable()
 end
 
 function ProfessionPrices:CreatePanel(form)
-	local panel = CreateFrame("Frame", nil, form)
-	panel:SetSize(PANEL_WIDTH, LINE_HEIGHT * (#LINES + 1) + 4)
+	local panel = Widgets.CreateInset(form)
+	panel:SetSize(PANEL_WIDTH, LINE_HEIGHT * (#LINES + 1) + 4 + PADDING * 2)
 
 	panel.Title = Widgets.CreateLabel(panel, SR.title, "GameFontNormalSmall")
-	panel.Title:SetPoint("TOPLEFT", 0, 0)
+	panel.Title:SetPoint("TOPLEFT", PADDING, -PADDING)
 	panel.Title:SetTextColor(LABEL_R, LABEL_G, LABEL_B)
 
 	panel.lines = {}
 	for index, key in ipairs(LINES) do
 		local line = {}
 		line.Label = Widgets.CreateLabel(panel, "", "GameFontHighlightSmall")
-		line.Label:SetPoint("TOPLEFT", 0, -index * LINE_HEIGHT - 2)
+		line.Label:SetPoint("TOPLEFT", PADDING, -PADDING - index * LINE_HEIGHT - 2)
 		line.Value = Widgets.CreateLabel(panel, "", "GameFontHighlightSmall", "RIGHT")
-		line.Value:SetPoint("TOPRIGHT", 0, -index * LINE_HEIGHT - 2)
+		line.Value:SetPoint("TOPRIGHT", -PADDING, -PADDING - index * LINE_HEIGHT - 2)
 		panel.lines[key] = line
 	end
 	panel.lines.materials.Label:SetText(L["Materials (cheapest)"])
@@ -96,7 +97,6 @@ function ProfessionPrices:CreateSearchButton(form)
 		end
 	end)
 	button:SetHeight(18)
-	SR.Skin:Widgets("Button", button)
 	Widgets.AttachTooltip(button, L["Search materials"], L.SEARCH_MATERIALS_TOOLTIP)
 	return button
 end
@@ -119,7 +119,7 @@ function ProfessionPrices:UpdateSearchButton()
 	local button = self.SearchButton
 	button:ClearAllPoints()
 	if self.panel:IsShown() then
-		button:SetPoint("TOPRIGHT", self.panel, "TOPRIGHT", 0, 3)
+		button:SetPoint("TOPRIGHT", self.panel, "TOPRIGHT", -5, -5)
 	else
 		button:SetPoint("TOPLEFT", SR.Game.GetRecipeViewAnchor(form), "BOTTOMLEFT", 0, -10)
 	end
@@ -178,13 +178,13 @@ function ProfessionPrices:Update()
 	for index, key in ipairs(shown) do
 		local line = lines[key]
 		line.Label:ClearAllPoints()
-		line.Label:SetPoint("TOPLEFT", 0, -index * LINE_HEIGHT - 2)
+		line.Label:SetPoint("TOPLEFT", PADDING, -PADDING - index * LINE_HEIGHT - 2)
 		line.Value:ClearAllPoints()
-		line.Value:SetPoint("TOPRIGHT", 0, -index * LINE_HEIGHT - 2)
+		line.Value:SetPoint("TOPRIGHT", -PADDING, -PADDING - index * LINE_HEIGHT - 2)
 		line.Label:Show()
 		line.Value:Show()
 	end
-	panel:SetHeight(LINE_HEIGHT * (#shown + 1) + 4)
+	panel:SetHeight(LINE_HEIGHT * (#shown + 1) + 4 + PADDING * 2)
 	panel:Show()
 	self:UpdateSearchButton()
 end

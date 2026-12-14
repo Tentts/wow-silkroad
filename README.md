@@ -197,7 +197,8 @@ worked out from current prices instead of a fixed guide.
 - A small **SilkRoad tab** in the auction house window shows the last scan and its progress,
   and has a **Scan now** button, the auto-scan toggle and shortcuts into SilkRoad.
 - A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item, and manages them.
-- With **EllesmereUI** installed, both tabs take on its look.
+- With **EllesmereUI** installed, the tabs, SilkRoad's windows and its panel in the
+  professions window all take on its look.
 
 ### Prices everywhere
 

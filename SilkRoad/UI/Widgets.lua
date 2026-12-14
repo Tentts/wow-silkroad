@@ -10,12 +10,6 @@ SR.Widgets = Widgets
 
 Widgets.GOLD = { 1, 0.82, 0 }
 
-local PANEL_BACKDROP = {
-	bgFile = "Interface\\Buttons\\WHITE8X8",
-	edgeFile = "Interface\\Buttons\\WHITE8X8",
-	edgeSize = 1,
-}
-
 local function PlaySoundKit(name)
 	if SOUNDKIT and SOUNDKIT[name] then
 		PlaySound(SOUNDKIT[name])
@@ -45,13 +39,38 @@ function Widgets.AttachTooltip(frame, title, body)
 	frame:HookScript("OnLeave", GameTooltip_Hide)
 end
 
--- A dark translucent panel with a faint border.
-function Widgets.CreatePanel(parent, alpha)
-	local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-	panel:SetBackdrop(PANEL_BACKDROP)
-	panel:SetBackdropColor(0, 0, 0, alpha or 0.3)
-	panel:SetBackdropBorderColor(1, 1, 1, 0.08)
-	return panel
+-- Gives an InsetFrameTemplate frame one of the auction house's list
+-- backgrounds, or the UI skin's panel look.
+function Widgets.DressInset(inset, atlas)
+	local background = inset:CreateTexture(nil, "BACKGROUND", nil, 1)
+	background:SetPoint("TOPLEFT", 3, -3)
+	background:SetPoint("BOTTOMRIGHT", -3, 3)
+	background:SetAtlas(atlas or "auctionhouse-background-index")
+	SR.Skin:Apply(function(skin)
+		skin.Inset(inset)
+		skin.Panel(inset, { inset = true })
+	end)
+end
+
+-- A framed box, like the auction house's lists.
+function Widgets.CreateInset(parent, atlas)
+	local inset = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+	Widgets.DressInset(inset, atlas)
+	return inset
+end
+
+-- Gives a ButtonFrameTemplate window the UI skin's look, when there is one.
+function Widgets.DressWindow(frame)
+	SR.Skin:Apply(function(skin)
+		skin.Shell(frame)
+		if frame.NineSlice then
+			skin.FadeNineSlice(frame.NineSlice)
+		end
+		if frame.CloseButton then
+			skin.CloseButton(frame.CloseButton)
+		end
+		ButtonFrameTemplate_HidePortrait(frame)
+	end)
 end
 
 -- Gold section title followed by a thin rule filling the rest of the row.
@@ -78,6 +97,7 @@ function Widgets.CreateButton(parent, text, width, onClick)
 	if onClick then
 		button:SetScript("OnClick", onClick)
 	end
+	SR.Skin:Widgets("Button", button)
 	return button
 end
 
@@ -99,6 +119,7 @@ function Widgets.CreateCheckbox(parent, label, tooltip, getter, setter)
 		self:SetChecked(getter() and true or false)
 	end
 	check:Refresh()
+	SR.Skin:Widgets("Checkbox", check)
 	return check
 end
 
@@ -148,6 +169,7 @@ function Widgets.CreateDropdown(parent, width, options, getter, setter)
 	function dropdown:Refresh()
 		self:GenerateMenu()
 	end
+	SR.Skin:Widgets("Dropdown", dropdown)
 	return dropdown
 end
 
@@ -158,6 +180,12 @@ function Widgets.CreateSearchBox(parent, width, onChanged)
 	box:SetAutoFocus(false)
 	box:HookScript("OnTextChanged", function(self)
 		onChanged(self:GetText() or "")
+	end)
+	SR.Skin:Apply(function(skin)
+		skin.EditBox(box)
+		if box.searchIcon then
+			box.searchIcon:SetAlpha(1) -- the skin clears the box's art, icon included
+		end
 	end)
 	return box
 end
@@ -174,12 +202,13 @@ function Widgets.CreateInput(parent, width, onSubmit)
 	box:SetScript("OnEscapePressed", function(self)
 		self:ClearFocus()
 	end)
+	SR.Skin:Widgets("EditBox", box)
 	return box
 end
 
 -- Stat tile: small gold caption, big value, grey detail line.
 function Widgets.CreateStatCard(parent, title)
-	local card = Widgets.CreatePanel(parent, 0.35)
+	local card = Widgets.CreateInset(parent)
 	card:SetHeight(74)
 
 	card.Title = Widgets.CreateLabel(card, title, "GameFontNormalSmall")
@@ -383,6 +412,7 @@ local function CreateAdviceFrame()
 	frame:Hide()
 	tinsert(UISpecialFrames, ADVICE_FRAME)
 	frame.Inset:Hide()
+	Widgets.DressWindow(frame)
 
 	frame.Text = Widgets.CreateLabel(frame, "", "GameFontHighlight")
 	frame.Text:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -36)
