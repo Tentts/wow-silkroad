@@ -158,6 +158,10 @@ A **levelling planner**: a route from your current skill to a target, in the mod
 
 How the planner works:
 
+- **Green gear is left out** of Cheapest and Profitable: a weapon or armour that's turned
+  green takes so many crafts that you couldn't sell them all. It's only used where nothing
+  else gives a skill point. Consumables and materials sell in bulk, so those still count.
+
 - **Cheapest** picks, for every skill point, the craft with the **lowest cost per expected
   skill-up**, using each recipe's skill-up chance (orange, yellow, green, grey). Each time you open a
   profession window, SilkRoad notes the colour the game shows for every recipe (and recipes

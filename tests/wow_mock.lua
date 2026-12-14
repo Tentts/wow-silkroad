@@ -1248,6 +1248,7 @@ local function ItemLink(itemID)
 	return ("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(itemID, M.items[itemID].name)
 end
 
+M.itemClasses = {} -- [itemID] = Enum.ItemClass (2 weapon, 4 armour); others are trade goods
 define("C_Item", {
 	GetItemInfo = function(item)
 		local itemID = ResolveItem(item)
@@ -1260,8 +1261,9 @@ define("C_Item", {
 	end,
 	GetItemInfoInstant = function(item)
 		local itemID = ResolveItem(item)
-		if itemID and M.items[itemID] then
-			return itemID, "Tradeskill", "Cloth", "", M.items[itemID].icon, 7, 5
+		local classID = M.itemClasses[itemID]
+		if itemID and (M.items[itemID] or classID) then
+			return itemID, "Tradeskill", "Cloth", "", M.items[itemID] and M.items[itemID].icon, classID or 7, 5
 		end
 	end,
 	RequestLoadItemDataByID = function(itemID)

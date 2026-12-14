@@ -24,6 +24,10 @@
 	    materials: a craft that sells for more than it costs isn't free when
 	    levelling (materials up front, time, selling dozens of items), so
 	    the number of crafts a recipe needs always counts.
+	  * Green gear (a weapon or armour with a skill-up chance of half or less)
+	    is left out: it takes many crafts, more copies than can be sold. It's
+	    used only for points no other recipe gives, chosen as in the cheapest
+	    mode. Consumables and materials sell in bulk, so green ones count.
 	  * A recipe this character doesn't know adds its learning cost (recipe
 	    item from a vendor or the auction house; trainer fees aren't in the
 	    game data), spread over the points it can still give.
@@ -39,7 +43,7 @@
 	Planner:Plan(skillLine, options) returns
 	  { steps = { step, ... }, totalCost, learningCost, gaps, shopping = { item, ... } }
 	  step     = { recipe, from, to, crafts, cost (net, all crafts), materialCost,
-	               resale, learn = nil | { kind, cost }, unpriced, gap }
+	               resale, learn = nil | { kind, cost }, unpriced, gap, green }
 	  shopping = { itemID, need, have, buy, unitCost, source, total }
 ]]
 local _, SR = ...
@@ -59,6 +63,10 @@ Planner.MODES = { "cheapest", "profitable", "static" }
 
 -- Crafts per skill point a profit counts for, in the profitable mode.
 local MAX_PROFIT_CRAFTS = 4
+-- A recipe is green from this skill-up chance down (halfway to grey).
+local GREEN_CHANCE = 0.5
+-- Score added to green gear: only used when no other recipe gives the point.
+local GREEN_PENALTY = 1e9
 
 -- Score for recipes with an unpriced reagent: only used when nothing else can give the point.
 local UNPRICED_PENALTY = 1e12
@@ -72,14 +80,17 @@ local function RankingCost(candidate)
 	return math.max(candidate.craftCost, candidate.materialCost * (1 - MAX_RESALE_SHARE), 0)
 end
 
--- What `candidate` scores per expected point (lower is better).
-local function Score(candidate, chance, mode)
-	if mode ~= "profitable" then
-		return RankingCost(candidate) / chance
+-- What `candidate` scores per expected point (lower is better). chance: of a
+-- skill-up; points: expected per craft.
+local function Score(candidate, chance, points, mode)
+	if candidate.gear and chance <= GREEN_CHANCE then
+		return RankingCost(candidate) / points + GREEN_PENALTY
+	elseif mode ~= "profitable" then
+		return RankingCost(candidate) / points
 	elseif candidate.craftCost < 0 then
-		return candidate.craftCost * math.min(1 / chance, MAX_PROFIT_CRAFTS)
+		return candidate.craftCost * math.min(1 / points, MAX_PROFIT_CRAFTS)
 	end
-	return candidate.craftCost / chance
+	return candidate.craftCost / points
 end
 
 -- Chance of a skill-up at `skill`, from the recipe's thresholds corrected by
@@ -206,6 +217,7 @@ local function Priced(entry, price, resaleMode)
 		recipe = recipe, evaluation = evaluation,
 		materialCost = materialCost, resale = resale,
 		craftCost = materialCost - resale, unpriced = unpriced,
+		gear = recipe.product ~= nil and SR.Game.IsGear(recipe.product),
 		learnKind = entry.kind, learnCost = entry.learnCost, learnSource = entry.source,
 	}
 end
@@ -236,14 +248,15 @@ function Planner:Candidates(skillLine, options)
 end
 
 local function BestAt(candidates, skill, acquired, mode)
-	local best, bestScore, bestChance
+	local best, bestScore, bestPoints, bestGreen
 	for _, candidate in ipairs(candidates) do
 		local recipe = candidate.recipe
 		if recipe.learn <= skill then
 			-- Expected points per craft: the skill-up chance times the points a skill-up gives.
-			local chance = Planner.SkillUpChance(recipe, skill) * select(3, SR.Recipes:GetSkillLevels(recipe))
-			if chance > 0 then
-				local score = Score(candidate, chance, mode)
+			local chance = Planner.SkillUpChance(recipe, skill)
+			local points = chance * select(3, SR.Recipes:GetSkillLevels(recipe))
+			if points > 0 then
+				local score = Score(candidate, chance, points, mode)
 				if candidate.learnKind ~= "known" and not acquired[recipe.id] then
 					score = score + candidate.learnCost / math.max(1, select(2, SR.Recipes:GetSkillLevels(recipe)) - skill)
 				end
@@ -251,13 +264,13 @@ local function BestAt(candidates, skill, acquired, mode)
 					score = score + UNPRICED_PENALTY
 				end
 				-- Prefer cheaper; on equal cost, the more reliable skill-up.
-				if not best or score < bestScore or (score == bestScore and chance > bestChance) then
-					best, bestScore, bestChance = candidate, score, chance
+				if not best or score < bestScore or (score == bestScore and points > bestPoints) then
+					best, bestScore, bestPoints, bestGreen = candidate, score, points, candidate.gear and chance <= GREEN_CHANCE
 				end
 			end
 		end
 	end
-	return best, bestChance
+	return best, bestPoints, bestGreen
 end
 
 -- Marks the first step that needs a recipe the character has to learn.
@@ -283,7 +296,7 @@ local function PricedSteps(candidates, from, to, mode)
 	local steps, acquired, gaps = {}, {}, 0
 	local current
 	for skill = from, to - 1 do
-		local best, chance = BestAt(candidates, skill, acquired, mode)
+		local best, points, green = BestAt(candidates, skill, acquired, mode)
 		if not best then
 			gaps = gaps + 1
 			current = NewGap(steps, current, skill, skill + 1)
@@ -297,7 +310,8 @@ local function PricedSteps(candidates, from, to, mode)
 				steps[#steps + 1] = current
 			end
 			current.to = skill + 1
-			current.expectedCrafts = current.expectedCrafts + 1 / chance
+			current.expectedCrafts = current.expectedCrafts + 1 / points
+			current.green = current.green or green or nil
 		end
 	end
 	for _, step in ipairs(steps) do

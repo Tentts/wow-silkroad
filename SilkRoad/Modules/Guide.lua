@@ -128,6 +128,9 @@ local function ShowStepTooltip(rowFrame, row)
 	if step.resale > 0 then
 		GameTooltip:AddDoubleLine(L["Selling the results"], "-" .. Util.FormatMoney(step.resale), 1, 0.82, 0, 1, 1, 1)
 	end
+	if step.green then
+		GameTooltip:AddLine(L["Green gear for some of these points: no better recipe gives them."], 1, 0.82, 0, true)
+	end
 	if step.unpriced then
 		GameTooltip:AddLine(L["Some materials have no known price; the cost is incomplete."], 1, 0.25, 0.25, true)
 	end

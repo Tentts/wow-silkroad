@@ -214,7 +214,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `recipe.gray` directly. The planner ranks recipes with `RankingCost` (resale wins back at
   most 75% of the materials), so a profitable craft never counts as free. That is the cheapest mode: the profitable
   mode drops the limit (a profit counts for at most 4 crafts per point), and the static
-  mode follows `SR.GuideRoutes` instead of choosing (`settings.guide.mode`).
+  mode follows `SR.GuideRoutes` instead of choosing (`settings.guide.mode`). In both
+  price-based modes green gear (`SR.Game.IsGear`, skill-up chance of half or less) only
+  fills points nothing else gives: nobody can sell that many copies. Bulk goods count.
   Recipes needing a specialization (`recipe.requires`, its spell) only count with that
   specialization (`Recipes:GetSpecialization(skillLine)`: the Guide's choice, else the one
   the character knows; `Recipes:SpecializationAllows`).

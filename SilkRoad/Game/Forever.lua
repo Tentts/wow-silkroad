@@ -21,6 +21,7 @@
 	SR.Game.GetAreaName(areaID)            zone / dungeon name
 	SR.Game.GetItemCount(itemID)           how many the character has (bags and bank)
 	SR.Game.IsRecipeTracked / SetRecipeTracked(recipeID[, tracked])  the objective tracker's recipe list
+	  SR.Game.IsGear(itemID)                 weapon or armour
 	  SR.Game.OpenRecipe(recipeID)           shows it in the professions window
 	SR.Game.GetRecipeName / GetItemName / GetProfessionName(id)  names in the client's language, or nil
 	SR.Game.SetWaypoint(uiMapID, x, y, title)  x, y in 0..1; returns true on success
@@ -418,6 +419,14 @@ end
 function Game.GetMapName(uiMapID)
 	local info = uiMapID and C_Map.GetMapInfo(uiMapID)
 	return info and info.name or nil
+end
+
+-- Whether an item is a weapon or a piece of armour (known without loading it).
+local GEAR_CLASSES = { [2] = true, [4] = true } -- Enum.ItemClass Weapon, Armor
+
+function Game.IsGear(itemID)
+	local classID = select(6, C_Item.GetItemInfoInstant(itemID))
+	return GEAR_CLASSES[classID] == true
 end
 
 -- Opens Blizzard's professions window on a learned recipe, with the game's own

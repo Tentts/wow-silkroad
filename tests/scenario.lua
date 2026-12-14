@@ -962,6 +962,24 @@ check(gainPlan.mode == "profitable" and bestPlan.mode == "cheapest", "plans say 
 check(gainPlan.steps[1].recipe.name == "Hillman's Shoulders" and gainPlan.steps[1].to == 155,
 	"profitable: the Shoulders, which sell for more than they cost, for as long as they give points")
 check(gainPlan.totalCost < 0 and gainPlan.totalCost < bestPlan.totalCost, "and the plan ends in profit, unlike the cheapest one")
+-- Green gear takes more copies than can be sold, so it's only used when nothing
+-- else gives the point. The Shoulders turn green at 143 (yellow 130, grey 155).
+do
+	local shoulders = bestPlan.steps[1].recipe
+	M.itemClasses[shoulders.product] = 4
+	M.itemClasses[bestPlan.steps[2].recipe.product] = 4
+	for _, mode in ipairs({ "cheapest", "profitable" }) do
+		local plan = SR.Planner:Plan(165, { from = 140, to = 160, availability = "trainer", resale = "best", mode = mode })
+		for _, planStep in ipairs(plan.steps) do
+			if planStep.recipe == shoulders then
+				check(planStep.to <= 143 or planStep.green, mode .. ": no green gear while another recipe gives the point")
+			end
+		end
+	end
+	local onlyGreen = SR.Planner:Plan(165, { from = 143, to = 145, availability = "trainer", resale = "best" })
+	check(onlyGreen.gaps == 0 and onlyGreen.steps[1].green, "green gear still fills points nothing else gives, and says so")
+	M.itemClasses = {}
+end
 plannerMarket.auction = savedAuction
 
 step("leveling planner: colours seen in the professions window")
