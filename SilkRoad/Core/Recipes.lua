@@ -34,6 +34,30 @@ local function StaticData()
 	return SR.StaticData or { professions = {}, recipes = {}, items = {} }
 end
 
+-- [recipeID] = the lowest skill a levelling guide crafts it at, built on first use.
+local guideLearn
+
+-- The client data has no learn level for trainer recipes, so the generator
+-- puts the yellow level, which is often too high. A guide that crafts the
+-- recipe earlier (SR.GuideRoutes) shows it can be learned by then.
+local function LearnLevel(id, row)
+	local learn = row[5]
+	if row[8] % 2 == 1 then
+		return learn -- exact
+	end
+	if not guideLearn then
+		guideLearn = {}
+		for _, route in pairs(SR.GuideRoutes or {}) do
+			for _, data in ipairs(route) do
+				for i = 3, #data, 2 do
+					guideLearn[data[i]] = math.min(guideLearn[data[i]] or data[1], data[1])
+				end
+			end
+		end
+	end
+	return math.min(learn, guideLearn[id] or learn)
+end
+
 local function Decode(id, row)
 	local reagents = {}
 	local list = row[10]
@@ -47,7 +71,7 @@ local function Decode(id, row)
 	end
 	return {
 		id = id, skillLine = row[1], name = name, product = row[3] or nil, quantity = row[4],
-		learn = row[5], yellow = row[6], gray = row[7],
+		learn = LearnLevel(id, row), yellow = row[6], gray = row[7],
 		learnExact = row[8] % 2 == 1, auto = math.floor(row[8] / 2) % 2 == 1,
 		recipeItem = row[9] or nil, reagents = reagents, requires = row[11],
 	}
@@ -515,6 +539,17 @@ local function Clamp(value, low, high)
 	return value
 end
 
+-- The skill from which a recipe is green: halfway from yellow to grey, rounded
+-- down, as the game does.
+local function GreenFrom(yellow, gray)
+	return math.floor((yellow + gray) / 2)
+end
+
+function Recipes:GetGreenLevel(recipe)
+	local yellow, gray = self:GetSkillLevels(recipe)
+	return yellow and GreenFrom(yellow, gray)
+end
+
 -- The skills where a recipe turns yellow and grey, from the game data
 -- corrected by the colours seen in the game, and the points one skill-up
 -- gives (1 unless the game said more). nil when the recipe has no levels.
@@ -530,7 +565,7 @@ function Recipes:GetSkillLevels(recipe)
 	yellow = Clamp(yellow, bounds.yellowMin, bounds.yellowMax)
 	gray = Clamp(math.max(gray, yellow + 1), bounds.grayMin, bounds.grayMax)
 	-- Green starts halfway between yellow and grey: move grey to match.
-	local green = (yellow + gray) / 2
+	local green = GreenFrom(yellow, gray)
 	if bounds.greenMax and green > bounds.greenMax then
 		gray = 2 * bounds.greenMax - yellow
 	elseif bounds.greenMin and green < bounds.greenMin then

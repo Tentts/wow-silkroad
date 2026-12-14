@@ -60,7 +60,7 @@ local function DifficultyColor(recipe, rank)
 		return nil
 	elseif rank < yellow then
 		return COLORS.orange
-	elseif rank < (yellow + gray) / 2 then
+	elseif rank < SR.Recipes:GetGreenLevel(recipe) then
 		return COLORS.yellow
 	elseif rank < gray then
 		return COLORS.green

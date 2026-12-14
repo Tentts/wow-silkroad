@@ -24,7 +24,7 @@
 	    materials: a craft that sells for more than it costs isn't free when
 	    levelling (materials up front, time, selling dozens of items), so
 	    the number of crafts a recipe needs always counts.
-	  * Green gear (a weapon or armour with a skill-up chance of half or less)
+	  * Green gear (a weapon or armour past halfway from yellow to grey)
 	    is left out: it takes many crafts, more copies than can be sold. It's
 	    used only for points no other recipe gives, chosen as in the cheapest
 	    mode. Consumables and materials sell in bulk, so green ones count.
@@ -63,8 +63,6 @@ Planner.MODES = { "cheapest", "profitable", "static" }
 
 -- Crafts per skill point a profit counts for, in the profitable mode.
 local MAX_PROFIT_CRAFTS = 4
--- A recipe is green from this skill-up chance down (halfway to grey).
-local GREEN_CHANCE = 0.5
 -- Score added to green gear: only used when no other recipe gives the point.
 local GREEN_PENALTY = 1e9
 
@@ -80,10 +78,10 @@ local function RankingCost(candidate)
 	return math.max(candidate.craftCost, candidate.materialCost * (1 - MAX_RESALE_SHARE), 0)
 end
 
--- What `candidate` scores per expected point (lower is better). chance: of a
--- skill-up; points: expected per craft.
-local function Score(candidate, chance, points, mode)
-	if candidate.gear and chance <= GREEN_CHANCE then
+-- What `candidate` scores per expected point (lower is better). greenGear: it's
+-- gear that has turned green; points: expected per craft.
+local function Score(candidate, greenGear, points, mode)
+	if greenGear then
 		return RankingCost(candidate) / points + GREEN_PENALTY
 	elseif mode ~= "profitable" then
 		return RankingCost(candidate) / points
@@ -256,7 +254,8 @@ local function BestAt(candidates, skill, acquired, mode)
 			local chance = Planner.SkillUpChance(recipe, skill)
 			local points = chance * select(3, SR.Recipes:GetSkillLevels(recipe))
 			if points > 0 then
-				local score = Score(candidate, chance, points, mode)
+				local greenGear = candidate.gear and skill >= SR.Recipes:GetGreenLevel(recipe)
+				local score = Score(candidate, greenGear, points, mode)
 				if candidate.learnKind ~= "known" and not acquired[recipe.id] then
 					score = score + candidate.learnCost / math.max(1, select(2, SR.Recipes:GetSkillLevels(recipe)) - skill)
 				end
@@ -265,7 +264,7 @@ local function BestAt(candidates, skill, acquired, mode)
 				end
 				-- Prefer cheaper; on equal cost, the more reliable skill-up.
 				if not best or score < bestScore or (score == bestScore and points > bestPoints) then
-					best, bestScore, bestPoints, bestGreen = candidate, score, points, candidate.gear and chance <= GREEN_CHANCE
+					best, bestScore, bestPoints, bestGreen = candidate, score, points, greenGear
 				end
 			end
 		end

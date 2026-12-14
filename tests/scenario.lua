@@ -174,7 +174,7 @@ check(belt.cost == 300 + 10, "cost mixes auction (bolt) and recorded vendor (thr
 check(belt.profit == belt.vendorPrice - 310, "no auction price: profit uses the vendor price")
 check(belt.auctionProfit == nil and belt.bestSale == "vendor", "no auction price: no AH profit, sell to vendor")
 check(belt.source == "Trainer", "trainer recipes")
-check(belt.levelText == "|cff40c040~50|r", "approximate trainer requirement, coloured green for skill 75")
+check(belt.levelText == "|cff40c040~30|r", "approximate trainer requirement (the guide crafts it at 30), coloured green for skill 75")
 
 local itemRecipe
 for _, row in ipairs(recipesPage.Table.rows) do
@@ -948,6 +948,8 @@ plannerMarket.auction = {}
 for itemID, price in pairs({ [2319] = 109, [4233] = 488, [2321] = 97, [4251] = 1068, [4247] = 1058, [2318] = 21, [4232] = 330 }) do
 	plannerMarket.auction[itemID] = { price = price, quantity = 100, seen = time() }
 end
+-- This is about ranking: the Gloves' learn level stays at 145 here (the guide shows 143).
+SR.Recipes:GetRecipe(3764).learn = 145
 local bestPlan = SR.Planner:Plan(165, { from = 140, to = 160, availability = "trainer", resale = "best" })
 check(bestPlan.steps[1].recipe.name == "Hillman's Shoulders" and bestPlan.steps[1].to == 145,
 	"Shoulders only until the Gloves can be learned")
@@ -980,6 +982,7 @@ do
 	check(onlyGreen.gaps == 0 and onlyGreen.steps[1].green, "green gear still fills points nothing else gives, and says so")
 	M.itemClasses = {}
 end
+SR.Recipes:GetRecipe(3764).learn = 143
 plannerMarket.auction = savedAuction
 
 step("leveling planner: colours seen in the professions window")
@@ -1127,6 +1130,20 @@ M.bags[2589] = nil
 
 step("leveling guide: static route and modes")
 do
+-- Trainer recipes have no learn level in the client data (the generator puts the
+-- yellow one): a guide crafting them earlier shows they can be learned by then.
+local headband = SR.Recipes:GetRecipe(10507) -- Nightscape Headband: yellow 200, in the guide from 185
+check(headband.learn == 185 and headband.yellow == 200 and not headband.learnExact,
+	"a trainer recipe can be learned by the skill the guide first crafts it at")
+check(SR.Recipes:GetRecipe(19082).learn == 265, "exact learn levels are kept")
+local gloves = SR.Recipes:GetRecipe(3764) -- yellow 145, grey 170
+check(SR.Recipes:GetGreenLevel(gloves) == 157, "green from halfway between yellow and grey, rounded down")
+local early = SR.Planner:Plan(165, { from = 185, to = 190, availability = "trainer" })
+local usable = false
+for _, candidate in ipairs((SR.Planner:Candidates(165, { availability = "trainer" }))) do
+	usable = usable or (candidate.recipe == headband and candidate.recipe.learn <= 185)
+end
+check(usable and early.gaps == 0, "so the price-based plans can use it while it's orange")
 local routes = SR.GuideRoutes
 for _, skillLine in ipairs({ 171, 164, 185, 333, 202, 129, 165, 197 }) do
 	local plan = SR.Planner:Plan(skillLine, { from = 1, to = 300, mode = "static" })

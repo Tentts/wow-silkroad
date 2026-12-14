@@ -215,7 +215,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   most 75% of the materials), so a profitable craft never counts as free. That is the cheapest mode: the profitable
   mode drops the limit (a profit counts for at most 4 crafts per point), and the static
   mode follows `SR.GuideRoutes` instead of choosing (`settings.guide.mode`). In both
-  price-based modes green gear (`SR.Game.IsGear`, skill-up chance of half or less) only
+  price-based modes green gear (`SR.Game.IsGear`, `Recipes:GetGreenLevel`: halfway from
+  yellow to grey, rounded down, as colours seen in game confirm) only
   fills points nothing else gives: nobody can sell that many copies. Bulk goods count.
   Recipes needing a specialization (`recipe.requires`, its spell) only count with that
   specialization (`Recipes:GetSpecialization(skillLine)`: the Guide's choice, else the one
@@ -368,7 +369,10 @@ Details are in `docs/FOREVER_API_NOTES.md`.
   known recipes are recorded by recipe ID. `C_TradeSkillUI.GetRecipeInfo` gives each
   listed recipe's colour at the current skill (`relativeDifficulty`: 0 orange, 1 yellow,
   2 green, 3 grey) and `numSkillUps`, but not the skill levels where colours change.
-- Trainer recipes have no learn level in the client data; it's estimated and shown with `~`.
+- Trainer recipes have no learn level in the client data; it's estimated and shown with `~`:
+  the yellow level (often too high), or lower when a guide in `SR.GuideRoutes` crafts the
+  recipe earlier. With the yellow level the planner never saw them orange, and priced far
+  dearer routes than the static one.
   Forever's trainers teach a rank only once the skill reaches the current cap (75, 150, 225).
 - Recipe tracking is `C_TradeSkillUI.SetRecipeTracked(recipeID, tracked, isRecraft)`, with
   `TRACKED_RECIPE_UPDATE`. The game may refuse recipes the character can't craft;
