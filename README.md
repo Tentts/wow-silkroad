@@ -123,12 +123,20 @@ Named shopping lists for the auction house, shared by all your characters.
   the **suggestions** (Light Leather, Light Hide...), or use an item ID or a shift-clicked link.
 - **Fill them from recipes**: right-click a recipe for its reagents, or its raw materials
   (lists named like *Medium Armor Kit x2 (raw)*).
+- **Search a recipe's materials**: with the auction house and a profession open, press
+  **Search materials** on the recipe you're looking at. Its reagents (for one craft) go on a
+  **temporary list** in the Buy Lists tab and the first one is searched. The temporary list is
+  replaced by your next search and forgotten when you log out, unless you **save** it.
 - Each item shows how many you **have**, how many are **left** to buy, and the cost at the
   latest scan prices. Items you have enough of are marked done, and so are finished lists.
 - **Buy them** from the **Buy Lists tab** in the auction house: pick a list, click an item
   to search it, set the quantity (what's left, by default), then **Buy** and **Confirm** at
   the price the auction house quotes. **Next item** moves on to the next thing to buy.
   The game needs a click for every purchase, so nothing is ever bought automatically.
+- **Change lists without leaving the auction house**: the tab can create, rename, copy,
+  delete and save lists, add items, and (right-click an item) change amounts or remove them.
+- Items a merchant was seen selling are marked **(vendor)**, with their vendor price when
+  picked, and **Next item** skips them, so you don't pay auction prices for them.
 - Stackable reagents are bought by **quantity**; other items one **whole auction** at a time,
   cheapest per item first. Your own auctions are skipped, and changing the quantity after
   **Buy** drops the quote, so you always confirm the amount you see.
@@ -188,7 +196,8 @@ worked out from current prices instead of a fixed guide.
   SilkRoad records the results too, without a request of its own.
 - A small **SilkRoad tab** in the auction house window shows the last scan and its progress,
   and has a **Scan now** button, the auto-scan toggle and shortcuts into SilkRoad.
-- A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item.
+- A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item, and manages them.
+- With **EllesmereUI** installed, both tabs take on its look.
 
 ### Prices everywhere
 

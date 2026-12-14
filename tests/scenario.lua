@@ -2114,6 +2114,36 @@ M.RunTimers()
 check(SR.Scanner.state == "idle" and SR.DB:GetMarket().auction[2589].price == 40, "and reads them once they arrive")
 M.replicate = savedReplicate
 
+step("auction house tabs cover the window")
+do
+	for _, panel in ipairs({ SilkRoadAuctionHousePanel, SilkRoadBuyListsPanel }) do
+		check(panel.Background and panel.Background:IsShown(), "each tab draws its own background")
+		check(panel.__points.TOPLEFT[5] == -22 and panel.__points.BOTTOMRIGHT[5] == 29, "from the title down to the money bar")
+	end
+	check(M.skins.SilkRoad, "registered for EllesmereUI's skinning")
+	local skinned, selected = {}, {}
+	local facade = setmetatable({
+		SetTabSelection = function(tab, on) selected[tab] = on end,
+	}, { __index = function(_, kind)
+		return function(frame) skinned[kind] = skinned[kind] or {}; skinned[kind][frame] = true end
+	end })
+	M.skins.SilkRoad(facade)
+	local buyTab = SR.BuyListsTab
+	check(skinned.Shell[SilkRoadBuyListsPanel] and skinned.Shell[SilkRoadAuctionHousePanel], "backgrounds take the skin's look")
+	check(skinned.Panel[buyTab.ListBox] and skinned.Panel[buyTab.Card] and skinned.Button[buyTab.Card.BuyButton]
+		and skinned.Dropdown[buyTab.ListDropdown] and skinned.EditBox[buyTab.ItemInput]
+		and skinned.Checkbox[SilkRoadAuctionHousePanel.AutoScan], "and so do the boxes and controls")
+	local button = LibAHTab:GetButton("SilkRoadBuyLists")
+	check(skinned.Tab[button], "and the tab buttons")
+	LibAHTab:SetSelected("SilkRoadBuyLists")
+	check(selected[button] == true, "the open tab is marked")
+	LibAHTab:SetSelected("SilkRoad")
+	check(selected[button] == false, "and unmarked when another opens")
+	local late
+	SR.Skin:Apply(function(skin) late = skin end)
+	check(late == facade, "frames made later are skinned at once")
+end
+
 step("Blizzard's tabs take over again")
 LibAHTab:SetSelected("SilkRoad")
 check(ahPanel:IsVisible(), "SilkRoad tab open")
@@ -2522,6 +2552,109 @@ SR:SetSetting("professionPrices", true)
 check(panel:IsShown(), "and on again")
 for _, id in ipairs({ 2319, 2318, 2313 }) do market.auction[id] = nil end
 SR.DB.global.vendorPrices[2320] = nil
+
+---------------------------------------------------------------------------
+step("searching a recipe's materials from the professions window")
+do
+	local buyTab, buyer = SR.BuyListsTab, SR.AuctionBuyer
+	local TEMP = SR.BuyLists.TEMP_ID
+	local saved = #SR.BuyLists:GetLists()
+	local function Button() return SR.ProfessionPrices.SearchButton end
+	form:Init({ recipeID = 2165 }) -- Medium Armor Kit: 4 Medium Leather, 1 Coarse Thread
+	check(not Button() or not Button():IsShown(), "no search button with the auction house closed")
+	SR.DB.global.vendorPrices[2320] = { price = 10, seen = time() } -- a merchant sells Coarse Thread
+	M.ahListings[2319] = { { 20, 100 } }
+	M.OpenAuctionHouse()
+	M.RunTimers()
+	check(Button() and Button():IsShown() and Button():GetParent() == form, "a search button once the auction house opens")
+	check(select(2, Button():GetPoint(1)) == SR.ProfessionPrices.panel, "on the prices panel's title line")
+	SR:SetSetting("professionPrices", false)
+	check(Button():IsShown() and select(2, Button():GetPoint(1)) == form.Reagents, "there with the prices turned off too")
+	SR:SetSetting("professionPrices", true)
+
+	M.lastPopup = nil
+	M.Click(Button())
+	M.RunTimers()
+	local temporary = SR.BuyLists:GetList(TEMP)
+	check(temporary and #temporary.items == 2 and SR.BuyLists:GetItem(temporary, 2319).quantity == 4,
+		"the recipe's reagents for one craft on a temporary list")
+	check(#SR.BuyLists:GetLists() == saved, "which isn't saved with the others")
+	check(SilkRoadBuyListsPanel:IsVisible() and buyTab:CurrentList() == temporary, "shown in the Buy Lists tab")
+	check(buyTab.itemID == 2319 and buyer.state == "ready", "the first reagent worth buying there is searched")
+	check(M.lastPopup and M.lastPopup.text:find("Vendors also sell these reagents", 1, true), "vendor-sold reagents are warned about")
+	M.lastPopup = nil
+	check(not buyTab.Card.Vendor:IsShown(), "no vendor warning on an item no vendor sells")
+	local nameColumn = buyTab.Items.config.columns[1]
+	for _, row in ipairs(buyTab.entries) do
+		local tagged = nameColumn.format(row.name, row):find("(vendor)", 1, true) ~= nil
+		check(tagged == (row.itemID == 2320), "only the vendor-sold item is marked in the list")
+	end
+	M.Click(buyTab.Card.NextButton)
+	check(buyTab.itemID == 2319, "Next item skips what a vendor sells")
+	buyTab:SelectItem(2320)
+	M.RunTimers()
+	check(buyTab.Card.Vendor:IsShown() and buyTab.Card.Vendor:GetText():find(SR.Util.FormatMoney(10), 1, true),
+		"and picking it says what a vendor asks")
+
+	check(not buyTab.RenameButton:IsEnabled() and buyTab.CopyButton:GetText() == "Save as list", "the temporary list is saved, not renamed")
+	M.Click(buyTab.CopyButton)
+	M.AcceptPopup("Armor kits")
+	M.RunTimers()
+	local kits = SR.BuyLists:FindByName("Armor kits")
+	check(kits and #kits.items == 2 and SR.BuyLists:GetList(TEMP) == nil and buyTab:CurrentList() == kits,
+		"saving keeps it as a new list and drops the temporary one")
+	check(buyTab.itemID == nil and buyer.state == "idle", "and nothing is selected")
+	check(buyTab.RenameButton:IsEnabled() and buyTab.CopyButton:GetText() == "Copy", "saved lists can be renamed and copied")
+	M.Click(buyTab.RenameButton)
+	M.AcceptPopup("Kits")
+	M.RunTimers()
+	check(kits.name == "Kits", "Rename in the auction house")
+	M.Click(buyTab.CopyButton)
+	M.RunTimers()
+	local copy = buyTab:CurrentList()
+	check(copy ~= kits and copy.name == "Kits (2)" and #copy.items == 2, "Copy in the auction house")
+	M.Click(buyTab.DeleteButton)
+	M.AcceptPopup()
+	M.RunTimers()
+	check(SR.BuyLists:GetList(copy.id) == nil, "Delete asks first")
+	M.Click(buyTab.NewButton)
+	M.AcceptPopup("Fresh")
+	M.RunTimers()
+	local fresh = buyTab:CurrentList()
+	check(fresh.name == "Fresh" and #buyTab.Items.rows == 0, "New in the auction house")
+
+	buyTab.ItemInput:SetText("2589")
+	buyTab.AmountInput:SetText("12")
+	M.Click(buyTab.AddButton)
+	M.RunTimers()
+	check(SR.BuyLists:GetItem(fresh, 2589).quantity == 12 and #buyTab.Items.rows == 1, "items are added from the tab")
+	buyTab:SelectItem(2589)
+	M.RunTimers()
+	M.Click(buyTab.Items.ScrollBox.__active[1], "RightButton")
+	M.PickContextMenu("Change amount")
+	M.AcceptPopup("30")
+	M.RunTimers()
+	check(SR.BuyLists:GetItem(fresh, 2589).quantity == 30
+		and buyTab.Card.Quantity:GetText() == tostring(buyTab.entries[1].remaining), "amounts change, and the card follows")
+	M.Click(buyTab.Items.ScrollBox.__active[1], "RightButton")
+	M.PickContextMenu("Remove")
+	M.RunTimers()
+	check(#fresh.items == 0 and buyTab.itemID == nil, "and items can be removed")
+
+	M.Click(Button())
+	M.RunTimers()
+	M.lastPopup = nil
+	M.Click(buyTab.DeleteButton)
+	M.RunTimers()
+	check(M.lastPopup == nil and SR.BuyLists:GetList(TEMP) == nil and buyTab:CurrentList() ~= nil,
+		"the temporary list is discarded without asking")
+	M.CloseAuctionHouse()
+	check(not Button():IsShown(), "no search button once the auction house closes")
+	SR.BuyLists:Delete(fresh.id)
+	SR.BuyLists:Delete(kits.id)
+	SR.DB.global.vendorPrices[2320] = nil
+	M.ahListings[2319] = nil
+end
 
 ---------------------------------------------------------------------------
 step("how old the scan data is, on login")

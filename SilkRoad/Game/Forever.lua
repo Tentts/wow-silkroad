@@ -510,6 +510,7 @@ local PRICE_SORT = { { sortOrder = 0, reverseSort = false } } -- Enum.AuctionHou
 
 -- Events the buyer listens to, by purpose.
 Game.auctionEvents = {
+	opened = "AUCTION_HOUSE_SHOW",
 	results = { "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" },
 	price = "COMMODITY_PRICE_UPDATED",
 	purchased = { "COMMODITY_PURCHASE_SUCCEEDED", "AUCTION_HOUSE_PURCHASE_COMPLETED" },

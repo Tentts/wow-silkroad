@@ -34,11 +34,19 @@ Pages in the SilkRoad window, in sidebar order:
 | Settings | `Modules/Settings.lua` | General, Prices and Data tabs (pinned to the bottom) |
 | About | `Modules/About.lua` | Version, project links (copyable boxes), how to open an issue; pinned under Settings |
 
-In the auction house window (tabs added with LibAHTab):
+In the auction house window (tabs added with LibAHTab). Each tab is built with
+`SR.AuctionFrames` (`UI/AuctionFrames.lua`): `CreateTabPanel` covers the window from the
+title to the money bar with its own background (else the previous Blizzard tab's boxes and a
+skin's dividers show through), then a top bar at Blizzard's search bar height and
+`CreateInset` boxes from `CONTENT_TOP` down. Pass the panel's controls to `SR.Skin`
+(`UI/Skin.lua`), which hands them to EllesmereUI's public `RegisterSkin` API when installed.
 
 - **SilkRoad** tab (`UI/AuctionHouseTab.lua`): scan status, Scan now, auto-scan, shortcuts.
 - **Buy Lists** tab (`UI/AuctionHouseBuyLists.lua`): buys a list item by item through
-  `Core/AuctionBuyer.lua`.
+  `Core/AuctionBuyer.lua`, and manages lists (new, rename, copy, delete, add items, amounts).
+  Vendor-sold items are tagged, warned about on the card and skipped by Next item. It also
+  shows the **temporary list** (`BuyLists.TEMP_ID`, memory only, not in `GetLists()`), filled
+  by `Tab:SearchRecipe` and kept with `BuyLists:SaveTemporary`.
 
 The recipe right-click menu (`UI/RecipeMenu.lua`), shared by Recipes and Leveling Guide:
 Track in objectives / Stop tracking, Add to / Remove from favorites, Add to a buy list...,
@@ -77,7 +85,9 @@ never stored on the buttons.
 
 Blizzard's professions window (`UI/ProfessionPrices.lua`): a panel under the reagents of
 the recipe shown, with materials, raw cost, auction and vendor prices and profits. It
-post-hooks the schematic form's `Init` through `SR.Game.HookRecipeView`.
+post-hooks the schematic form's `Init` through `SR.Game.HookRecipeView` (which hooks a
+form only once, so this component owns it). While the auction house is open it also shows
+**Search materials** (the recipe's reagents on the temporary list), even with prices off.
 
 On login (`Core/AuctionScanner.lua`, `Scanner:ReportDataAge`): a chat warning when the
 auction house's prices are more than 3 hours old, or when it has none but others do. Logins
@@ -91,7 +101,7 @@ SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
   Data/Forever/    Recipes.lua and MapOverlays.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
-  UI/              window, DataTable, Widgets, tooltips, AH tabs, menus, suggestions, glows
+  UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
   Libs/            LibStub, LibAHTab (unmodified)
@@ -378,6 +388,8 @@ Done (released up to 0.7.14):
 - prices panel in Blizzard's professions window
 - full-bags helper (optional)
 - where to farm any item (unreleased, on `dev`)
+- searching a recipe's materials from the professions window, and list management in the
+  auction house's Buy Lists tab (unreleased)
 
 Roadmap (README): crafting queue, more languages, other game versions through the version
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
@@ -387,6 +399,9 @@ Not yet verified in game: the sources window's zone map (tiles, overlays and dot
 subzone names of camps), where to farm's node yields, leather and cloth levels and the
 zones they pick, the rank training requirements (from wow-professions.com's
 Forever guides) and their quest givers, vendors and trainers found in QuestieDB,
-the Buy Lists tab's purchase flow end to end, the Raw cost
+the Buy Lists tab's purchase flow end to end, whether the professions window stays open
+next to the auction house, the layout of the Search materials button and of the Buy Lists
+tab's list and add-item rows, both auction house tabs' backgrounds with and without
+EllesmereUI, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
 session.

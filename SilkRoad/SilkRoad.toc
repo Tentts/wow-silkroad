@@ -11,7 +11,7 @@
 ## AddonCompartmentFunc: SilkRoad_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: SilkRoad_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: SilkRoad_OnAddonCompartmentLeave
-## OptionalDeps: Auctionator, QuestieDB, Questie, TomTom, GatherMate2
+## OptionalDeps: Auctionator, QuestieDB, Questie, TomTom, GatherMate2, EllesmereUI
 
 # Libraries (skipped automatically when another addon loaded the same or newer version)
 Libs\LibStub\LibStub.lua
@@ -51,6 +51,8 @@ Core\BagSpace.lua
 
 # UI framework
 UI\Widgets.lua
+UI\Skin.lua
+UI\AuctionFrames.lua
 UI\MapView.lua
 UI\DataTable.lua
 UI\MainFrame.lua

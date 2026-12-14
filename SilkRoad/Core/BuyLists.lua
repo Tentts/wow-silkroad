@@ -6,6 +6,10 @@
 	Lists are shared by all characters (SilkRoadDB.buyLists). What is still
 	to buy compares the wanted amount with what the current character has.
 
+	One more list, the temporary one (id TEMP_ID), holds the reagents of the
+	recipe last searched from the professions window. It lives only in this
+	session and isn't among GetLists(); SaveTemporary keeps it.
+
 	Fires BUYLISTS_UPDATED when a list is created, changed or deleted.
 ]]
 local _, SR = ...
@@ -15,6 +19,8 @@ local Util = SR.Util
 local BuyLists = SR:NewComponent("BuyLists")
 
 local MAX_QUANTITY = 99999
+
+BuyLists.TEMP_ID = 0 -- saved lists are numbered from 1
 
 function BuyLists:OnInitialize()
 	local store = SR.DB.global.buyLists
@@ -49,6 +55,9 @@ function BuyLists:GetLists()
 end
 
 function BuyLists:GetList(id)
+	if id == self.TEMP_ID then
+		return self.temporary
+	end
 	return id and self.store.lists[id] or nil
 end
 
@@ -109,10 +118,44 @@ function BuyLists:Duplicate(id)
 end
 
 function BuyLists:Delete(id)
-	if self.store.lists[id] then
+	if id == self.TEMP_ID and self.temporary then
+		self.temporary = nil
+		Changed()
+	elseif self.store.lists[id] then
 		self.store.lists[id] = nil
 		Changed()
 	end
+end
+
+-- Replaces the temporary list with a recipe's reagents for one craft.
+-- Returns the list (nil when there is nothing to buy: every reagent is
+-- soulbound), the vendor-sold itemIDs and the soulbound ones left out.
+function BuyLists:SetTemporaryFromRecipe(recipe)
+	local reagents, vendorSold, bound = self:RecipeReagents(recipe, 1)
+	if #reagents == 0 then
+		return nil, vendorSold, bound
+	end
+	self.temporary = { id = self.TEMP_ID, name = recipe.name or L["Recipe"], items = {}, created = time() }
+	for _, reagent in ipairs(reagents) do
+		self:AddItem(self.TEMP_ID, reagent.itemID, reagent.quantity, true)
+	end
+	Changed()
+	return self.temporary, vendorSold, bound
+end
+
+-- Keeps the temporary list as a saved one and drops the temporary one.
+function BuyLists:SaveTemporary(name)
+	local source = self.temporary
+	if not source then
+		return nil
+	end
+	local list = self:Create(name)
+	for _, item in ipairs(source.items) do
+		list.items[#list.items + 1] = { itemID = item.itemID, quantity = item.quantity }
+	end
+	self.temporary = nil
+	Changed()
+	return list
 end
 
 ---------------------------------------------------------------------------
@@ -269,6 +312,7 @@ function BuyLists:BuildItemRows(list)
 		local display = Util.GetItemDisplay(entry.itemID)
 		entry.name, entry.icon, entry.link = display.name, display.icon, display.link
 		entry.quality = entry.remaining == 0 and 0 or display.quality -- done: shown grey
+		entry.vendorSold = SR.Prices:IsSoldByVendor(entry.itemID)
 	end
 	return entries, totals
 end

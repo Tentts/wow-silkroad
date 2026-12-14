@@ -2,18 +2,25 @@
 	The "Buy Lists" tab of the auction house window: pick a list, then buy
 	what's left of it item by item. Each purchase takes two clicks (Buy,
 	then Confirm at the price the server quotes); the game doesn't let
-	addons buy without a click. Lists are managed in SilkRoad's Buy Lists
-	page.
+	addons buy without a click.
+
+	Lists can be made, renamed, copied, deleted and edited here too. The
+	temporary list (see Core/BuyLists.lua) is filled by the professions
+	window's "Search materials" button and can be saved as a new list.
+	Items a merchant was seen selling are marked, so they aren't bought here
+	by mistake.
 ]]
 local _, SR = ...
 local L = SR.L
 local Util = SR.Util
 local Widgets = SR.Widgets
+local AuctionFrames = SR.AuctionFrames
 
 local Tab = SR:NewComponent("BuyListsTab")
 
 local TAB_ID = "SilkRoadBuyLists"
 local CARD_WIDTH = 300
+local VENDOR_COLOR = "ffff8040"
 
 function Tab:OnEnable()
 	SR:RegisterCallback("BUYLISTS_UPDATED", function()
@@ -38,42 +45,66 @@ function Tab:Create(LibAHTab)
 	if self.panel or LibAHTab:DoesIDExist(TAB_ID) then
 		return
 	end
-	local panel = CreateFrame("Frame", "SilkRoadBuyListsPanel", AuctionHouseFrame)
-	panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 12, -64)
-	panel:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -12, 32)
+	local panel = AuctionFrames.CreateTabPanel("SilkRoadBuyListsPanel")
 	self.panel = panel
 
-	-- Top row: which list, its progress, and a way to manage lists.
-	self.ListDropdown = Widgets.CreateDropdown(panel, 220, function()
+	-- Top row: which list, and what can be done with it.
+	self.ListDropdown = Widgets.CreateDropdown(panel, 180, function()
 		local options = {}
+		local temporary = SR.BuyLists:GetList(SR.BuyLists.TEMP_ID)
+		if temporary then
+			options[1] = { value = temporary.id, label = L["%s (temporary)"]:format(temporary.name) }
+		end
 		for _, list in ipairs(SR.BuyLists:GetLists()) do
 			options[#options + 1] = { value = list.id, label = list.name }
 		end
 		return options
 	end, function()
-		return SR.DB.settings.buyLists.selected
+		local list = self:CurrentList()
+		return list and list.id
 	end, function(id)
-		SR.DB.settings.buyLists.selected = id
-		self.itemID = nil
-		SR.AuctionBuyer:Reset()
-		self:Refresh()
+		self:ShowList(id)
 	end)
-	self.ListDropdown:SetPoint("TOPLEFT", 0, 0)
+	self.ListDropdown:SetPoint("TOPLEFT", AuctionFrames.TOOLBAR_LEFT, AuctionFrames.TOOLBAR_Y)
 
-	local manage = Widgets.CreateButton(panel, L["Manage lists"], 130, function()
+	local previous = self.ListDropdown
+	local function ListButton(label, width, run)
+		local button = Widgets.CreateButton(panel, label, width, run)
+		button:SetPoint("LEFT", previous, "RIGHT", previous == self.ListDropdown and 8 or 4, 0)
+		previous = button
+		return button
+	end
+	self.NewButton = ListButton(L["New"], 60, function() self:NewList() end)
+	self.RenameButton = ListButton(L["Rename"], 80, function() self:RenameList() end)
+	self.CopyButton = ListButton(L["Copy"], 120, function() self:CopyList() end)
+	self.DeleteButton = ListButton(L["Delete"], 70, function() self:DeleteList() end)
+
+	local manage = Widgets.CreateButton(panel, L["Manage lists"], 120, function()
 		SR.UI:OpenPage("buylists")
 	end)
-	manage:SetPoint("TOPRIGHT", 0, 0)
-
-	self.Summary = Widgets.CreateLabel(panel, "", "GameFontHighlightSmall")
-	self.Summary:SetPoint("LEFT", self.ListDropdown, "RIGHT", 14, 0)
-	self.Summary:SetPoint("RIGHT", manage, "LEFT", -10, 0)
+	manage:SetPoint("TOPRIGHT", -8, AuctionFrames.TOOLBAR_Y)
 
 	self:CreateCard(panel)
 
-	self.Items = Widgets.CreateDataTable(panel, {
+	-- Left: the list's items, their total and the add row, in one box.
+	local box = AuctionFrames.CreateInset(panel, "auctionhouse-background-index")
+	box:SetPoint("TOPLEFT", 0, AuctionFrames.CONTENT_TOP)
+	box:SetPoint("BOTTOMRIGHT", self.Card, "BOTTOMLEFT", -4, 0)
+	self.ListBox = box
+	self:CreateAddRow(box)
+
+	self.Items = Widgets.CreateDataTable(box, {
 		columns = {
-			{ key = "name", title = L["Item"], kind = "item" },
+			{
+				key = "name", title = L["Item"], kind = "item",
+				format = function(value, row)
+					local name = Util.ColorByQuality(value, row.quality)
+					if row.vendorSold then
+						name = name .. " " .. Util.ColorText(L["(vendor)"], VENDOR_COLOR)
+					end
+					return name
+				end,
+			},
 			{
 				key = "remaining", title = L["Left"], width = 56, align = "RIGHT", sortDescFirst = true,
 				format = function(value)
@@ -87,23 +118,79 @@ function Tab:Create(LibAHTab)
 		emptyIcon = "Interface\\Icons\\INV_Misc_Note_01",
 		emptyTitle = L["No buy lists"],
 		emptyBody = L.AH_BUYLISTS_EMPTY_BODY,
-		onRowClick = function(row)
-			self:SelectItem(row.itemID)
+		onRowClick = function(row, mouseButton, rowFrame)
+			if mouseButton == "RightButton" then
+				self:ShowItemMenu(row, rowFrame)
+			else
+				self:SelectItem(row.itemID)
+			end
 		end,
 	})
-	self.Items:SetPoint("TOPLEFT", self.ListDropdown, "BOTTOMLEFT", 0, -12)
-	self.Items:SetPoint("BOTTOMRIGHT", self.Card, "BOTTOMLEFT", -12, 0)
+	self.Items:SetPoint("TOPLEFT", 8, -8)
+	self.Items:SetPoint("BOTTOMRIGHT", -8, 58)
+
+	-- Progress of the list, between its items and the add row.
+	self.Summary = Widgets.CreateLabel(box, "", "GameFontHighlightSmall")
+	self.Summary:SetPoint("TOPLEFT", self.Items, "BOTTOMLEFT", 2, -6)
 
 	panel:SetScript("OnShow", function()
 		self:Refresh()
 	end)
 
 	LibAHTab:CreateTab(TAB_ID, panel, L["Buy Lists"], L["Buy Lists"])
+	AuctionFrames.SkinTab(LibAHTab, TAB_ID, panel)
+
+	local card = self.Card
+	SR.Skin:Widgets("Button", self.NewButton, self.RenameButton, self.CopyButton, self.DeleteButton,
+		manage, self.AddButton, card.BuyButton, card.CancelButton, card.NextButton)
+	SR.Skin:Widgets("Dropdown", self.ListDropdown)
+	SR.Skin:Widgets("EditBox", self.ItemInput, self.AmountInput, card.Quantity)
+	SR.Skin:Widgets("ScrollBar", self.Items.ScrollBar)
+end
+
+-- Bottom left: put another item on the list.
+function Tab:CreateAddRow(panel)
+	local itemLabel = Widgets.CreateLabel(panel, L["Add item"], "GameFontNormal")
+	itemLabel:SetPoint("BOTTOMLEFT", 14, 14)
+
+	self.ItemInput = Widgets.CreateInput(panel, 160, function()
+		self:AddFromInput()
+	end)
+	self.ItemInput:SetPoint("LEFT", itemLabel, "RIGHT", 12, 0)
+	self.Suggestions = Widgets.AttachItemSuggestions(self.ItemInput, function()
+		self.AmountInput:SetFocus()
+		self.AmountInput:HighlightText()
+	end, true) -- upwards: the row is at the bottom of the window
+	Widgets.AttachTooltip(self.ItemInput, L["Add item"], L.ITEM_SUGGEST_HINT)
+
+	local amountLabel = Widgets.CreateLabel(panel, L["Amount"], "GameFontNormal")
+	amountLabel:SetPoint("LEFT", self.ItemInput, "RIGHT", 12, 0)
+
+	self.AmountInput = Widgets.CreateInput(panel, 44, function()
+		self:AddFromInput()
+	end)
+	self.AmountInput:SetNumeric(true)
+	self.AmountInput:SetText("1")
+	self.AmountInput:SetPoint("LEFT", amountLabel, "RIGHT", 10, 0)
+
+	self.AddButton = Widgets.CreateButton(panel, L["Add"], 70, function()
+		self:AddFromInput()
+	end)
+	self.AddButton:SetPoint("LEFT", self.AmountInput, "RIGHT", 8, 0)
+
+	-- Shift-clicking an item while the box has focus drops its link in.
+	if ChatFrameUtil and ChatFrameUtil.InsertLink then
+		hooksecurefunc(ChatFrameUtil, "InsertLink", function(link)
+			if link and self.ItemInput:HasFocus() then
+				self.ItemInput:SetText(link)
+			end
+		end)
+	end
 end
 
 function Tab:CreateCard(panel)
-	local card = Widgets.CreatePanel(panel, 0.35)
-	card:SetPoint("TOPRIGHT", 0, -34)
+	local card = AuctionFrames.CreateInset(panel, "auctionhouse-background-index")
+	card:SetPoint("TOPRIGHT", 0, AuctionFrames.CONTENT_TOP)
 	card:SetPoint("BOTTOMRIGHT")
 	card:SetWidth(CARD_WIDTH)
 	self.Card = card
@@ -166,6 +253,11 @@ function Tab:CreateCard(panel)
 	card.Message:SetWidth(CARD_WIDTH - 24)
 	card.Message:SetSpacing(2)
 
+	card.Vendor = Widgets.CreateLabel(card, "", "GameFontNormal")
+	card.Vendor:SetPoint("BOTTOMLEFT", 12, 12)
+	card.Vendor:SetWidth(CARD_WIDTH - 24)
+	card.Vendor:SetSpacing(2)
+
 	card.Hint = Widgets.CreateLabel(card, L.AH_BUYLISTS_HINT, "GameFontDisable", "CENTER")
 	card.Hint:SetPoint("CENTER")
 	card.Hint:SetWidth(CARD_WIDTH - 40)
@@ -176,6 +268,13 @@ end
 ---------------------------------------------------------------------------
 
 function Tab:CurrentList()
+	if self.temporary then
+		local temporary = SR.BuyLists:GetList(SR.BuyLists.TEMP_ID)
+		if temporary then
+			return temporary
+		end
+		self.temporary = false -- saved or discarded
+	end
 	local settings = SR.DB.settings.buyLists
 	local list = SR.BuyLists:GetList(settings.selected)
 	if not list then
@@ -183,6 +282,17 @@ function Tab:CurrentList()
 		settings.selected = list and list.id or nil
 	end
 	return list
+end
+
+-- Shows another list, dropping the selected item and any quote for it.
+function Tab:ShowList(id)
+	self.temporary = id == SR.BuyLists.TEMP_ID
+	if not self.temporary then
+		SR.DB.settings.buyLists.selected = id
+	end
+	self.itemID = nil
+	SR.AuctionBuyer:Reset()
+	self:Refresh()
 end
 
 function Tab:EntryFor(itemID)
@@ -201,7 +311,8 @@ function Tab:SelectItem(itemID)
 	self:Refresh()
 end
 
--- The next item still to buy, after the selected one (in list order).
+-- The next item still to buy, after the selected one (in list order),
+-- leaving out those a vendor sells.
 function Tab:SelectNext()
 	local entries = self.entries or {}
 	local start = 0
@@ -212,11 +323,139 @@ function Tab:SelectNext()
 	end
 	for offset = 1, #entries do
 		local entry = entries[(start + offset - 1) % #entries + 1]
-		if entry.remaining > 0 and entry.itemID ~= self.itemID then
+		if entry.remaining > 0 and not entry.vendorSold and entry.itemID ~= self.itemID then
 			self:SelectItem(entry.itemID)
 			return
 		end
 	end
+end
+
+---------------------------------------------------------------------------
+-- Searching a recipe's materials
+---------------------------------------------------------------------------
+
+-- From the professions window: the recipe's reagents become the temporary
+-- list, shown here, and the first one worth buying here is searched.
+function Tab:SearchRecipe(recipe)
+	local list, vendorSold, bound = SR.BuyLists:SetTemporaryFromRecipe(recipe)
+	local boundNames = {}
+	for _, itemID in ipairs(bound) do
+		boundNames[#boundNames + 1] = Util.GetItemDisplay(itemID).name
+	end
+	if not list then
+		SR:Print(L["Nothing to buy for %s: its reagents are soulbound (%s)."]:format(
+			recipe.name or L["Recipe"], table.concat(boundNames, ", ")))
+		return
+	end
+	if #bound > 0 then
+		SR:Print(L["Left out, soulbound: get them yourself (%s)."]:format(table.concat(boundNames, ", ")))
+	end
+	LibStub("LibAHTab-1-0"):SetSelected(TAB_ID)
+	self:ShowList(list.id)
+	self:SelectNext()
+	SR.UI:ShowVendorNotice(vendorSold)
+end
+
+---------------------------------------------------------------------------
+-- Managing lists
+---------------------------------------------------------------------------
+
+function Tab:NewList()
+	Widgets.Prompt(L["Name of the new buy list:"], SR.BuyLists:UniqueName(L["Buy list"]), function(name)
+		self:ShowList(SR.BuyLists:Create(name).id)
+	end)
+end
+
+function Tab:RenameList()
+	local list = self:CurrentList()
+	if not list or list.id == SR.BuyLists.TEMP_ID then
+		return
+	end
+	Widgets.Prompt(L["New name for %s:"]:format(list.name), list.name, function(name)
+		SR.BuyLists:Rename(list.id, name)
+	end)
+end
+
+-- A saved list is duplicated; the temporary one is saved under a name.
+function Tab:CopyList()
+	local list = self:CurrentList()
+	if not list then
+		return
+	end
+	if list.id ~= SR.BuyLists.TEMP_ID then
+		self:ShowList(SR.BuyLists:Duplicate(list.id).id)
+		return
+	end
+	Widgets.Prompt(L["Name of the new buy list:"], SR.BuyLists:UniqueName(list.name), function(name)
+		local saved = SR.BuyLists:SaveTemporary(name)
+		if saved then
+			self:ShowList(saved.id)
+		end
+	end)
+end
+
+function Tab:DeleteList()
+	local list = self:CurrentList()
+	if not list then
+		return
+	end
+	if list.id == SR.BuyLists.TEMP_ID then
+		SR.BuyLists:Delete(list.id) -- nothing saved to lose: no question
+		return
+	end
+	Widgets.Confirm(L["Delete the buy list %s?"]:format(list.name), function()
+		SR.BuyLists:Delete(list.id)
+	end)
+end
+
+-- After the amount wanted changed: the card asks for what's left now.
+function Tab:SyncQuantity(itemID)
+	local entry = itemID == self.itemID and self:EntryFor(itemID)
+	if entry then
+		self.Card.Quantity:SetText(tostring(math.max(entry.remaining, 1)))
+	end
+end
+
+function Tab:AddFromInput()
+	local list = self:CurrentList()
+	if not list then
+		return
+	end
+	local text = self.ItemInput:GetText()
+	local itemID = self.Suggestions:GetPicked() or Util.ParseItemID(text) or SR.ItemSearch:FindByName(text)
+	if not itemID then
+		SR:Print(L.LOOKUP_NOT_FOUND)
+		return
+	end
+	local amount = tonumber(self.AmountInput:GetText()) or 1
+	SR.BuyLists:AddItem(list.id, itemID, math.max(1, amount))
+	self:SyncQuantity(itemID)
+	self.ItemInput:SetText("")
+	self.ItemInput:ClearFocus()
+	self.Suggestions:Hide()
+end
+
+function Tab:ShowItemMenu(row, rowFrame)
+	local list = self:CurrentList()
+	if not list then
+		return
+	end
+	SR.Game.ShowMenu(rowFrame, row.name, {
+		{ label = L["Change amount"], action = "amount" },
+		{ label = L["Where to farm it"], action = "farm" },
+		{ label = L["Remove"], action = "remove" },
+	}, function(option)
+		if option.action == "amount" then
+			Widgets.Prompt(L["How many %s? (0 removes it)"]:format(row.name), row.quantity, function(text)
+				SR.BuyLists:SetQuantity(list.id, row.itemID, tonumber(text) or row.quantity)
+				self:SyncQuantity(row.itemID)
+			end, true)
+		elseif option.action == "farm" then
+			SR.SourcePopup:ShowItem(row.itemID)
+		else
+			SR.BuyLists:RemoveItem(list.id, row.itemID)
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -249,8 +488,19 @@ function Tab:Refresh()
 	self.entries = rows
 	self.Summary:SetText(list and SR.BuyLists:DescribeTotals(totals) or "")
 	self.Items:SetSelected(function(row) return row.itemID == self.itemID end)
+	self.Items.config.emptyTitle = list and L["This list is empty"] or L["No buy lists"]
+	self.Items.config.emptyBody = list and L.AH_BUYLIST_ITEMS_EMPTY_BODY or L.AH_BUYLISTS_EMPTY_BODY
 	self.Items:SetRows(rows)
 	self.ListDropdown:Refresh()
+
+	local temporary = list ~= nil and list.id == SR.BuyLists.TEMP_ID
+	self.RenameButton:SetEnabled(list ~= nil and not temporary)
+	self.CopyButton:SetText(temporary and L["Save as list"] or L["Copy"])
+	self.CopyButton:SetEnabled(list ~= nil)
+	self.DeleteButton:SetEnabled(list ~= nil)
+	self.ItemInput:SetEnabled(list ~= nil)
+	self.AmountInput:SetEnabled(list ~= nil)
+	self.AddButton:SetEnabled(list ~= nil)
 	if self.itemID and not self:EntryFor(self.itemID) then
 		self.itemID = nil
 		SR.AuctionBuyer:Reset()
@@ -277,11 +527,16 @@ function Tab:UpdateCard()
 		card.BuyButton, card.CancelButton, card.NextButton, card.Message }) do
 		region:SetShown(selected)
 	end
+	card.Vendor:SetShown(selected and entry.vendorSold)
 	card.Hint:SetShown(not selected)
 	if not selected then
 		return
 	end
 
+	if entry.vendorSold then
+		card.Vendor:SetText(Util.ColorText(L["Vendors sell this for %s each: buy it from one instead."]:format(
+			Util.FormatMoney(SR.Prices:GetVendorBuyPrice(entry.itemID))), VENDOR_COLOR))
+	end
 	card.Icon:SetTexture(entry.icon)
 	card.Name:SetText(Util.ColorByQuality(entry.name, entry.quality))
 	if entry.remaining > 0 then

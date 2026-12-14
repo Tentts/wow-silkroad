@@ -13,13 +13,14 @@ local _, SR = ...
 local L = SR.L
 local Util = SR.Util
 local Widgets = SR.Widgets
+local AuctionFrames = SR.AuctionFrames
 
 local AuctionHouseTab = SR:NewComponent("AuctionHouseTab")
 
 local TAB_ID = "SilkRoad"
 local AUCTION_HOUSE_ADDON = "Blizzard_AuctionHouseUI"
-local CARD_HEIGHT = 250
-local SCAN_CARD_WIDTH = 430
+local SIDEBAR_WIDTH = 168 -- Blizzard's category column
+local TEXT_WIDTH = 430
 local UPDATE_INTERVAL = 0.5
 
 function AuctionHouseTab:OnEnable()
@@ -55,13 +56,11 @@ function AuctionHouseTab:CreateTab()
 		return
 	end
 
-	local panel = CreateFrame("Frame", "SilkRoadAuctionHousePanel", AuctionHouseFrame)
-	panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 12, -64)
-	panel:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -12, 32)
+	local panel = AuctionFrames.CreateTabPanel("SilkRoadAuctionHousePanel")
 	self.panel = panel
 
+	self:CreateSidebar(panel)
 	self:CreateScanCard(panel)
-	self:CreateInfoCard(panel)
 
 	panel:SetScript("OnShow", function()
 		self:Update()
@@ -77,35 +76,65 @@ function AuctionHouseTab:CreateTab()
 	end)
 
 	LibAHTab:CreateTab(TAB_ID, panel, SR.title, SR.title)
+	AuctionFrames.SkinTab(LibAHTab, TAB_ID, panel)
 	SR.BuyListsTab:Create(LibAHTab)
 end
 
+-- Left, where Blizzard lists categories: into SilkRoad's pages.
+function AuctionHouseTab:CreateSidebar(panel)
+	local sidebar = AuctionFrames.CreateInset(panel, "auctionhouse-background-categories")
+	sidebar:SetPoint("TOPLEFT", 0, AuctionFrames.CONTENT_TOP)
+	sidebar:SetPoint("BOTTOMLEFT")
+	sidebar:SetWidth(SIDEBAR_WIDTH)
+	panel.Sidebar = sidebar
+
+	local shortcuts = {
+		{ label = L["Open SilkRoad"], page = nil },
+		{ label = L["Recipes"], page = "recipes" },
+		{ label = L["Buy Lists"], page = "buylists" },
+		{ label = L["Price Database"], page = "prices" },
+	}
+	for index, shortcut in ipairs(shortcuts) do
+		local button = Widgets.CreateButton(sidebar, shortcut.label, SIDEBAR_WIDTH - 16, function()
+			if shortcut.page then
+				SR.UI:OpenPage(shortcut.page)
+			else
+				SR.UI:Show()
+			end
+		end)
+		button:SetPoint("TOPLEFT", 8, -8 - (index - 1) * 26)
+		SR.Skin:Widgets("Button", button)
+	end
+end
+
+-- The last scan and Scan now on the top bar; the details below.
 function AuctionHouseTab:CreateScanCard(panel)
-	local card = Widgets.CreatePanel(panel, 0.35)
-	card:SetPoint("TOPLEFT")
-	card:SetSize(SCAN_CARD_WIDTH, CARD_HEIGHT)
+	panel.LastScan = Widgets.CreateLabel(panel, "", "GameFontHighlight")
+	panel.LastScan:SetPoint("TOPLEFT", AuctionFrames.TOOLBAR_LEFT, AuctionFrames.TOOLBAR_Y - 5)
 
-	local header = Widgets.CreateHeader(card, L["Auction scan"])
-	header:SetPoint("TOPLEFT", 12, -12)
-	header:SetPoint("TOPRIGHT", -12, -12)
-
-	panel.LastScan = Widgets.CreateLabel(card, "", "GameFontHighlight")
-	panel.LastScan:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -10)
-
-	panel.ScanDetail = Widgets.CreateLabel(card, "", "GameFontDisableSmall")
-	panel.ScanDetail:SetPoint("TOPLEFT", panel.LastScan, "BOTTOMLEFT", 0, -4)
-
-	panel.ScanButton = Widgets.CreateButton(card, L["Scan now"], 140, function()
+	panel.ScanButton = Widgets.CreateButton(panel, L["Scan now"], 140, function()
 		SR.Scanner:StartScan(false)
 	end)
-	panel.ScanButton:SetPoint("TOPLEFT", panel.ScanDetail, "BOTTOMLEFT", 0, -14)
+	panel.ScanButton:SetPoint("TOPRIGHT", -8, AuctionFrames.TOOLBAR_Y)
 
-	panel.Cooldown = Widgets.CreateLabel(card, "", "GameFontHighlightSmall")
-	panel.Cooldown:SetPoint("LEFT", panel.ScanButton, "RIGHT", 12, 0)
+	panel.Cooldown = Widgets.CreateLabel(panel, "", "GameFontHighlightSmall")
+	panel.Cooldown:SetPoint("RIGHT", panel.ScanButton, "LEFT", -12, 0)
+
+	local card = AuctionFrames.CreateInset(panel, "auctionhouse-background-index")
+	card:SetPoint("TOPLEFT", panel.Sidebar, "TOPRIGHT", 4, 0)
+	card:SetPoint("BOTTOMRIGHT")
+	panel.ScanCard = card
+
+	local header = Widgets.CreateHeader(card, L["Auction scan"])
+	header:SetPoint("TOPLEFT", 16, -16)
+	header:SetPoint("TOPRIGHT", -16, -16)
+
+	panel.ScanDetail = Widgets.CreateLabel(card, "", "GameFontHighlight")
+	panel.ScanDetail:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -10)
 
 	local progress = CreateFrame("StatusBar", nil, card)
-	progress:SetSize(SCAN_CARD_WIDTH - 24, 14)
-	progress:SetPoint("TOPLEFT", panel.ScanButton, "BOTTOMLEFT", 0, -12)
+	progress:SetSize(TEXT_WIDTH, 14)
+	progress:SetPoint("TOPLEFT", panel.ScanDetail, "BOTTOMLEFT", 0, -12)
 	progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 	progress:SetStatusBarColor(1, 0.82, 0)
 	progress:SetMinMaxValues(0, 1)
@@ -124,53 +153,24 @@ function AuctionHouseTab:CreateScanCard(panel)
 		function(checked)
 			SR:SetSetting("autoScan", checked)
 		end)
-	panel.AutoScan:SetPoint("TOPLEFT", panel.ScanButton, "BOTTOMLEFT", -2, -38)
+	panel.AutoScan:SetPoint("TOPLEFT", panel.ScanDetail, "BOTTOMLEFT", -2, -38)
 
 	local note = Widgets.CreateLabel(card, L.AH_SCAN_NOTE, "GameFontDisableSmall")
 	note:SetPoint("TOPLEFT", panel.AutoScan, "BOTTOMLEFT", 2, -8)
-	note:SetWidth(SCAN_CARD_WIDTH - 26)
+	note:SetWidth(TEXT_WIDTH)
 	note:SetSpacing(2)
 
-	panel.ScanCard = card
-end
-
-function AuctionHouseTab:CreateInfoCard(panel)
-	local card = Widgets.CreatePanel(panel, 0.35)
-	card:SetPoint("TOPLEFT", panel.ScanCard, "TOPRIGHT", 12, 0)
-	card:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
-	card:SetHeight(CARD_HEIGHT)
-
-	local header = Widgets.CreateHeader(card, SR.title)
-	header:SetPoint("TOPLEFT", 12, -12)
-	header:SetPoint("TOPRIGHT", -12, -12)
+	local aboutHeader = Widgets.CreateHeader(card, SR.title)
+	aboutHeader:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -26)
+	aboutHeader:SetWidth(TEXT_WIDTH)
 
 	local about = Widgets.CreateLabel(card, L.AH_ABOUT, "GameFontHighlightSmall")
-	about:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -10)
-	about:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -10)
+	about:SetPoint("TOPLEFT", aboutHeader, "BOTTOMLEFT", 0, -10)
+	about:SetWidth(TEXT_WIDTH)
 	about:SetSpacing(2)
 
-	local shortcuts = {
-		{ label = L["Open SilkRoad"], page = nil },
-		{ label = L["Recipes"], page = "recipes" },
-		{ label = L["Buy Lists"], page = "buylists" },
-		{ label = L["Price Database"], page = "prices" },
-	}
-	local previous
-	for _, shortcut in ipairs(shortcuts) do
-		local button = Widgets.CreateButton(card, shortcut.label, 160, function()
-			if shortcut.page then
-				SR.UI:OpenPage(shortcut.page)
-			else
-				SR.UI:Show()
-			end
-		end)
-		if previous then
-			button:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -6)
-		else
-			button:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -16)
-		end
-		previous = button
-	end
+	SR.Skin:Widgets("Button", panel.ScanButton)
+	SR.Skin:Widgets("Checkbox", panel.AutoScan)
 end
 
 function AuctionHouseTab:Update()

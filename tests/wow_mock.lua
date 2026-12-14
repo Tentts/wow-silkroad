@@ -39,6 +39,7 @@ MOCK = {
 		LibQuestieDB = true,  -- optional data source (QuestieDB addon)
 		QuestieLoader = true, -- optional (Questie addon), for map IDs
 		TomTom = true,        -- optional waypoint addon
+		EllesmereUI = true,   -- optional UI skin
 	},
 	allowedNewGlobals = {
 		LibStub = true,
@@ -1198,6 +1199,15 @@ function M.CloseAuctionHouse()
 	AuctionHouseFrame:Hide()
 	M.FireEvent("AUCTION_HOUSE_CLOSED")
 end
+
+-- EllesmereUI's skin registration: kept, so a test can hand over a facade.
+M.skins = {}
+rawset(_G, "EllesmereUI", {
+	RegisterSkin = function(name, apply)
+		assert(type(name) == "string" and type(apply) == "function", "RegisterSkin: name and function expected")
+		M.skins[name] = apply
+	end,
+})
 
 define("C_Timer", {
 	After = function(delay, callback)

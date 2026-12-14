@@ -13,6 +13,10 @@
 
 	Prices per craft (times the quantity made). Turned on and off in
 	Settings > General.
+
+	While the auction house is open, a "Search materials" button (there even
+	with the prices turned off) puts the recipe's reagents on the temporary
+	buy list and opens them in the auction house's Buy Lists tab.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -32,6 +36,14 @@ function ProfessionPrices:OnEnable()
 	end)
 	SR:RegisterCallback("PRICES_UPDATED", function()
 		self:Update()
+	end)
+	SR:RegisterEvent(SR.Game.auctionEvents.opened, function()
+		self.auctionOpen = true
+		self:UpdateSearchButton()
+	end)
+	SR:RegisterEvent(SR.Game.auctionEvents.closed, function()
+		self.auctionOpen = false
+		self:UpdateSearchButton()
 	end)
 	SR:RegisterCallback("SETTING_CHANGED", function(_, path)
 		if path == "professionPrices" then
@@ -76,6 +88,44 @@ function ProfessionPrices:Show(form, recipeID)
 	self:Update()
 end
 
+function ProfessionPrices:CreateSearchButton(form)
+	local button = Widgets.CreateButton(form, L["Search materials"], 150, function()
+		local recipe = SR.Recipes:GetRecipe(self.recipeID)
+		if recipe then
+			SR.BuyListsTab:SearchRecipe(recipe)
+		end
+	end)
+	button:SetHeight(18)
+	SR.Skin:Widgets("Button", button)
+	Widgets.AttachTooltip(button, L["Search materials"], L.SEARCH_MATERIALS_TOOLTIP)
+	return button
+end
+
+-- On the prices panel's title line, or in its place when it's hidden.
+function ProfessionPrices:UpdateSearchButton()
+	local form = self.form
+	if not form then
+		return
+	end
+	local recipe = self.recipeID and SR.Recipes:GetRecipe(self.recipeID)
+	local wanted = self.auctionOpen and SR.BuyListsTab.panel and recipe and #recipe.reagents > 0
+	if not wanted then
+		if self.SearchButton then
+			self.SearchButton:Hide()
+		end
+		return
+	end
+	self.SearchButton = self.SearchButton or self:CreateSearchButton(form)
+	local button = self.SearchButton
+	button:ClearAllPoints()
+	if self.panel:IsShown() then
+		button:SetPoint("TOPRIGHT", self.panel, "TOPRIGHT", 0, 3)
+	else
+		button:SetPoint("TOPLEFT", SR.Game.GetRecipeViewAnchor(form), "BOTTOMLEFT", 0, -10)
+	end
+	button:Show()
+end
+
 local function Money(copper)
 	return copper and Util.FormatMoney(copper) or Util.ColorText("?", "ff808080")
 end
@@ -88,6 +138,7 @@ function ProfessionPrices:Update()
 	local recipe = self.recipeID and SR.Recipes:GetRecipe(self.recipeID)
 	if not recipe or not SR:GetSetting("professionPrices") then
 		panel:Hide()
+		self:UpdateSearchButton()
 		return
 	end
 	local anchor = SR.Game.GetRecipeViewAnchor(form)
@@ -135,4 +186,5 @@ function ProfessionPrices:Update()
 	end
 	panel:SetHeight(LINE_HEIGHT * (#shown + 1) + 4)
 	panel:Show()
+	self:UpdateSearchButton()
 end

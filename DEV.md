@@ -89,6 +89,8 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 ├─ Data/Forever/           Recipes.lua and MapOverlays.lua (generated), Gathering.lua and Content.lua (hand-kept facts)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
+│  ├─ Skin.lua             EllesmereUI skinning, when installed
+│  ├─ AuctionFrames.lua    panel and boxes of the auction house tabs
 │  ├─ DataTable.lua        the sortable, virtualised table
 │  ├─ MainFrame.lua        the window, sidebar and page system
 │  ├─ Launcher.lua         minimap button, addon compartment
@@ -98,7 +100,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ MapView.lua          a small static zone map with dots (the sources window's)
 │  ├─ RecipeMenu.lua       the recipe right-click menu
 │  ├─ ItemSuggestions.lua  suggestion list under item boxes
-│  ├─ ProfessionPrices.lua panel in Blizzard's professions window
+│  ├─ ProfessionPrices.lua panel and Search materials button in the professions window
 │  ├─ BagGlow.lua          red glow on bag slots
 │  ├─ AuctionHouseTab.lua  SilkRoad tab in the auction house
 │  └─ AuctionHouseBuyLists.lua  Buy Lists tab in the auction house

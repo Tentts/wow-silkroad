@@ -11,6 +11,20 @@ local L = SR.L
 local Util = SR.Util
 local Widgets = SR.Widgets
 
+-- Worth knowing before buying at the auction house: which of the items a
+-- merchant was seen selling, and for how much.
+function SR.UI:ShowVendorNotice(itemIDs)
+	if #itemIDs == 0 then
+		return
+	end
+	local lines = {}
+	for _, itemID in ipairs(itemIDs) do
+		local price = SR.Prices:GetVendorBuyPrice(itemID)
+		lines[#lines + 1] = Util.GetItemDisplay(itemID).name .. "  " .. Util.FormatMoney(price)
+	end
+	Widgets.Notice(L.VENDOR_REAGENTS_NOTICE .. "\n\n" .. table.concat(lines, "\n"))
+end
+
 -- Asks how many crafts, then adds the reagents (raw: the raw materials)
 -- to the list (nil = a new one).
 local function AddToBuyList(recipe, listID, crafts, raw)
@@ -30,15 +44,7 @@ local function AddToBuyList(recipe, listID, crafts, raw)
 		if #bound > 0 then
 			SR:Print(L["Left out, soulbound: get them yourself (%s)."]:format(table.concat(boundNames, ", ")))
 		end
-		if #vendorSold > 0 then
-			-- Worth knowing before buying them at the auction house.
-			local lines = {}
-			for _, itemID in ipairs(vendorSold) do
-				local price = SR.Prices:GetVendorBuyPrice(itemID)
-				lines[#lines + 1] = Util.GetItemDisplay(itemID).name .. "  " .. Util.FormatMoney(price)
-			end
-			Widgets.Notice(L.VENDOR_REAGENTS_NOTICE .. "\n\n" .. table.concat(lines, "\n"))
-		end
+		SR.UI:ShowVendorNotice(vendorSold)
 	end, true)
 end
 

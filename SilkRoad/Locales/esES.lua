@@ -395,7 +395,14 @@ L["The purchase of %s failed; prices may have changed."] = "La compra de %s ha f
 L.BUYLISTS_DESC = "Listas de objetos para comprar en la casa de subastas: créalas y edítalas aquí, y cómpralas desde la pestaña Listas de compra de la casa de subastas."
 L.BUYLISTS_EMPTY_BODY = "Pulsa Nueva para crear una lista, o haz clic derecho en una receta y elige \"Añadir a una lista de compra\" para llenarla con sus componentes."
 L.BUYLIST_ITEMS_EMPTY_BODY = "Añade objetos con la casilla de arriba (ID o nombre de objeto, o mayús-clic en un objeto), o haz clic derecho en una receta para añadir sus componentes."
-L.AH_BUYLISTS_EMPTY_BODY = "Crea una lista de compra en SilkRoad (Gestionar listas), o haz clic derecho allí en una receta para añadir sus componentes a una."
+L.AH_BUYLISTS_EMPTY_BODY = "Pulsa Nueva para crear una lista, o abre una profesión y pulsa Buscar materiales en una receta."
+L.AH_BUYLIST_ITEMS_EMPTY_BODY = "Añade objetos con la casilla de abajo (ID o nombre de objeto, o mayús-clic en un objeto)."
+L.SEARCH_MATERIALS_TOOLTIP = "Pone los componentes de esta receta en una lista de compra temporal y la abre en la casa de subastas. Guárdala allí para conservarla."
+L["Search materials"] = "Buscar materiales"
+L["%s (temporary)"] = "%s (temporal)"
+L["Save as list"] = "Guardar lista"
+L["(vendor)"] = "(vendedor)"
+L["Vendors sell this for %s each: buy it from one instead."] = "Los vendedores lo venden a %s cada uno: cómpralo a uno."
 L.AH_BUYLISTS_HINT = "Haz clic en un objeto de la izquierda para buscarlo. Comprar lleva dos clics: Comprar, y después Confirmar al precio que da la casa de subastas."
 
 -- Raw materials

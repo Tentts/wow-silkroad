@@ -4,6 +4,7 @@
 	pick one with the arrow keys and Enter.
 
 	local suggestions = Widgets.AttachItemSuggestions(editBox, function(itemID) end)
+	(a third argument of true opens the list above the box)
 	suggestions:GetPicked()   the item picked, while the box still shows its name
 	suggestions:Hide()
 ]]
@@ -16,12 +17,17 @@ local ROW_HEIGHT = 20
 
 local SuggestionsMixin = {}
 
-function SuggestionsMixin:Init(box, onPick)
+function SuggestionsMixin:Init(box, onPick, above)
 	self.box = box
 	self.onPick = onPick
 	self:SetFrameStrata("DIALOG")
-	self:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, -2)
-	self:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
+	if above then
+		self:SetPoint("BOTTOMLEFT", box, "TOPLEFT", -6, 2)
+		self:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", 0, 2)
+	else
+		self:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, -2)
+		self:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
+	end
 	self:EnableMouse(true)
 	self:Hide()
 
@@ -144,9 +150,9 @@ function SuggestionsMixin:GetPicked()
 	return self.picked
 end
 
-function Widgets.AttachItemSuggestions(box, onPick)
+function Widgets.AttachItemSuggestions(box, onPick, above)
 	local suggestions = CreateFrame("Frame", nil, box:GetParent())
 	Mixin(suggestions, SuggestionsMixin)
-	suggestions:Init(box, onPick or function() end)
+	suggestions:Init(box, onPick or function() end, above)
 	return suggestions
 end
