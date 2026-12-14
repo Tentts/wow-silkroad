@@ -144,19 +144,28 @@ Named shopping lists for the auction house, shared by all your characters.
 
 ### Leveling guide
 
-A **dynamic levelling planner**: the cheapest route from your current skill to a target,
-worked out from current prices instead of a fixed guide.
+A **levelling planner**: a route from your current skill to a target, in the mode you choose:
 
-- For every skill point it picks the craft with the **lowest cost per expected skill-up**,
-  using each recipe's skill-up chance (orange, yellow, green, grey). Each time you open a
+- **Cheapest** (the default): spends the least per skill point, worked out from current prices.
+- **Profitable**: earns the most (or loses the least) per skill point, counting everything you
+  sell, even when that means many crafts of a recipe that rarely gives a point.
+- **Static guide**: a fixed crafting order (recipes, skill ranges and counts) from
+  [wow-professions.com](https://www.wow-professions.com/forever/tailoring-leveling-guide)'s
+  Forever guides, whatever the prices. Where a step offers several recipes, the cheapest is
+  taken. Visit their guides for the explanations and advice that go with it.
+
+How the planner works:
+
+- **Cheapest** picks, for every skill point, the craft with the **lowest cost per expected
+  skill-up**, using each recipe's skill-up chance (orange, yellow, green, grey). Each time you open a
   profession window, SilkRoad notes the colour the game shows for every recipe (and recipes
   giving more than one point per skill-up), so plans follow what you see in game.
 - Costs come from live prices. Intermediates such as bolts of cloth are **crafted when
   that's cheaper than buying them**, and you can count **resale** (to vendors, or wherever
   the result earns most). Even a craft that sells at a profit counts as costing something,
   so recipes that need fewer crafts (orange ones) win over dozens of low-chance ones.
-- Choose which recipes may be used: **known only**, + trainer, + vendor, + auction house,
-  + drops. Recipes to learn are marked; click to see where to get them.
+- In the price-based modes, choose which recipes may be used: **known only**, + trainer,
+  + vendor, + auction house, + drops. Recipes to learn are marked; click to see where to get them.
 - **Progress tracking**: the current step is highlighted and the plan **re-calculates** when
   your skill goes up, prices change or you learn a recipe.
 - A **shopping list** with what you need, what's already in your bags and bank, and the
@@ -340,6 +349,7 @@ command creates a file to fill in.
 - [x] Known recipes from the spellbook
 - [x] Tooltip prices, key binding, translations
 - [x] Dynamic levelling planner with progress tracking and a shopping list
+- [x] Cheapest, profitable and static levelling modes
 - [x] Simple levelling guides for gathering professions
 - [x] Recipe tracking in the objective tracker
 - [x] Buy lists, bought from the auction house
@@ -367,6 +377,16 @@ SilkRoad from source, how the code is organised and how to test a change.
 - Ore and herb node locations: [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2)'s GatherMate2_Data, read at runtime.
 - Herbalism requirements, training ranks and Forever's zone notes cross-checked against
   [wow-professions.com](https://www.wow-professions.com/forever/herbalism-leveling-guide)'s Forever guide (facts only).
+- The static levelling mode's crafting order (recipes, skill ranges and counts) from
+  wow-professions.com's Forever profession guides:
+  [Alchemy](https://www.wow-professions.com/forever/alchemy-leveling-guide),
+  [Blacksmithing](https://www.wow-professions.com/forever/blacksmithing-leveling-guide),
+  [Cooking](https://www.wow-professions.com/forever/cooking-leveling-guide),
+  [Enchanting](https://www.wow-professions.com/forever/enchanting-leveling-guide),
+  [Engineering](https://www.wow-professions.com/forever/engineering-leveling-guide),
+  [First Aid](https://www.wow-professions.com/forever/first-aid-leveling-guide),
+  [Leatherworking](https://www.wow-professions.com/forever/leatherworking-leveling-guide) and
+  [Tailoring](https://www.wow-professions.com/forever/tailoring-leveling-guide).
 - Rank training requirements (books, quests, trainers, character levels) from
   [wow-professions.com](https://www.wow-professions.com/forever/cooking-leveling-guide)'s Forever profession guides (facts only).
 - The beasts worth skinning in each zone, from [timesaver.gg](https://timesaver.gg/tools/wow-forever/professions/skinning)'s

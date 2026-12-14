@@ -28,7 +28,7 @@ Pages in the SilkRoad window, in sidebar order:
 |---|---|---|
 | Overview | `Modules/Overview.lua` | Dashboard |
 | Recipes | `Modules/Recipes.lua` | Every recipe of every profession: sources, Cost, Raw cost, prices, profits, Sell to; Known only filter; favorites starred; right-click menu |
-| Leveling Guide | `Modules/Guide.lua` | Dynamic crafting planner, gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), shopping list |
+| Leveling Guide | `Modules/Guide.lua` | Crafting planner with three modes (Cheapest, Profitable, Static guide), gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), shopping list |
 | Buy Lists | `Modules/BuyLists.lua` | Create, rename, copy and delete buy lists and their items (managing only, no buying); item name suggestions |
 | Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions, and how many were on sale) and recent lookups |
 | Settings | `Modules/Settings.lua` | General, Prices and Data tabs (pinned to the bottom) |
@@ -99,12 +99,13 @@ scanner is in alpha and Auctionator is advised; "Don't show this again" turns it
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
-  Data/Forever/    Recipes.lua and MapOverlays.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
+  Data/Forever/    Recipes.lua, MapOverlays.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
   UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
   Libs/            LibStub, LibAHTab (unmodified)
-tools/             generate_data.py (game data from wago.tools), locales.py (translation audit)
+tools/             generate_data.py (game data from wago.tools), fetch_guides.py (static
+                   levelling routes), locales.py (translation audit)
 tests/             wow_mock.lua (mock client), scenario.lua (the test run), smoke_test.py (runner)
 scripts/           link-addon.ps1, test.ps1
 docs/              FOREVER_API_NOTES.md (API research), TRANSLATING.md
@@ -141,7 +142,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
    (`hooksecurefunc`) rather than replace; keep per-frame state in our own (weak) tables,
    not as fields on Blizzard frames; never call Blizzard-only functions (see Pitfalls).
 5. **Copyright.** Use facts only from guide sites (wow-professions.com, wow.gg): numbers,
-   zones, requirements. Never copy their text or routes. Credit sources in the README.
+   zones, requirements, and the crafting order of a levelling guide (recipes, skill ranges,
+   counts). Never copy their text, comments or pages. Credit sources in the README.
 6. **Keep spellbook recipe detection.** Known recipes come from `C_SpellBook.IsSpellKnown`
    and from profession windows, by recipe ID. Forever's windows don't reliably say which
    profession they show, so don't rely on that.
@@ -207,7 +209,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   points per skill-up): the game data corrected by the colours the professions window
   showed (`relativeDifficulty`, `SilkRoadDB.recipeColors`); never read `recipe.yellow` /
   `recipe.gray` directly. The planner ranks recipes with `RankingCost` (resale wins back at
-  most 75% of the materials), so a profitable craft never counts as free.
+  most 75% of the materials), so a profitable craft never counts as free. That is the cheapest mode: the profitable
+  mode drops the limit (a profit counts for at most 4 crafts per point), and the static
+  mode follows `SR.GuideRoutes` instead of choosing (`settings.guide.mode`).
   Recipes needing a specialization (`recipe.requires`, its spell) only count with that
   specialization (`Recipes:GetSpecialization(skillLine)`: the Guide's choice, else the one
   the character knows; `Recipes:SpecializationAllows`).
@@ -332,6 +336,8 @@ Visual layout still needs a `/reload` in game.
   Check the build: <https://github.com/Tentts/wow-silkroad/actions> (or the public API,
   `api.github.com/repos/Tentts/wow-silkroad/actions/runs`). New top-level development
   files or folders must be added to the `ignore` list in `.pkgmeta`.
+- `tools/fetch_guides.py --refresh` regenerates `Data/Forever/GuideRoutes.lua` when
+  wow-professions.com updates its guides; check what it reports.
 - `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua` and `MapOverlays.lua`
   (every zone map's painted areas: drawn by the sources window's map with no fog, and the
   subzone names of its camps) after a game patch; never edit those files by hand.
@@ -386,7 +392,8 @@ Done (released up to 0.8.0):
 - tooltips (price modes, stack prices, recipes using the item, price age, number on sale), key binding, settings,
   separate data wipes, About page
 - translations (English, Spanish)
-- dynamic levelling planner following the game's recipe colours, gathering guides,
+- dynamic levelling planner following the game's recipe colours, with cheapest,
+  profitable and static (wow-professions.com's order) modes, gathering guides,
   Forever training levels, ranks needing books, quests or specific trainers,
   specialization selector
 - buy lists with auction house buying, item name suggestions, raw-material lists
@@ -411,4 +418,4 @@ tab's list and add-item rows, both auction house tabs' backgrounds with and with
 EllesmereUI, the same style in the main and sources windows and the professions
 prices box, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
-session.
+session, and the Leveling Guide's mode dropdown and second-row layout.

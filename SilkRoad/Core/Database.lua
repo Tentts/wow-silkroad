@@ -85,6 +85,7 @@ DB.ACCOUNT_DEFAULTS = {
 			profession = nil,         -- skillLineID last shown on the Leveling Guide page
 			availability = "trainer", -- see Planner.AVAILABILITY
 			resale = "vendor",        -- see Planner.RESALE
+			mode = "cheapest",        -- see Planner.MODES
 			target = nil,             -- target skill; nil = the profession's current maximum
 		},
 		recipes = {

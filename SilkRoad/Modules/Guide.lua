@@ -1,7 +1,8 @@
 --[[ SilkRoad - Modules/Guide.lua
-	Levelling guide: the cheapest route from the character's skill to a
-	target, worked out by Core/Planner.lua from current prices and recipe
-	availability, with the current step highlighted and a shopping list.
+	Levelling guide: a route from the character's skill to a target, worked
+	out by Core/Planner.lua (cheapest or most profitable from current prices
+	and recipe availability, or a static crafting order), with the current
+	step highlighted and a shopping list.
 	The plan is redone whenever skill, prices, known recipes or bags change.
 ]]
 local _, SR = ...
@@ -20,6 +21,11 @@ local Page = SR.UI:RegisterPage({
 local COLORS = { current = "ff40ff40", done = "ff808080", gap = "ffff4040", link = "ff66bbff", gain = "ff55ff55", train = "ffffd100" }
 local SHOPPING_HEIGHT = 160
 
+local MODE_LABELS = {
+	cheapest = L["Cheapest"],
+	profitable = L["Profitable"],
+	static = L["Static guide"],
+}
 local AVAILABILITY_LABELS = {
 	known = L["Known recipes only"],
 	trainer = L["+ Trainer recipes"],
@@ -44,10 +50,10 @@ local function FormatNetCost(cost)
 	return Util.FormatMoney(cost)
 end
 
-local function LearnText(step)
+local function LearnText(step, static)
 	local learn = step.learn
 	if step.gap then
-		return Util.ColorText(L["widen availability"], COLORS.gap)
+		return Util.ColorText(static and L["not in the guide"] or L["widen availability"], COLORS.gap)
 	elseif not learn then
 		return L["Known"]
 	elseif learn.kind == "trainer" then
@@ -99,7 +105,7 @@ local function ShowStepTooltip(rowFrame, row)
 	GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 	if step.gap then
 		GameTooltip:SetText(L["No recipe for these points"], 1, 0.25, 0.25)
-		GameTooltip:AddLine(L.GUIDE_GAP_HINT, 1, 0.82, 0, true)
+		GameTooltip:AddLine(SR.DB.settings.guide.mode == "static" and L.GUIDE_STATIC_GAP_HINT or L.GUIDE_GAP_HINT, 1, 0.82, 0, true)
 		GameTooltip:Show()
 		return
 	end
@@ -132,7 +138,7 @@ end
 function Page:OnCreate(frame)
 	local settings = SR.DB.settings.guide
 
-	self.ProfessionDropdown = Widgets.CreateDropdown(frame, 190, function()
+	self.ProfessionDropdown = Widgets.CreateDropdown(frame, 180, function()
 		local options = {}
 		for _, profession in ipairs(SR.Recipes:GetProfessions()) do
 			local label = profession.learned and ("%s |cff808080(%d)|r"):format(profession.name, profession.rank or 0)
@@ -150,24 +156,37 @@ function Page:OnCreate(frame)
 	end)
 	self.ProfessionDropdown:SetPoint("TOPLEFT", 0, 0)
 
+	local modeOptions = {}
+	for _, mode in ipairs(SR.Planner.MODES) do
+		modeOptions[#modeOptions + 1] = { value = mode, label = MODE_LABELS[mode] }
+	end
+	self.ModeDropdown = Widgets.CreateDropdown(frame, 130, modeOptions, function()
+		return settings.mode
+	end, function(value)
+		settings.mode = value
+		self:Refresh()
+	end)
+	self.ModeDropdown:SetPoint("LEFT", self.ProfessionDropdown, "RIGHT", 10, 0)
+	Widgets.AttachTooltip(self.ModeDropdown, L["Leveling mode"], L.GUIDE_MODE_TOOLTIP)
+
 	local availabilityOptions = {}
 	for _, level in ipairs(SR.Planner.AVAILABILITY) do
 		availabilityOptions[#availabilityOptions + 1] = { value = level, label = AVAILABILITY_LABELS[level] }
 	end
-	self.AvailabilityDropdown = Widgets.CreateDropdown(frame, 200, availabilityOptions, function()
+	self.AvailabilityDropdown = Widgets.CreateDropdown(frame, 185, availabilityOptions, function()
 		return settings.availability
 	end, function(value)
 		settings.availability = value
 		self:Refresh()
 	end)
-	self.AvailabilityDropdown:SetPoint("LEFT", self.ProfessionDropdown, "RIGHT", 10, 0)
+	self.AvailabilityDropdown:SetPoint("LEFT", self.ModeDropdown, "RIGHT", 10, 0)
 
 	local resaleOptions = {}
 	for _, mode in ipairs(SR.Planner.RESALE) do
 		resaleOptions[#resaleOptions + 1] = { value = mode, label = RESALE_LABELS[mode] }
 	end
 	self.ResaleDropdown = Widgets.CreateDropdown(frame, 230, resaleOptions, function()
-		return settings.resale
+		return self:Resale()
 	end, function(value)
 		settings.resale = value
 		self:Refresh()
@@ -192,7 +211,8 @@ function Page:OnCreate(frame)
 		SR.Recipes:SetSpecialization(self.skillLine, value)
 		self:Refresh()
 	end)
-	self.SpecDropdown:SetPoint("LEFT", self.ResaleDropdown, "RIGHT", 10, 0)
+	-- On the second row: the first is full at the window's smallest width.
+	self.SpecDropdown:SetPoint("TOPRIGHT", 0, -30)
 	Widgets.AttachTooltip(self.SpecDropdown, L["Specialization"], L.SPECIALIZATION_DROPDOWN_TOOLTIP)
 	self.SpecDropdown:Hide()
 
@@ -213,6 +233,9 @@ function Page:OnCreate(frame)
 
 	self.Summary = Widgets.CreateLabel(frame, "", "GameFontHighlightSmall")
 	self.Summary:SetPoint("LEFT", self.TargetInput, "RIGHT", 16, 0)
+	self.Summary:SetPoint("RIGHT", self.SpecDropdown, "LEFT", -8, 0)
+	self.Summary:SetJustifyH("LEFT")
+	self.Summary:SetWordWrap(false)
 
 	self.Status = Widgets.CreateLabel(frame, "", "GameFontHighlightSmall")
 	self.Status:SetPoint("TOPLEFT", self.SkillLabel, "BOTTOMLEFT", 0, -10)
@@ -347,6 +370,15 @@ function Page:OnCreate(frame)
 	end
 end
 
+-- Where results are sold. The profitable mode needs somewhere to sell them.
+function Page:Resale()
+	local settings = SR.DB.settings.guide
+	if settings.mode == "profitable" and settings.resale == "none" then
+		return "best"
+	end
+	return settings.resale
+end
+
 function Page:CurrentProfession()
 	local professions = SR.Recipes:GetProfessions()
 	local wanted = self.skillLine or SR.DB.settings.guide.profession
@@ -388,7 +420,7 @@ function Page:BuildStepRows(plan, skill)
 		if step.recipe and SR.Recipes:IsTracked(step.recipe) then
 			row.nameText = row.nameText .. " " .. Util.ColorText(L["(tracked)"], COLORS.done)
 		end
-		row.learnText = LearnText(step)
+		row.learnText = LearnText(step, plan.mode == "static")
 		rows[#rows + 1] = row
 	end
 	return rows, currentIndex
@@ -510,9 +542,14 @@ end
 
 -- Crafting and gathering professions show different controls and tables.
 function Page:SetMode(gathering)
-	self.AvailabilityDropdown:SetShown(not gathering)
+	-- A static route doesn't depend on what recipes may be used.
+	local static = SR.DB.settings.guide.mode == "static"
+	self.ModeDropdown:SetShown(not gathering)
+	self.AvailabilityDropdown:SetShown(not gathering and not static)
 	self.ResaleDropdown:SetShown(not gathering)
-	self.SpecDropdown:SetShown(not gathering and #SR.Recipes:GetSpecializations(self.skillLine) > 0)
+	self.ResaleDropdown:ClearAllPoints()
+	self.ResaleDropdown:SetPoint("LEFT", static and self.ModeDropdown or self.AvailabilityDropdown, "RIGHT", 10, 0)
+	self.SpecDropdown:SetShown(not gathering and not static and #SR.Recipes:GetSpecializations(self.skillLine) > 0)
 	self.Steps:SetShown(not gathering)
 	self.Shopping:SetShown(not gathering)
 	self.GatherSteps:SetShown(gathering)
@@ -592,7 +629,7 @@ function Page:Refresh()
 
 	local specialization = SR.Recipes:GetSpecialization(profession.id)
 	local plan = SR.Planner:Plan(profession.id, {
-		from = from, to = target, availability = settings.availability, resale = settings.resale,
+		from = from, to = target, availability = settings.availability, resale = self:Resale(), mode = settings.mode,
 		specialization = specialization and specialization.spell,
 	})
 	self.plan = plan
@@ -623,14 +660,21 @@ function Page:Refresh()
 	if not profession.learned then
 		self.Status:SetText(Util.ColorText(L["You don't have this profession; the plan starts at skill 1."], COLORS.gap))
 	elseif plan.gaps > 0 then
-		self.Status:SetText(Util.ColorText(L["%d points have no usable recipe with this availability."]:format(plan.gaps), COLORS.gap))
+		local text = plan.mode == "static" and L["The guide has no recipe for %d points."]
+			or L["%d points have no usable recipe with this availability."]
+		self.Status:SetText(Util.ColorText(text:format(plan.gaps), COLORS.gap))
 	elseif currentIndex then
 		self.Status:SetText(L["You're on step %d of %d."]:format(currentIndex, #plan.steps))
 	else
 		self.Status:SetText(L["You've reached the target."])
 	end
+	if plan.mode == "static" then
+		self.Status:SetText(self.Status:GetText() .. "  "
+			.. Util.ColorText(L["Crafting order from wow-professions.com."], COLORS.done))
+	end
 
 	self.ProfessionDropdown:Refresh()
+	self.ModeDropdown:Refresh()
 	self.AvailabilityDropdown:Refresh()
 	self.ResaleDropdown:Refresh()
 end

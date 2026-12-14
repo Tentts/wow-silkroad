@@ -30,6 +30,7 @@ Data\Forever\Recipes.lua
 Data\Forever\Gathering.lua
 Data\Forever\MapOverlays.lua
 Data\Forever\Content.lua
+Data\Forever\GuideRoutes.lua
 
 # Core services (version-agnostic)
 Core\Util.lua

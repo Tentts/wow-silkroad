@@ -80,9 +80,11 @@ L.TOOLTIP_DATA_AGE_TOOLTIP = "Adds a last line to SilkRoad's part of item toolti
 L.TOOLTIP_QUANTITY_TOOLTIP = "Adds a line under the auction price with how many were on sale (units listed) in SilkRoad's last scan of this auction house that saw the item, whatever the price source. 0 means none were listed in the last completed scan."
 L.TOOLTIP_MODE_NOTE = "Holding Shift over a stack swaps between one item and the whole stack."
 
-L.GUIDE_DESC = "How to level a profession from your skill: the cheapest crafts at current prices, or what to gather and where."
+L.GUIDE_DESC = "How to level a profession from your skill: the cheapest or most profitable crafts at current prices, a fixed guide, or what to gather and where."
 L.GUIDE_GAP_HINT = "No recipe this plan may use gives skill-ups here. Allow more recipe sources (trainer, vendor, auction house, drops) in the second dropdown."
 L.GUIDE_EMPTY_BODY = "There is nothing to plan for this profession and target."
+L.GUIDE_MODE_TOOLTIP = "Cheapest: spends the least per skill point. Profitable: earns the most (or loses the least) per skill point, counting everything you sell. Static guide: a fixed crafting order from wow-professions.com, whatever the prices."
+L.GUIDE_STATIC_GAP_HINT = "The guide has no recipe for these points. Choose Cheapest or Profitable to fill them."
 L.GATHER_NO_NODE_DATA = "Enable GatherMate2 and GatherMate2_Data for node counts per zone and waypoints to nodes."
 L.TRAINING_BOOK_NOTE = "Trainers don't teach it: it's learned from a book, %s, sold by some vendors (or on the auction house)."
 L.TRAINING_QUEST_NOTE = "Trainers don't teach it: it's learned by completing the quest %s."

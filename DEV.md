@@ -74,7 +74,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Prices.lua           price layer with pluggable auction price providers; vendor prices
 │  ├─ Sources.lua          where recipes come from, trainers, vendors (QuestieDB)
 │  ├─ Recipes.lua          all recipes, known recipes, favorites, recipe colours, costs, raw breakdown
-│  ├─ Planner.lua          levelling planner: cheapest route, steps, shopping list
+│  ├─ Planner.lua          levelling planner: cheapest, profitable and static routes, shopping list
 │  ├─ Gathering.lua        gathering guides: nodes, creature levels and zones per skill
 │  ├─ Farming.lua          where to farm an item: nodes, skinning, cloth, creatures, vendors, crafts
 │  ├─ Places.lua           spots grouped into camps, and the subzone or direction they're in
@@ -86,7 +86,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ ItemSearch.lua       item name search for suggestion lists
 │  └─ BagSpace.lua         full bags while looting: which bag items are worth less
 ├─ Game/Forever.lua        SR.Game: every Forever-specific API call (see its header)
-├─ Data/Forever/           Recipes.lua and MapOverlays.lua (generated), Gathering.lua and Content.lua (hand-kept facts)
+├─ Data/Forever/           Recipes, MapOverlays and GuideRoutes (generated), Gathering and Content (hand-kept)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
 │  ├─ Skin.lua             EllesmereUI skinning, when installed
@@ -109,6 +109,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 └─ Libs/                   LibStub, LibAHTab
 tools/
 ├─ generate_data.py        builds Data/<Version>/Recipes.lua and MapOverlays.lua from Blizzard's client tables
+├─ fetch_guides.py         builds Data/Forever/GuideRoutes.lua from wow-professions.com's guides
 └─ locales.py              translation checks and templates
 tests/
 ├─ wow_mock.lua            mock game client (widgets, game APIs, events, timers)
@@ -225,6 +226,17 @@ generator writes it as the recipe's 11th field (`recipe.requires`), and the plan
 those recipes only with that specialization (`Recipes:SpecializationAllows`). Trainer
 recipes have no learn level in the tables (estimated, shown with `~`), and the colours the
 professions window shows correct the thresholds at runtime.
+
+`Data/Forever/GuideRoutes.lua` holds the Leveling Guide's static routes: for each skill range,
+the recipe and number of crafts of wow-professions.com's Forever guide, and nothing else from
+the page. Regenerate it when the guides change:
+
+```powershell
+python tools/fetch_guides.py --refresh
+```
+
+Read its output: it lists ranges without a recipe and spells missing from `Recipes.lua`, which
+usually means a page's layout changed (see the script's header and its `OVERRIDES`).
 
 `Data/Forever/Gathering.lua` is kept by hand: node requirements and zones (from wow.gg's
 Forever gathering guides), what each node gives (`yields`: its ore or herb first, then what

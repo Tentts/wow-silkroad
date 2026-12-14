@@ -929,6 +929,12 @@ check(bestPlan.steps[2].recipe.name == "Hillman's Leather Gloves" and bestPlan.s
 local vendorPlan = SR.Planner:Plan(165, { from = 140, to = 160, availability = "trainer", resale = "vendor" })
 check(vendorPlan.steps[2].recipe.name == "Hillman's Leather Gloves", "the same with vendor resale")
 check(bestPlan.totalCost < vendorPlan.totalCost, "the plan still shows the real cost, auction sales included")
+-- Profitable mode: no limit on what selling wins back.
+local gainPlan = SR.Planner:Plan(165, { from = 140, to = 160, availability = "trainer", resale = "best", mode = "profitable" })
+check(gainPlan.mode == "profitable" and bestPlan.mode == "cheapest", "plans say which mode made them")
+check(gainPlan.steps[1].recipe.name == "Hillman's Shoulders" and gainPlan.steps[1].to == 155,
+	"profitable: the Shoulders, which sell for more than they cost, for as long as they give points")
+check(gainPlan.totalCost < 0 and gainPlan.totalCost < bestPlan.totalCost, "and the plan ends in profit, unlike the cheapest one")
 plannerMarket.auction = savedAuction
 
 step("leveling planner: colours seen in the professions window")
@@ -1058,6 +1064,72 @@ M.professions[1][3], M.professions[1][4] = 75, 150
 M.FireEvent("SKILL_LINES_CHANGED")
 M.RunTimers()
 M.bags[2589] = nil
+
+step("leveling guide: static route and modes")
+do
+local routes = SR.GuideRoutes
+for _, skillLine in ipairs({ 171, 164, 185, 333, 202, 129, 165, 197 }) do
+	local plan = SR.Planner:Plan(skillLine, { from = 1, to = 300, mode = "static" })
+	check(plan.mode == "static" and plan.gaps == 0, "the route of " .. skillLine .. " covers 1-300")
+	for _, step in ipairs(plan.steps) do
+		check(step.recipe.skillLine == skillLine and step.crafts > 0 and step.to > step.from,
+			"route step of " .. skillLine .. " at " .. step.from)
+	end
+end
+local whole = SR.Planner:Plan(197, { from = 1, to = 300, mode = "static" })
+check(whole.steps[1].recipe.id == 2963 and whole.steps[1].crafts == routes[197][1][4]
+	and whole.steps[2].recipe.id == 8776 and whole.steps[2].to == 55, "the route's recipes, ranges and counts, in order")
+local begun = SR.Planner:Plan(197, { from = 40, to = 60, mode = "static" })
+local linenBelt = routes[197][2]
+check(begun.steps[1].recipe.id == 8776 and begun.steps[1].from == 40
+	and begun.steps[1].crafts == math.ceil(linenBelt[4] * 15 / 25 - 1e-9), "a step already begun needs the share left")
+check(begun.steps[2].from == 55 and begun.steps[2].to == 60, "and the last one stops at the target")
+local savedCloth = M.bags[2589]
+M.bags[2589] = 0
+local early = SR.Planner:Plan(197, { from = 1, to = 55, mode = "static" })
+local needs = {}
+for _, entry in ipairs(early.shopping) do
+	needs[entry.itemID] = entry.need
+end
+check(needs[2996] == nil and needs[2589] == 2 * routes[197][1][4] and #early.steps[2].intermediates == 0,
+	"bolts made in the first step aren't bought or made again for the second")
+M.bags[2589] = savedCloth
+-- 280-300 offers Runecloth Shoulders or the Wizardweave Turban: the cheaper now.
+local routeMarket = SR.DB:GetMarket()
+local routeAuction = routeMarket.auction
+local function Choose(expensive)
+	routeMarket.auction = {}
+	for _, itemID in ipairs({ 14048, 14227, 8170, 14341, 11176, 7910 }) do
+		routeMarket.auction[itemID] = { price = itemID == expensive and 100000 or 10, quantity = 100, seen = time() }
+	end
+	return SR.Planner:Plan(197, { from = 280, to = 300, mode = "static" }).steps[1].recipe.id
+end
+check(Choose(11176) == 18449 and Choose(14227) == 18450, "of the recipes a step offers, the cheapest one")
+routeMarket.auction = routeAuction
+check(SR.Planner:Plan(393, { from = 1, to = 50, mode = "static" }).mode == "cheapest", "no route: planned from prices")
+
+guidePage.skillLine = nil
+SR.DB.settings.guide.profession = 197
+local savedTarget = SR.DB.settings.guide.target
+SR.DB.settings.guide.target = nil
+M.PickDropdown(guidePage.ModeDropdown, 3)
+check(SR.DB.settings.guide.mode == "static" and guidePage.plan.mode == "static", "the mode dropdown picks the static guide")
+check(not guidePage.AvailabilityDropdown:IsShown() and guidePage.ResaleDropdown:IsShown(),
+	"recipe availability doesn't apply to a fixed route")
+check(guidePage.Status:GetText():find("wow-professions.com", 1, true), "and the route is credited")
+check(#guidePage.Steps.rows > 0 and #guidePage.Shopping.rows == #guidePage.plan.shopping, "its steps and shopping list shown")
+local savedResale = SR.DB.settings.guide.resale
+SR.DB.settings.guide.resale = "none"
+M.PickDropdown(guidePage.ModeDropdown, 2)
+check(SR.DB.settings.guide.mode == "profitable" and guidePage:Resale() == "best" and SR.DB.settings.guide.resale == "none",
+	"profitable sells the results somewhere, without changing the saved choice")
+check(guidePage.AvailabilityDropdown:IsShown(), "and uses the recipe availability")
+M.PickDropdown(guidePage.ModeDropdown, 1)
+check(guidePage.plan.mode == "cheapest" and guidePage:Resale() == "none", "cheapest again")
+SR.DB.settings.guide.resale = savedResale
+SR.DB.settings.guide.target = savedTarget
+guidePage:Refresh()
+end
 
 step("leveling guide: ranks with special training")
 do
