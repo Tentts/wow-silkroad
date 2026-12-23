@@ -358,7 +358,7 @@ Visual layout still needs a `/reload` in game.
   co-author or "generated with" lines for coding agents, in commits, tags, pull
   requests or release notes: the changelog on CurseForge is built from commit messages.
 - Keep the README (features, commands, roadmap), `docs/PROJECT_DESCRIPTION.md` (the CurseForge and
-  GitHub texts, pasted there by hand), DEV.md (layout, architecture, testing)
+  GitHub texts, pasted there by hand; CurseForge's in Markdown, never HTML), DEV.md (layout, architecture, testing)
   and this file current when features change. The README is for players: keep code
   details, tooling and release mechanics out of it.
 - **Versions:** don't bump on your own initiative. When a bump is asked for, raise only
