@@ -11,6 +11,8 @@
 		description = "...",         -- shown under the title
 		icon = "Interface\\Icons\\...",
 		placement = "bottom",        -- optional: pin to the bottom of the sidebar
+		IsAvailable = function() end, -- optional: greyed out in the sidebar while this returns false
+		unavailableText = "...",     -- why, in the button's tooltip
 		autoRefresh = true,          -- refresh when prices/settings/item data change (default)
 	})
 	function Page:OnCreate(frame) end  -- build widgets, once, the first time the page opens
@@ -52,6 +54,11 @@ end
 
 function UI:HasPage(id)
 	return pages[id] ~= nil
+end
+
+function UI:IsPageAvailable(id)
+	local page = pages[id]
+	return page ~= nil and (not page.IsAvailable or page.IsAvailable() == true)
 end
 
 function UI:GetPages()
@@ -293,10 +300,21 @@ function UI:CreateNavButton(parent, page)
 		self:SelectPage(page.id)
 	end)
 
-	function button:SetSelected(selected)
+	button:SetMotionScriptsWhileDisabled(true) -- the tooltip says why it's greyed out
+	button:SetScript("OnEnter", function(self)
+		if page.unavailableText and not self:IsEnabled() then
+			Widgets.ShowTooltip(self, page.title, page.unavailableText)
+		end
+	end)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+
+	function button:Update(selected, available)
 		self.Selected:SetShown(selected)
 		self.Accent:SetShown(selected)
-		self.Label:SetFontObject(selected and "GameFontHighlight" or "GameFontNormal")
+		self:SetEnabled(available)
+		self.Icon:SetDesaturated(not available)
+		self.Icon:SetAlpha(available and 1 or 0.5)
+		self.Label:SetFontObject(not available and "GameFontDisable" or selected and "GameFontHighlight" or "GameFontNormal")
 	end
 	return button
 end
@@ -373,7 +391,7 @@ function UI:GetPageFrame(page)
 end
 
 function UI:SelectPage(id)
-	local page = pages[id] or pageList[1]
+	local page = self:IsPageAvailable(id) and pages[id] or pageList[1]
 	local frame = self:GetFrame()
 
 	for pageID, pageFrame in pairs(self.pageFrames) do
@@ -387,7 +405,7 @@ function UI:SelectPage(id)
 	frame.PageTitle:SetText(page.title)
 	frame.PageDescription:SetText(page.description or "")
 	for _, button in ipairs(self.navButtons) do
-		button:SetSelected(button.pageID == page.id)
+		button:Update(button.pageID == page.id, self:IsPageAvailable(button.pageID))
 	end
 
 	self:GetPageFrame(page):Show()

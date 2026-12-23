@@ -21,6 +21,10 @@
 	Ahn'Qiraj...) are left out, and coordinates go through QuestieDB's own
 	EraToForever, for the zones Forever redrew.
 
+	Bosses of Forever's new dungeons aren't in QuestieDB yet: with the Dungeon
+	Journal addon installed, its loot tables fill the gap (its data table isn't a
+	public API either, so it's read with the same care).
+
 	A source is a table:
 	  kind     "trainer" | "auto" | "vendor" | "drop" | "container" | "quest" | "item"
 	  name     NPC, object, quest or item name (nil for auto, and for
@@ -45,6 +49,8 @@ local WORLD_DROP_THRESHOLD = 8
 
 local recipeSources = {} -- [recipeID] = { sources }
 local vendorCount = {}   -- [itemID] = regular vendors QuestieDB lists
+local itemKinds = {}     -- [itemID] = see Sources:GetKinds
+local journal            -- [itemID] = see JournalEntries, nil until read
 
 ---------------------------------------------------------------------------
 -- QuestieDB access (optional; every call is protected)
@@ -71,6 +77,8 @@ function Sources:ResetCache()
 	questie = nil
 	recipeSources = {}
 	vendorCount = {}
+	itemKinds = {}
+	journal = nil
 end
 
 -- NPC IDs of the profession's trainers in Forever, from Questie's Townsfolk
@@ -98,6 +106,70 @@ local function Get(entityName, id, key)
 	if ok then
 		return value
 	end
+end
+
+-- What the Dungeon Journal addon knows about an item:
+-- { bosses = { { boss, dungeon }, ... }, quests = { name, ... } }, or nil.
+local function ReadJournal()
+	local entries = {}
+	local addon = ForeverDungeonJournal_NS
+	if type(addon) ~= "table" or type(addon.DB) ~= "table" then
+		return entries
+	end
+	local function Entry(item)
+		local itemID = type(item) == "table" and item[1]
+		if type(itemID) ~= "number" then
+			return nil
+		end
+		entries[itemID] = entries[itemID] or { bosses = {}, quests = {} }
+		return entries[itemID]
+	end
+	local function AddLoot(loot, bossName, dungeonName)
+		for _, item in ipairs(loot or {}) do
+			local entry = Entry(item)
+			if entry then
+				table.insert(entry.bosses, { boss = bossName, dungeon = dungeonName })
+			end
+		end
+	end
+	pcall(function()
+		for dungeonName, dungeon in pairs(addon.DB) do
+			for _, boss in ipairs(dungeon.bosses or {}) do
+				AddLoot(boss.loot, boss.name, dungeonName)
+			end
+			for _, quest in ipairs(dungeon.quests or {}) do
+				for _, item in ipairs(quest.rewardItems or {}) do
+					local entry = Entry(item)
+					if entry then
+						table.insert(entry.quests, quest.name)
+					end
+				end
+			end
+		end
+		for dungeonName, bosses in pairs(addon.SHARED_BY_BOSS or {}) do
+			for bossName, loot in pairs(bosses) do
+				AddLoot(loot, bossName, dungeonName)
+			end
+		end
+	end)
+	for _, entry in pairs(entries) do -- pairs() order changes; the lists shouldn't
+		table.sort(entry.bosses, function(a, b)
+			if a.dungeon ~= b.dungeon then
+				return tostring(a.dungeon) < tostring(b.dungeon)
+			end
+			return tostring(a.boss) < tostring(b.boss)
+		end)
+	end
+	return entries
+end
+
+local function JournalEntry(itemID)
+	journal = journal or ReadJournal()
+	return journal[itemID]
+end
+
+function Sources:HasJournal()
+	return next(journal or ReadJournal()) ~= nil
 end
 
 local PLAYER_FACTION_KEYS = { Alliance = "A", Horde = "H" }
@@ -295,6 +367,25 @@ function Sources:GetItemSources(itemID, options)
 	if not options.noDrops then
 		AddAll(others, Get("Item", itemID, "objectDrops"), MAX_DROP_SOURCES, ObjectSource)
 	end
+	local entry = JournalEntry(itemID)
+	if entry then
+		local listed = {}
+		for _, group in ipairs({ others, drops }) do
+			for _, source in ipairs(group) do
+				listed[source.name or ""] = true
+			end
+		end
+		for _, name in ipairs(entry.quests) do
+			if not listed[name] then
+				others[#others + 1] = { kind = "quest", name = name }
+			end
+		end
+		for _, drop in ipairs(options.noDrops and {} or entry.bosses) do
+			if not listed[drop.boss] then
+				drops[#drops + 1] = { kind = "drop", name = drop.boss, zone = drop.dungeon }
+			end
+		end
+	end
 	table.sort(vendors, FriendlyFirst)
 	table.sort(drops, FriendlyFirst)
 	for _, group in ipairs({ vendors, others, drops }) do
@@ -303,6 +394,104 @@ function Sources:GetItemSources(itemID, options)
 		end
 	end
 	return list
+end
+
+-- The areas a creature or object is in, Forever's only.
+local function AreasOf(entityName, id)
+	local areas = {}
+	local spawns = Get(entityName, id, "spawns")
+	if type(spawns) == "table" and next(spawns) ~= nil then
+		for areaID in pairs(spawns) do
+			if InForever(areaID) then
+				areas[#areas + 1] = areaID
+			end
+		end
+	else
+		local areaID = Get(entityName, id, "zoneID")
+		if areaID and areaID ~= 0 and InForever(areaID) then
+			areas[1] = areaID
+		end
+	end
+	return areas
+end
+
+-- Marks drop, dungeon or raid for the creatures or objects that drop an item.
+-- Something half the world drops is a world drop, even if some of those
+-- creatures live in a dungeon.
+local function AddDropKinds(kinds, entityName, ids)
+	if type(ids) ~= "table" then
+		return
+	end
+	local instances = SR.GearData and SR.GearData.instances or {}
+	local outside, inside = false, {}
+	for index, id in ipairs(ids) do
+		if index > MAX_DROP_SOURCES then
+			break
+		end
+		for _, areaID in ipairs(AreasOf(entityName, id)) do
+			if instances[areaID] then
+				inside[#inside + 1] = areaID
+			else
+				outside = true
+			end
+		end
+	end
+	if outside then
+		kinds.drop = true
+	end
+	if not outside or #ids < WORLD_DROP_THRESHOLD then
+		table.sort(inside)
+		for _, areaID in ipairs(inside) do
+			kinds[instances[areaID]] = true
+			kinds.place = kinds.place or SR.Game.GetAreaName(areaID)
+		end
+	end
+end
+
+local function NotEmpty(list)
+	return type(list) == "table" and next(list) ~= nil
+end
+
+-- How an item can be had, without building every source: a set of "crafted",
+-- "vendor", "quest", "drop" (creatures and containers out in the world),
+-- "dungeon" and "raid", plus place, the name of the (first) instance. Empty
+-- when nothing is known. The auction house isn't here: that's Prices.
+function Sources:GetKinds(itemID)
+	local kinds = itemKinds[itemID]
+	if kinds then
+		return kinds
+	end
+	kinds = {}
+	if #SR.Recipes:GetProducers(itemID) > 0 then
+		kinds.crafted = true
+	end
+	if NotEmpty(Get("Item", itemID, "vendors")) or SR.DB.global.vendorPrices[itemID] then
+		kinds.vendor = true
+	end
+	if NotEmpty(Get("Item", itemID, "questRewards")) then
+		kinds.quest = true
+	end
+	AddDropKinds(kinds, "Npc", Get("Item", itemID, "npcDrops"))
+	AddDropKinds(kinds, "Object", Get("Item", itemID, "objectDrops"))
+	if NotEmpty(Get("Item", itemID, "itemDrops")) then
+		kinds.drop = true -- inside another item (a chest, a satchel)
+	end
+	local entry = JournalEntry(itemID)
+	if entry and #entry.quests > 0 then
+		kinds.quest = true
+	end
+	if entry and #entry.bosses > 0 then
+		kinds.dungeon = kinds.dungeon or not kinds.raid
+		kinds.place = kinds.place or entry.bosses[1].dungeon
+	end
+	itemKinds[itemID] = kinds
+	return kinds
+end
+
+-- The level an item asks for, for items the client tables don't have.
+function Sources:GetRequiredLevel(itemID)
+	local level = Get("Item", itemID, "requiredLevel")
+	return type(level) == "number" and level or nil
 end
 
 ---------------------------------------------------------------------------

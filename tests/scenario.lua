@@ -60,7 +60,15 @@ check(SR.UI.currentPageID == "overview", "opens on the overview page")
 check(SilkRoadMainFrame.PageTitle:GetText() == "Overview", "page title shown")
 check(UISpecialFrames[1] == "SilkRoadMainFrame", "window closes with Escape")
 local nav = SR.UI.navButtons
-check(#nav == 7, "seven pages in the sidebar")
+check(#nav == 8, "eight pages in the sidebar")
+for _, button in ipairs(nav) do
+	check(button:IsShown() and button:IsEnabled() == (button.pageID ~= "upgrades"), "all usable but Upgrades, which needs an addon that scores gear")
+	if button.pageID == "upgrades" then
+		M.RunScript(button, "OnEnter")
+		check(GameTooltip:IsShown() and (M.tooltipTexts[#M.tooltipTexts] or ""):find("Poise, Pawn", 1, true), "its tooltip says so")
+		M.RunScript(button, "OnLeave")
+	end
+end
 local bottomPages = {}
 for _, page in ipairs(SR.UI:GetPages()) do
 	if page.placement == "bottom" then bottomPages[#bottomPages + 1] = page.id end
@@ -96,6 +104,7 @@ check(cards.scan.Value:GetText() == "Never", "last scan card")
 
 ---------------------------------------------------------------------------
 step("every page opens")
+rawset(_G, "Poise", { Stats = {}, Scales = {} }) -- Upgrades needs an addon that scores gear; this one isn't ready
 for _, page in ipairs(SR.UI:GetPages()) do
 	SlashCmdList.SILKROAD(page.id)
 	check(SR.UI.currentPageID == page.id, "page " .. page.id .. " selected")
@@ -107,6 +116,7 @@ for _, page in ipairs(SR.UI:GetPages()) do
 	end
 end
 M.RunTimers()
+rawset(_G, "Poise", nil)
 
 ---------------------------------------------------------------------------
 step("recipes: every profession")
@@ -2271,7 +2281,7 @@ M.replicate = savedReplicate
 
 step("auction house tabs cover the window")
 do
-	for _, panel in ipairs({ SilkRoadAuctionHousePanel, SilkRoadBuyListsPanel }) do
+	for _, panel in ipairs({ SilkRoadAuctionHousePanel, SilkRoadBuyListsPanel, SilkRoadUpgradesPanel }) do
 		check(panel.Background and panel.Background:IsShown(), "each tab draws its own background")
 		check(panel.__points.TOPLEFT[5] == -22 and panel.__points.BOTTOMRIGHT[5] == 29, "from the title down to the money bar")
 	end
@@ -2322,7 +2332,7 @@ for _, page in ipairs(SR.UI:GetPages()) do
 	if page.id == "settings" then settingsPage = page end
 end
 local tabButtons = settingsPage.TabBar.buttons
-check(#tabButtons == 3, "General, Prices and Data tabs")
+check(#tabButtons == 4, "General, Prices, Upgrades and Data tabs")
 M.Click(tabButtons[2])
 check(settingsPage.tabs.prices:IsVisible() and not settingsPage.tabs.general:IsShown(), "switching tabs")
 check(SR.DB.settings.settingsTab == "prices", "last tab remembered")
@@ -2979,6 +2989,469 @@ M.FireEvent("MERCHANT_UPDATE")
 M.RunTimers()
 check(vendorPrices[2321] and vendorPrices[2321].price == 90, "regular vendors' are")
 vendorPrices[2321], M.npcID, M.merchant = nil, nil, {}
+
+-- In a function of its own: a Lua function holds 200 local variables at most.
+;(function()
+---------------------------------------------------------------------------
+-- Upgrades
+---------------------------------------------------------------------------
+local function Wait(seconds) -- in steps, for work spread over many short timers
+	for _ = 1, seconds do M.Advance(1) end
+end
+local function UpgradePage()
+	for _, page in ipairs(SR.UI:GetPages()) do
+		if page.id == "upgrades" then return page end
+	end
+end
+local function UpgradeRow(tbl, itemID, suffix)
+	for _, row in ipairs(tbl.rows) do
+		if row.itemID == itemID and (not suffix or (row.gear.itemKey and row.gear.itemKey.itemSuffix == suffix)) then
+			return row
+		end
+	end
+end
+-- A category by its path of names: Category("Armor", "Type 4.4", "Slot 1").
+local function Category(...)
+	local list, found = SR.Upgrades:GetCategories(), nil
+	for _, label in ipairs({ ... }) do
+		found = nil
+		for _, category in ipairs(list or {}) do
+			if category.label == label then found = category end
+		end
+		if not found then return nil end
+		list = found.children
+	end
+	return found
+end
+-- Clicks a row of the category menu, as a player does; nothing for "All gear".
+local function ClickMenu(menu, ...)
+	local category = Category(...)
+	assert(category or select("#", ...) == 0, "no category " .. table.concat({ ... }, " > "))
+	for _, rowFrame in ipairs(menu.ScrollBox.__active) do
+		if rowFrame.entry.category == category then
+			M.Click(rowFrame)
+			return
+		end
+	end
+	error("no menu row " .. table.concat({ ... }, " > "), 2)
+end
+local function MenuLabels(menu)
+	local labels = {}
+	for _, entry in ipairs(menu.entries) do labels[#labels + 1] = entry.label end
+	return table.concat(labels, ",")
+end
+local HEAD, WEAPONS, ARMOR = "Slot 1", AUCTION_CATEGORY_WEAPONS, AUCTION_CATEGORY_ARMOR
+local ONE_HAND, TWO_HAND, MISC = AUCTION_SUBCATEGORY_ONE_HANDED, AUCTION_SUBCATEGORY_TWO_HANDED, AUCTION_SUBCATEGORY_MISCELLANEOUS
+local PLATE, LEATHER = "Type 4.4", "Type 4.2"
+local savedLevel, savedQuestie = M.level, LibQuestieDB
+do
+	local function Gear(itemID, name, slot, classID, subclassID, level, itemLevel, stats, extra)
+		M.items[itemID] = { name = name, quality = 3, icon = 1, sellPrice = 1 }
+		M.gear[itemID] = { slot = slot, classID = classID, subclassID = subclassID, level = level, itemLevel = itemLevel, stats = stats }
+		for key, value in pairs(extra or {}) do M.gear[itemID][key] = value end
+	end
+	Gear(16731, "Old Helm", 1, 4, 4, 55, 60, { ITEM_MOD_STRENGTH_SHORT = 10, RESISTANCE0_NAME = 500 })
+	Gear(12640, "Lionheart Helm", 1, 4, 4, 56, 61, { ITEM_MOD_STRENGTH_SHORT = 18, ITEM_MOD_CRIT_RATING_SHORT = 28, ITEM_MOD_HIT_RATING_SHORT = 20, RESISTANCE0_NAME = 565 })
+	Gear(13404, "Mask", 1, 4, 2, 57, 62, { ITEM_MOD_STRENGTH_SHORT = 14, RESISTANCE0_NAME = 150 })
+	Gear(2244, "Old Sword", 21, 2, 7, 50, 55, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 40 })
+	Gear(18832, "Raid Sword", 13, 2, 7, 60, 70, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 50 })
+	Gear(12784, "Big Axe", 17, 2, 1, 58, 63, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 60 })
+	Gear(11815, "Trinket", 12, 4, 0, 50, 58, { ITEM_MOD_ATTACK_POWER_SHORT = 20 }, { classes = "Mage, Priest" })
+end
+M.level, M.class = 60, "WARRIOR"
+M.equipped = { [1] = 16731, [16] = 2244 }
+local questNpcs = {
+	[501] = { name = "Baron", spawns = { [209] = { { 50, 50 } } } },
+	[502] = { name = "Raid boss", spawns = { [2717] = { { 50, 50 } } } },
+}
+rawset(_G, "LibQuestieDB", {
+	RequireContract = function(version) return version == 4 end,
+	Item = { Get = function(id, key)
+		if key == "npcDrops" and id == 13404 then return { 501 } end
+		if key == "npcDrops" and id == 18832 then return { 502 } end
+		if key == "questRewards" and id == 11815 then return { 77 } end
+	end },
+	Npc = { Get = function(id, key) return questNpcs[id] and questNpcs[id][key] end },
+	Quest = { Get = function() return nil end },
+	Object = { Get = function() return nil end },
+})
+SR.Sources:ResetCache()
+
+step("upgrades: sources and slots")
+check(SR.GearData.instances[2717] == "raid" and SR.GearData.instances[209] == "dungeon", "the data knows which areas are instances")
+check(SR.Sources:GetKinds(13404).dungeon and SR.Sources:GetKinds(13404).place == "Shadowfang Keep", "a dungeon drop, and where")
+check(SR.Sources:GetKinds(18832).raid and not SR.Sources:GetKinds(18832).drop, "a raid drop")
+check(SR.Sources:GetKinds(11815).quest and SR.Sources:GetKinds(12640).crafted, "a quest reward and a crafted item")
+rawset(_G, "ForeverDungeonJournal_NS", { DB = { Stratholme = { bosses = { { name = "Balnazzar", loot = { { 16731, "Old Helm" } } } }, quests = {} } } })
+SR.Sources:ResetCache()
+check(SR.Sources:GetKinds(16731).dungeon and SR.Sources:GetKinds(16731).place == "Stratholme", "the Dungeon Journal addon's loot counts")
+rawset(_G, "ForeverDungeonJournal_NS", { DB = "changed" })
+SR.Sources:ResetCache()
+check(not SR.Sources:HasJournal() and not SR.Sources:GetKinds(16731).dungeon, "a journal in another shape is ignored")
+rawset(_G, "ForeverDungeonJournal_NS", nil)
+SR.Sources:ResetCache()
+
+check(Category(ARMOR, MISC, "Type 4.6") and Category(ARMOR, PLATE, HEAD), "warriors use shields and plate")
+check(not Category(ARMOR, AUCTION_SUBCATEGORY_RELIC), "but no relics")
+check(#Category(ARMOR, PLATE).children == 8, "eight slots of plate")
+M.class = "MAGE"
+check(Category(ARMOR, "Type 4.1", HEAD) and not Category(ARMOR, PLATE) and not Category(ARMOR, MISC, "Type 4.6"), "mages only see cloth, and no shields")
+check(Category(ARMOR, MISC, AUCTION_SUBCATEGORY_CLOAK) and Category(WEAPONS, ONE_HAND, "Type 2.19") and not Category(WEAPONS, AUCTION_SUBCATEGORY_RANGED), "cloaks and wands where the auction house has them")
+M.class = "DRUID"
+check(#Category(ARMOR, AUCTION_SUBCATEGORY_RELIC).children == 1, "druids have their own relics")
+M.class = "WARRIOR"
+
+-- Scores by the test's own scale, as another addon gives them.
+local GEAR_SCORES = { [16731] = 10, [12640] = 50, [13404] = 30, [2244] = 200, [18832] = 250, [12784] = 300 }
+local function NewPoise()
+	return {
+		ready = true,
+		Stats = { Get = function(_, link)
+			local id = tonumber(link:match("item:(%d+)"))
+			return { id = id, bear = link:find("item:%d+::::::5") ~= nil }
+		end },
+		Scales = {
+			Active = function() return { key = "arms", name = "Arms" } end,
+			Score = function(_, info, hand)
+				assert(hand == "main" or hand == "off", "Poise's hands")
+				return ((GEAR_SCORES[info.id] or 1) + (info.bear and 30 or 0)) * (hand == "off" and 0.5 or 1)
+			end,
+		},
+	}
+end
+
+step("upgrades: only with an addon that scores gear")
+SR.UI:OpenPage("upgrades")
+check(SR.UI.currentPageID == "overview", "no page without one")
+SlashCmdList.SILKROAD("upgrades")
+check(OutputContains("A gear scoring addon is required"), "the command says what's missing")
+check(#SR.Scores:GetInstalled() == 0 and SR.Scores:AskIfNeeded() == nil and SR.Scores:GetActive() == nil, "nothing to ask either")
+SR:SetSetting("upgrades.scoreSource", "silkroad")
+check(SR.Scores:GetActive() == nil, "a source that no longer exists counts as none")
+SR:SetSetting("upgrades.scoreSource", "auto")
+rawset(_G, "Poise", NewPoise())
+
+step("upgrades: the page")
+SR.UI:OpenPage("upgrades")
+local upPage = UpgradePage()
+check(upPage.Levels.Min:GetText() == "45" and upPage.Levels.Max:GetText() == "60", "the level range starts around the character's")
+local upgradesNav
+for _, button in ipairs(SR.UI.navButtons) do
+	if button.pageID == "upgrades" then upgradesNav = button end
+end
+check(SR.UI.currentPageID == "upgrades" and upgradesNav:IsEnabled(), "with one, the page is there")
+check(MenuLabels(upPage.Menu) == "All gear,Weapons,Armor", "closed, the menu is the auction house's")
+ClickMenu(upPage.Menu, ARMOR)
+check(MenuLabels(upPage.Menu) == "All gear,Weapons,Armor,Type 4.4,Type 4.3,Type 4.2,Type 4.1,Miscellaneous", "armour opens into its types, plate first")
+ClickMenu(upPage.Menu, ARMOR, LEATHER)
+check(MenuLabels(upPage.Menu):find("Type 4.2,Slot 1,Slot 3,Slot 5,Slot 6,Slot 7,Slot 8,Slot 9,Slot 10,Type 4.1", 1, true), "and a type into its slots")
+local openRows = 0
+for _, entry in ipairs(upPage.Menu.entries) do openRows = openRows + (entry.selected and 1 or 0) end
+check(openRows == 2, "both are lit")
+ClickMenu(upPage.Menu, ARMOR, LEATHER)
+check(upPage.Menu.selected == Category(ARMOR), "a second click goes back up")
+ClickMenu(upPage.Menu, ARMOR)
+check(upPage.Menu.selected == nil and MenuLabels(upPage.Menu) == "All gear,Weapons,Armor", "and closes it")
+ClickMenu(upPage.Menu, ARMOR)
+M.Advance(1)
+check(upPage.Status:GetText():find("left"), "says how many are still loading")
+Wait(30)
+local lionheart, mask = UpgradeRow(upPage.Table, 12640), UpgradeRow(upPage.Table, 13404)
+check(lionheart and mask and lionheart.gain > mask.gain, "better helms found, the best one first")
+check(not UpgradeRow(upPage.Table, 16731), "the helm worn isn't an upgrade")
+check(not UpgradeRow(upPage.Table, 18832), "nor is anything for another slot")
+check(mask.source:find("Dungeon: Shadowfang Keep", 1, true) and lionheart.source:find("Crafted", 1, true), "each row says where it comes from")
+check(lionheart.rating.percent > 0 and SR.UpgradeViews.FormatGain(lionheart.rating):find("%+%d"), "by how much")
+check(lionheart.gain == 40 and lionheart.profile.source.id == "poise", "the addon's scores decide")
+SR.UpgradeViews.ShowRowTooltip(upPage.Table, lionheart)
+local changes = {}
+for _, change in ipairs(SR.Upgrades:Compare(lionheart.gear, lionheart.rating)) do changes[change.name] = change.value end
+check(changes.Hit == 20 and changes.Strength == 8 and changes.Armor == 65, "stat by stat")
+
+ClickMenu(upPage.Menu, ARMOR, PLATE)
+ClickMenu(upPage.Menu, ARMOR, PLATE, HEAD)
+Wait(30)
+check(UpgradeRow(upPage.Table, 12640) and not UpgradeRow(upPage.Table, 13404), "one type of gear only")
+ClickMenu(upPage.Menu, ARMOR)
+upPage.SearchBox:SetText("mask")
+Wait(30)
+check(#upPage.Table.rows == 1 and UpgradeRow(upPage.Table, 13404), "filtered by name")
+upPage.SearchBox:SetText("")
+M.PickDropdown(upPage.Sources, 6) -- Dungeon off
+Wait(30)
+check(SR:GetSetting("upgrades.sources.dungeon") == false and not UpgradeRow(upPage.Table, 13404)
+	and UpgradeRow(upPage.Table, 12640), "filtered by source")
+check(upPage.Sources.__text == "Sources: 6 of 8", "the button says how many are ticked")
+M.PickDropdown(upPage.Sources, 6)
+upPage.Levels.Max:SetText("56")
+M.RunScript(upPage.Levels.Max, "OnEditFocusLost")
+Wait(30)
+check(UpgradeRow(upPage.Table, 12640) and not UpgradeRow(upPage.Table, 13404), "filtered by level")
+upPage.Levels.Max:SetText("")
+M.RunScript(upPage.Levels.Max, "OnEditFocusLost")
+Wait(30)
+check(UpgradeRow(upPage.Table, 13404), "an empty box is no limit")
+M.Click(upPage.OnlyUpgrades)
+M.Advance(1)
+M.equipped[1] = 12640
+M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 1, false)
+M.Advance(1)
+check(UpgradeRow(upPage.Table, 12640).rating.worn and UpgradeRow(upPage.Table, 13404).gain < 0, "new gear on: everything is compared again")
+M.Click(upPage.OnlyUpgrades)
+M.equipped[1] = 16731
+M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 1, false)
+
+ClickMenu(upPage.Menu, ARMOR, MISC)
+ClickMenu(upPage.Menu, ARMOR, MISC, "Slot 12")
+Wait(30)
+check(not UpgradeRow(upPage.Table, 11815), "gear for other classes is left out")
+ClickMenu(upPage.Menu, WEAPONS)
+Wait(30)
+local raidSword = UpgradeRow(upPage.Table, 18832)
+check(raidSword.gain == 125 and raidSword.rating.slotID == "offhand", "a one-hander goes where it helps most: the empty off hand")
+check(UpgradeRow(upPage.Table, 12784).gain == 100, "a two-hander against an empty off hand")
+M.canDualWield = false
+SR:Fire("UPGRADES_CHANGED")
+M.Advance(1)
+raidSword = UpgradeRow(upPage.Table, 18832)
+check(raidSword.gain == 50 and raidSword.rating.slotID == "mainhand", "or in the main hand, for who can't use two")
+M.canDualWield = true
+M.equipped[17] = 18832
+M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 17, false)
+M.Advance(1)
+check(not UpgradeRow(upPage.Table, 12784), "with both hands used, it has to beat the two")
+M.equipped[17] = nil
+M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 17, false)
+M.Advance(1)
+
+local sourceRow = UpgradeRow(upPage.Table, 18832)
+SR.SourcePopup:ShowItem(sourceRow.itemID)
+upPage:ShowRowMenu(sourceRow, upPage.Table)
+M.PickContextMenu("Add to a buy list...")
+M.PickContextMenu("New buy list")
+check(OutputContains("Added Raid Sword to the buy list Raid Sword."), "a row can go on a buy list")
+
+step("upgrades: scores from other addons")
+ClickMenu(upPage.Menu, ARMOR)
+Wait(30)
+check(SR.Scores:GetActive().id == "poise" and SR.Scores:AskIfNeeded() == nil, "the only one installed is used without asking")
+check(upPage.Profile.__menu.items[1].text == "Poise: Arms" or SR.Upgrades:GetProfile().label == "Arms", "with the scale in use there")
+Poise.ready = false
+upPage:Refresh()
+check(#upPage.Table.rows == 0 and upPage.Table.config.emptyBody:find("Poise has no scores", 1, true), "an addon that isn't ready: the page says so")
+Poise.ready = true
+M.Advance(2)
+check(UpgradeRow(upPage.Table, 12640), "and asks it again a moment later")
+GEAR_SCORES[13404], GEAR_SCORES[12640] = 100, 10
+SR.Scores:Invalidate()
+SR:Fire("UPGRADES_CHANGED")
+M.Advance(1)
+mask = UpgradeRow(upPage.Table, 13404)
+check(mask and mask.gain == 90 and not UpgradeRow(upPage.Table, 12640), "its scores decide what's an upgrade")
+GEAR_SCORES[13404], GEAR_SCORES[12640] = 30, 50
+
+local pawnValues = { [13404] = 5, [12640] = 50 }
+rawset(_G, "PawnIsReady", function() return true end)
+rawset(_G, "PawnGetAllScalesEx", function()
+	return { { Name = "Hidden", LocalizedName = "Hidden", IsVisible = false }, { Name = "Fury", LocalizedName = "Warrior: Fury", IsVisible = true },
+		{ Name = "Prot", LocalizedName = "Warrior: Protection", IsVisible = true } }
+end)
+rawset(_G, "PawnGetItemData", function(link) return { id = tonumber(link:match("item:(%d+)")) } end)
+rawset(_G, "PawnGetSingleValueFromItem", function(item, scale)
+	return 999, scale == "Fury" and (pawnValues[item.id] or 10) or 10 -- enchanted, then plain
+end)
+local zygorScored = false
+rawset(_G, "ZygorGuidesViewer", { ItemScore = {
+	active_set = 1, ActiveRuleSet = { specname = "Leveling" },
+	GetItemScore = function(self, link)
+		if not zygorScored then return -1, false, "no info yet" end
+		return tonumber(link:match("item:(%d+)")) == 12640 and 30 or 10, true, "scored ok"
+	end,
+} })
+local choice = SR.Scores:AskIfNeeded()
+check(choice and choice:IsShown() and #SR.Scores:GetInstalled() == 3, "several and none chosen: a dialog asks")
+choice:Hide()
+check(SR:GetSetting("upgrades.scoreSource") == "auto" and SR.Scores:AskIfNeeded(), "closed without an answer, it asks again")
+check(choice.buttons[2]:GetText() == "Pawn" and not (choice.buttons[4] and choice.buttons[4]:IsShown()), "one button each")
+M.Click(choice.buttons[2])
+check(not choice:IsShown() and SR.Scores:GetActive().id == "pawn", "the one clicked is used")
+check(SR.Scores:AskIfNeeded() == nil, "and it doesn't ask again")
+M.Advance(3)
+check(UpgradeRow(upPage.Table, 12640).gain == 40 and not UpgradeRow(upPage.Table, 13404), "the open page follows, without enchants")
+check(#SR.Upgrades:GetProfiles() == 2, "only the scales shown for the character")
+SR.Upgrades:SetProfile("Prot")
+M.Advance(3)
+check(#upPage.Table.rows == 0 and SR.DB.char.upgradeProfiles.pawn == "Prot", "another of its scales")
+SR.Upgrades:SetProfile("Fury")
+
+SR.UI:OpenPage("settings")
+local upSettings
+for _, page in ipairs(SR.UI:GetPages()) do
+	if page.id == "settings" then upSettings = page end
+end
+upSettings:SelectTab("upgrades")
+local scoreDropdown = upSettings.controls[#upSettings.controls]
+check(#scoreDropdown.__menu.items == 4, "Settings: automatic, and the three addons")
+M.PickDropdown(scoreDropdown, 4)
+check(SR:GetSetting("upgrades.scoreSource") == "zygor", "changed in the settings")
+SR.UI:OpenPage("upgrades")
+M.Advance(1)
+check(not UpgradeRow(upPage.Table, 12640), "an addon still loading the item has no score yet")
+zygorScored = true
+M.Advance(2)
+check(UpgradeRow(upPage.Table, 12640) and UpgradeRow(upPage.Table, 12640).gain == 20, "it's asked again a moment later")
+ZygorGuidesViewer.ItemScore.GetItemScore = function() error("changed in an update") end
+SR.Scores:Invalidate()
+upPage:UpdateRows()
+check(#upPage.Table.rows == 0, "an error in the other addon doesn't break the page")
+rawset(_G, "ZygorGuidesViewer", nil)
+check(SR.Scores:GetChosen() == nil and SR.Scores:AskIfNeeded(), "the addon chosen was removed: asks again")
+choice:Hide()
+rawset(_G, "Poise", NewPoise())
+for _, name in ipairs({ "PawnIsReady", "PawnGetAllScalesEx", "PawnGetItemData", "PawnGetSingleValueFromItem" }) do rawset(_G, name, nil) end
+SR:SetSetting("upgrades.scoreSource", "auto")
+M.Advance(3)
+
+step("upgrades: the auction house tab")
+M.browse = { { 12640, 5000000, 1, 61 }, { 13404, 0, 1, 62 }, { 16731, 20000, 1, 60, 5 }, { 11815, 100, 1, 58 }, { 16731, 10000, 1, 60 } }
+M.suffixes[5] = { name = "of the Bear", lines = { "+40 Strength" } }
+for _, itemID in ipairs({ 12640, 13404, 16731 }) do M.ahNotCommodity[itemID] = true end
+SR:SetSetting("autoScan", false)
+M.OpenAuctionHouse()
+M.Advance(1)
+local upTab = SR.UpgradesTab
+rawset(_G, "Poise", nil)
+M.FireEvent("AUCTION_HOUSE_SHOW")
+LibAHTab:SetSelected("SilkRoadBuyLists")
+M.Click(upTab.TabButton)
+check(not upTab.panel:IsVisible() and SR.BuyListsTab.panel:IsVisible(), "without an addon that scores gear, the tab doesn't open")
+check(upTab.TabButton:IsShown() and upTab.TabButton:GetAlpha() < 1, "it's greyed out")
+M.RunScript(upTab.TabButton, "OnEnter")
+check(GameTooltip:IsShown() and (M.tooltipTexts[#M.tooltipTexts] or ""):find("Poise, Pawn", 1, true), "and its tooltip says why")
+M.RunScript(upTab.TabButton, "OnLeave")
+rawset(_G, "Poise", NewPoise())
+M.FireEvent("AUCTION_HOUSE_SHOW")
+check(upTab.TabButton:GetAlpha() == 1, "with one, it isn't")
+M.Click(upTab.TabButton)
+check(upTab.panel:IsVisible() and SR.AuctionUpgrades.state == "idle", "opens without searching")
+check(upTab.Table.config.emptyTitle == "Choose what to look for", "and says what to do")
+local searchesBefore = M.browseRequests
+ClickMenu(upTab.Menu, ARMOR)
+ClickMenu(upTab.Menu, ARMOR, PLATE)
+check(M.browseRequests == searchesBefore, "opening a type of gear doesn't search yet")
+ClickMenu(upTab.Menu, ARMOR, PLATE, HEAD)
+check(M.browseRequests == searchesBefore + 1, "choosing a slot in it does")
+local plateHelms = M.browseQuery.itemClassFilters
+check(M.browseQuery.minLevel == 45 and M.browseQuery.maxLevel == 60 and #plateHelms == 1 and plateHelms[1].classID == 4
+	and plateHelms[1].subClassID == 4 and plateHelms[1].inventoryType == 1, "for that type, that slot and the level range")
+M.Advance(3)
+local bear = UpgradeRow(upTab.Table, 16731, 5)
+check(#upTab.Table.rows == 2 and UpgradeRow(upTab.Table, 12640) and bear, "only upgrades with a buyout, one row for each variant")
+check(bear.name == "Old Helm of the Bear" and bear.gear.stats.strength == 40 and bear.price == 20000, "suffixes count, and have their own price")
+check(bear.link:find("item:16731::::::5", 1, true), "addons that score links get the suffix too")
+SR.UpgradeViews.ShowRowTooltip(upTab.Table, bear)
+check(GameTooltip.__itemKey == "16731:5", "with the suffix in its tooltip")
+M.equipped[1] = bear.link
+M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 1, false)
+M.Advance(1)
+check(not UpgradeRow(upTab.Table, 16731, 5) and SR.Upgrades:GetWorn(1).stats.strength == 40, "worn gear counts its suffix too")
+M.equipped[1] = 16731
+M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 1, false)
+M.Advance(1)
+bear = UpgradeRow(upTab.Table, 16731, 5)
+
+M.ahListings[16731] = { { 1, 20000 } }
+upTab.Table:OnRowClicked({ row = bear }, "LeftButton")
+check(SR.AuctionBuyer.itemKey == bear.entry.itemKey and not upTab.Card.BuyButton:IsEnabled(), "the one selected is searched")
+M.RunTimers()
+check(upTab.Card.BuyButton:IsEnabled() and upTab.Card.Name:GetText():find("of the Bear", 1, true), "ready to buy")
+local bagsBefore = M.bags[16731] or 0
+M.Click(upTab.Card.BuyButton)
+check(upTab.Card.BuyButton:GetText():find("Confirm", 1, true) and (M.bags[16731] or 0) == bagsBefore, "the first click only shows the price")
+M.Click(upTab.Card.BuyButton)
+M.RunTimers()
+check(M.bags[16731] == bagsBefore + 1, "the second one buys it")
+
+-- The Buy Lists tab shares the buyer: each tab takes its item back.
+LibAHTab:SetSelected("SilkRoadBuyLists")
+local swordList = SR.BuyLists:Create("Tab switching")
+SR.BuyLists:AddItem(swordList.id, 2589, 1)
+SR.BuyListsTab:ShowList(swordList.id)
+SR.BuyListsTab:SelectItem(2589)
+M.RunTimers()
+LibAHTab:SetSelected("SilkRoadUpgrades")
+check(SR.AuctionBuyer.itemKey == bear.entry.itemKey, "back on Upgrades, its item is searched again")
+M.RunTimers()
+LibAHTab:SetSelected("SilkRoadBuyLists")
+check(SR.AuctionBuyer.itemID == 2589 and SR.AuctionBuyer.itemKey == nil, "and the buy list's on Buy Lists")
+M.RunTimers()
+LibAHTab:SetSelected("SilkRoadUpgrades")
+
+ClickMenu(upTab.Menu, WEAPONS)
+M.Click(upTab.SearchButton)
+local weaponTypes = 0
+for _, filter in ipairs(M.browseQuery.itemClassFilters) do
+	weaponTypes = weaponTypes + 1
+	check(filter.classID == 2 and filter.inventoryType == nil, "weapons are searched by type alone")
+end
+check(weaponTypes == 14, "Search looks for every type a warrior can use")
+M.Advance(3)
+upTab.SearchBox:SetText("lion")
+ClickMenu(upTab.Menu)
+check(M.browseQuery.searchString == "lion" and upTab.entry == nil, "all gear, by name")
+for _, filter in ipairs(M.browseQuery.itemClassFilters) do
+	check(filter.inventoryType == nil, "with no slots: whole types cover them")
+end
+upTab.SearchBox:SetText("")
+M.Advance(3)
+
+-- One list of browse results for everyone.
+ClickMenu(upTab.Menu, ARMOR)
+ClickMenu(upTab.Menu, ARMOR, PLATE)
+check(SR.Scanner:StartScan(false), "a price scan starts")
+ClickMenu(upTab.Menu, ARMOR, PLATE, HEAD)
+check(SR.AuctionUpgrades.state == "scanning" and SR.Scanner.state ~= "idle", "a search waits for it instead of breaking it")
+M.Advance(3)
+check(SR.Scanner.state == "idle" and #upTab.Table.rows == 2, "and runs right after")
+M.Click(upTab.SearchButton)
+SR.Scanner:StartScan(false)
+check(SR.AuctionUpgrades.state == "scanning", "a scan that starts during a search puts it off")
+M.Advance(3)
+check(SR.AuctionUpgrades.state == "ready" and #upTab.Table.rows == 2, "until it's done")
+M.Click(upTab.SearchButton)
+C_AuctionHouse.SendBrowseQuery({ searchString = "linen", sorts = {} })
+check(SR.AuctionUpgrades.state == "failed", "someone else's search ends it")
+M.Advance(3)
+check(upTab.Status:GetText():find("replaced", 1, true), "and the tab says why")
+M.browseFails = true
+M.Click(upTab.SearchButton)
+M.Advance(3)
+check(SR.AuctionUpgrades.state == "failed", "a search the auction house refuses")
+M.ahSearchThrottled = true
+M.Click(upTab.SearchButton)
+check(SR.AuctionUpgrades.state == "throttled", "waits for the throttle")
+M.ahSearchThrottled = false
+M.FireEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+M.browsePageSize = 2
+M.Advance(3)
+check(SR.AuctionUpgrades.state == "ready" and #upTab.Table.rows == 2, "then reads every page")
+M.browsePageSize = 500
+M.browseSilent = true
+M.Click(upTab.SearchButton)
+M.Advance(31)
+check(SR.AuctionUpgrades.state == "failed", "gives up when there's no answer")
+M.browseSilent = false
+M.CloseAuctionHouse()
+check(SR.AuctionUpgrades.state == "idle" and #SR.AuctionUpgrades.entries == 0, "closing the auction house clears it")
+M.Advance(3)
+rawset(_G, "Poise", nil)
+SR.UI:OpenPage("overview")
+check(upgradesNav:IsShown() and not upgradesNav:IsEnabled(), "without the addon, the page is greyed out again")
+rawset(_G, "LibQuestieDB", savedQuestie)
+SR.Sources:ResetCache()
+M.level, M.equipped = savedLevel, {}
+
+end)()
 
 M.RunTimers()
 return checks

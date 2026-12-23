@@ -80,6 +80,20 @@ local function ShowBuyListMenu(recipe, owner, crafts, raw)
 	end)
 end
 
+-- One item, on a list the player picks.
+function SR.UI:ShowItemBuyListMenu(itemID, owner)
+	local options = { { label = L["New buy list"], listID = nil } }
+	for _, list in ipairs(SR.BuyLists:GetLists()) do
+		options[#options + 1] = { label = list.name, listID = list.id }
+	end
+	SR.Game.ShowMenu(owner, L["Add to a buy list"], options, function(option)
+		local name = Util.GetItemDisplay(itemID).name
+		local list = option.listID and SR.BuyLists:GetList(option.listID) or SR.BuyLists:Create(SR.BuyLists:UniqueName(name))
+		SR.BuyLists:AddItem(list.id, itemID, 1)
+		SR:Print(L["Added %s to the buy list %s."]:format(name, list.name))
+	end)
+end
+
 -- Shift-click on a recipe: shows it in the professions window, when the
 -- character has the profession and the recipe. SilkRoad's window closes, as
 -- it would cover that one.

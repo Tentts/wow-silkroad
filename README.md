@@ -144,6 +144,21 @@ Named shopping lists for the auction house, shared by all your characters.
   cheapest per item first. Your own auctions are skipped, and changing the quantity after
   **Buy** drops the quote, so you always confirm the amount you see.
 
+### Gear upgrades
+
+- **Needs Poise, Pawn or Zygor**, whose scores decide what's better. With one installed SilkRoad
+  uses it; with several it asks once which one, and you can change it in Settings. Without any,
+  the Upgrades page and tab are greyed out.
+- **Pick a type and a slot** in the auction house's own menu (Armor, Plate, Head), or a whole
+  type, and see the gear that beats what you're wearing, the best first, with how much better it is
+  and the stats that change.
+- The **Upgrades page** looks everywhere: dungeons, raids, world drops, quests, vendors,
+  crafting and the auction house. Filter by **level**, **source** and name; click a row to see
+  where to get it. Questie (with QuestieDB) provides most of the sources, and the Dungeon
+  Journal addon adds to them.
+- The **Upgrades tab** in the auction house searches only what's for sale now, random suffixes
+  ("of the Bear") included, and buys it in two clicks: **Buy**, then **Confirm**.
+
 ### Leveling guide
 
 A **levelling planner**: a route from your current skill to a target, in the mode you choose:
@@ -252,7 +267,7 @@ How the planner works:
 - Open the window with **`/silkroad`**, a **key binding**, the **minimap button** or the
   **addon compartment** menu.
 - Movable, resizable and scalable window that closes with **Escape**.
-- **Settings** in three tabs (General, Prices, Data), including wiping auction prices,
+- **Settings** in four tabs (General, Prices, Upgrades, Data), including wiping auction prices,
   merchant prices or both, and a settings reset.
 - An **About** page with the version, links to SilkRoad on GitHub and CurseForge, and where
   to report problems or suggest ideas (click a link, then Ctrl+C to copy it).
@@ -263,9 +278,9 @@ How the planner works:
 |---|---|
 | **Game** | World of Warcraft: Forever |
 | **Recommended** | [Questie](https://www.curseforge.com/wow/addons/questie) with its QuestieDB data addon. It provides where recipes are sold or dropped, and which reagents vendors sell (its Forever build; sources in instances Forever doesn't have, such as Zul'Gurub and Ahn'Qiraj, are left out). |
-| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides and in where to farm. EllesmereUI: SilkRoad takes on its look. |
+| **Optional** | [Auctionator](https://www.curseforge.com/wow/addons/auctionator), recommended: its prices are used as an extra source, and its scans are more reliable than SilkRoad's own scanner, which is in alpha. [TomTom](https://www.curseforge.com/wow/addons/tomtom): waypoints with an arrow. [GatherMate2](https://www.curseforge.com/wow/addons/gathermate2) with GatherMate2_Data (both enabled): node counts per zone and waypoints to nodes in the gathering guides and in where to farm. Poise, Pawn or Zygor: needed for gear upgrades, which use their scores. Dungeon Journal: more dungeon loot in upgrades. EllesmereUI: SilkRoad takes on its look. |
 
-SilkRoad works on its own; the optional addons only add information.
+SilkRoad works on its own; the optional addons only add to it.
 
 ## Installation
 
@@ -329,7 +344,7 @@ All prices are per item, in copper, shown in gold, silver and copper.
 | Command | Does |
 |---|---|
 | `/silkroad` or `/silk` | Opens or closes the window |
-| `/silkroad recipes` · `guide` · `buylists` · `overview` · `prices` · `settings` · `about` | Opens a page directly |
+| `/silkroad recipes` · `guide` · `upgrades` · `buylists` · `overview` · `prices` · `settings` · `about` | Opens a page directly |
 | `/silkroad scan` | Scans the auction house (it must be open) |
 | `/silkroad farm <item>` | Where to farm an item (a name, link or item ID) |
 | `/silkroad minimap` | Shows or hides the minimap button |
@@ -359,6 +374,7 @@ command creates a file to fill in.
 - [x] Simple levelling guides for gathering professions
 - [x] Recipe tracking in the objective tracker
 - [x] Buy lists, bought from the auction house
+- [x] Gear upgrades for each slot, from every source and at the auction house
 - [x] Raw materials: Raw cost and raw buy lists for crafting every step
 - [x] Where to farm any material: nodes, skinning, cloth, creatures and vendors
 - [ ] What to farm, from auction house prices

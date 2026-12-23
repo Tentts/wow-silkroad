@@ -1,7 +1,9 @@
 --[[ SilkRoad - Core/AuctionBuyer.lua
-	Buys one item at a time at the auction house, for the Buy Lists tab.
+	Buys one item at a time at the auction house, for the Buy Lists and
+	Upgrades tabs.
 
-	  Select(itemID)     searches the item (cheapest first)
+	  Select(itemID[, itemKey])  searches the item (cheapest first); itemKey for
+	                     one variant of a piece of gear (item level, suffix)
 	  Buy(quantity)      asks for the price: commodities get a quote from the
 	                     server; other items take the cheapest whole auction
 	  Confirm(quantity)  buys at the quoted price; refused (and the quote
@@ -64,7 +66,7 @@ end
 
 function Buyer:Reset()
 	self.state = "idle"
-	self.itemID = nil
+	self.itemID, self.itemKey = nil, nil
 	self.listings = {}
 	self.quote = nil
 	self.message = nil
@@ -75,11 +77,11 @@ end
 -- Searching
 ---------------------------------------------------------------------------
 
-function Buyer:Select(itemID)
+function Buyer:Select(itemID, itemKey)
 	if self.quote then
 		self:Cancel()
 	end
-	self.itemID = itemID
+	self.itemID, self.itemKey = itemID, itemKey
 	self.listings = {}
 	self.message = nil
 	self:Search()
@@ -91,7 +93,7 @@ function Buyer:Search()
 	end
 	if SR.Game.AuctionCanSearch() then
 		self.state = "searching"
-		SR.Game.AuctionSearch(self.itemID)
+		SR.Game.AuctionSearch(self.itemID, self.itemKey)
 	else
 		self.state = "throttled"
 	end
@@ -102,8 +104,8 @@ function Buyer:OnResults(itemID)
 	if itemID ~= self.itemID or (self.state ~= "searching" and self.state ~= "ready") then
 		return
 	end
-	self.commodity = SR.Game.AuctionIsCommodity(itemID)
-	self.listings = SR.Game.AuctionReadResults(itemID)
+	self.commodity = SR.Game.AuctionIsCommodity(itemID, self.itemKey)
+	self.listings = SR.Game.AuctionReadResults(itemID, self.itemKey)
 	self.state = "ready"
 	Update()
 end

@@ -208,7 +208,9 @@ local function PrintHelp()
 	end
 	local pageIDs = {}
 	for _, page in ipairs(SR.UI:GetPages()) do
-		pageIDs[#pageIDs + 1] = page.id
+		if SR.UI:IsPageAvailable(page.id) then
+			pageIDs[#pageIDs + 1] = page.id
+		end
 	end
 	print("  |cffffd100/silkroad <" .. table.concat(pageIDs, "||") .. ">|r - " .. L["open a page directly"])
 end

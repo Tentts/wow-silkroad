@@ -11,7 +11,7 @@
 ## AddonCompartmentFunc: SilkRoad_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: SilkRoad_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: SilkRoad_OnAddonCompartmentLeave
-## OptionalDeps: Auctionator, QuestieDB, Questie, TomTom, GatherMate2, EllesmereUI
+## OptionalDeps: Auctionator, QuestieDB, Questie, TomTom, GatherMate2, EllesmereUI, ForeverDungeonJournal, Poise, Pawn, PawnForever, ZygorGuidesViewerForever
 
 # Libraries (skipped automatically when another addon loaded the same or newer version)
 Libs\LibStub\LibStub.lua
@@ -31,6 +31,8 @@ Data\Forever\Gathering.lua
 Data\Forever\MapOverlays.lua
 Data\Forever\Content.lua
 Data\Forever\GuideRoutes.lua
+Data\Forever\Gear.lua
+Data\Forever\GearRules.lua
 
 # Core services (version-agnostic)
 Core\Util.lua
@@ -49,6 +51,9 @@ Core\AuctionBuyer.lua
 Core\BuyLists.lua
 Core\ItemSearch.lua
 Core\BagSpace.lua
+Core\Scores.lua
+Core\Upgrades.lua
+Core\AuctionUpgrades.lua
 
 # UI framework
 UI\Widgets.lua
@@ -61,6 +66,8 @@ UI\Launcher.lua
 UI\OptionsPanel.lua
 UI\AuctionHouseTab.lua
 UI\AuctionHouseBuyLists.lua
+UI\UpgradeViews.lua
+UI\AuctionHouseUpgrades.lua
 UI\SourcePopup.lua
 UI\ItemSuggestions.lua
 UI\RecipeMenu.lua
@@ -72,6 +79,7 @@ UI\BagGlow.lua
 Modules\Overview.lua
 Modules\Recipes.lua
 Modules\Guide.lua
+Modules\Upgrades.lua
 Modules\BuyLists.lua
 Modules\PriceDatabase.lua
 Modules\Settings.lua

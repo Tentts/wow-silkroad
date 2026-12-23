@@ -40,6 +40,9 @@ MOCK = {
 		QuestieLoader = true, -- optional (Questie addon), for map IDs
 		TomTom = true,        -- optional waypoint addon
 		EllesmereUI = true,   -- optional UI skin
+		ForeverDungeonJournal_NS = true, -- optional (dungeon loot)
+		Poise = true, ZygorGuidesViewer = true, -- optional addons that score gear
+		PawnGetItemData = true, PawnGetSingleValueFromItem = true, PawnIsReady = true, PawnGetAllScalesEx = true,
 	},
 	allowedNewGlobals = {
 		LibStub = true,
@@ -196,6 +199,11 @@ function Widget:IsObjectType(objectType)
 	return objectType == self.__type or (objectType == "Frame" and not REGION_TYPES[self.__type])
 end
 
+function Widget:SetAlpha(alpha)
+	assert(type(alpha) == "number", "SetAlpha: number expected")
+	self.__alpha = alpha
+end
+function Widget:GetAlpha() return self.__alpha or 1 end
 function Widget:SetEnabled(enabled) self.__disabled = not enabled end
 function Widget:Enable() self.__disabled = false end
 function Widget:Disable() self.__disabled = true end
@@ -615,10 +623,18 @@ templateBuilders.WowStyle1DropdownTemplate = function(dropdown)
 		self.__generator = generator
 		self:GenerateMenu()
 	end
+	-- Blizzard_Menu/DropdownSelectionTextMixin: the button's own text.
+	dropdown.SetSelectionText = function(self, func)
+		assert(type(func) == "function", "SetSelectionText: function expected")
+		self.__selectionText = func
+	end
 	dropdown.GenerateMenu = function(self)
 		local root = NewMenuDescription()
 		self.__generator(self, root)
 		self.__menu = root
+		if self.__selectionText then
+			self.__text = self.__selectionText(root.items)
+		end
 	end
 end
 
@@ -722,6 +738,7 @@ function M.RunTimers()
 			return
 		end
 		table.remove(M.timers, nextIndex)
+		M.clock = math.max(M.clock, nextTimer.due) -- time passes, so repeating timers reach the end
 		nextTimer.callback()
 	end
 	error("RunTimers: timers keep scheduling more timers (endless loop?)")
@@ -741,6 +758,11 @@ define("GameTooltip", NewWidget("GameTooltip", "GameTooltip", UIParent))
 GameTooltip:Hide()
 GameTooltip.SetItemByID = function(self, itemID)
 	assert(type(itemID) == "number", "SetItemByID: itemID expected")
+end
+GameTooltip.SetItemKey = function(self, itemID, itemLevel, itemSuffix) -- TooltipDataHandler.lua
+	assert(type(itemID) == "number" and type(itemLevel) == "number" and type(itemSuffix) == "number",
+		"SetItemKey: itemID, itemLevel and itemSuffix expected")
+	self.__itemKey = itemID .. ":" .. itemSuffix
 end
 define("GameTooltip_Hide", function() GameTooltip:Hide() end)
 
@@ -941,9 +963,11 @@ define("PanelTemplates_TabResize", function(tab, padding, absoluteSize, minWidth
 end)
 define("PanelTemplates_SelectTab", function(tab)
 	tab.__selected = true
+	tab:Disable()
 end)
 define("PanelTemplates_DeselectTab", function(tab)
 	tab.__selected = false
+	tab:Enable()
 end)
 
 -- Full scans: ReplicateItems answers on a later frame unless throttled.
@@ -1007,7 +1031,10 @@ C_AuctionHouse.MakeItemKey = function(itemID)
 end
 C_AuctionHouse.GetItemKeyInfo = function(itemKey)
 	assert(type(itemKey) == "table" and itemKey.itemID, "GetItemKeyInfo: item key expected")
-	return { itemID = itemKey.itemID, isCommodity = not M.ahNotCommodity[itemKey.itemID] }
+	local item = M.items[itemKey.itemID]
+	local suffix = M.suffixes[itemKey.itemSuffix or 0]
+	return { itemID = itemKey.itemID, isCommodity = not M.ahNotCommodity[itemKey.itemID],
+		itemName = item and item.name .. (suffix and " " .. suffix.name or "") }
 end
 C_AuctionHouse.SendSearchQuery = function(itemKey, sorts, separateOwnerItems)
 	assert(type(itemKey) == "table" and type(sorts) == "table" and type(separateOwnerItems) == "boolean",
@@ -1023,7 +1050,8 @@ C_AuctionHouse.SendSearchQuery = function(itemKey, sorts, separateOwnerItems)
 	end)
 end
 -- Summary scans: a browse search answers with M.browse, a page at a time.
--- M.browse = { { itemID, minPrice, totalQuantity[, itemLevel] }, ... }.
+-- M.browse = { { itemID, minPrice, totalQuantity[, itemLevel[, itemSuffix]] }, ... }.
+-- M.browseQuery: the last search sent.
 -- M.browseFails: the next search answers with AUCTION_HOUSE_BROWSE_FAILURE.
 -- M.browseSilent: searches and page requests get no answer.
 -- A new search replaces the results of the one before (as in the game).
@@ -1034,7 +1062,7 @@ M.browseMoreRequests = 0
 local browseQueryID, browseDelivered = 0, 0
 local function BrowseResult(entry)
 	return {
-		itemKey = { itemID = entry[1], itemLevel = entry[4] or 0, itemSuffix = 0, battlePetSpeciesID = 0 },
+		itemKey = { itemID = entry[1], itemLevel = entry[4] or 0, itemSuffix = entry[5] or 0, battlePetSpeciesID = 0 },
 		totalQuantity = entry[3], minPrice = entry[2], containsOwnerItem = false,
 	}
 end
@@ -1043,6 +1071,10 @@ C_AuctionHouse.SendBrowseQuery = function(query)
 		"SendBrowseQuery: query with searchString and sorts expected")
 	assert(not M.ahSearchThrottled, "SendBrowseQuery while throttled")
 	M.browseRequests = M.browseRequests + 1
+	M.browseQuery = query
+	for _, filter in ipairs(query.itemClassFilters or {}) do
+		assert(type(filter.classID) == "number", "SendBrowseQuery: itemClassFilters need a classID")
+	end
 	browseQueryID = browseQueryID + 1
 	browseDelivered = 0
 	local id = browseQueryID
@@ -1248,6 +1280,73 @@ local function ItemLink(itemID)
 	return ("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(itemID, M.items[itemID].name)
 end
 
+-- Gear: M.gear[itemID] = { slot = inventory type, classID, subclassID, level =
+-- required, itemLevel, stats = { [stat key] = value }, classes = "Mage, Priest" }.
+-- M.equipped[equipment slot] = itemID. M.suffixes[n] = { name, lines = { "+5 Stamina" } }.
+M.gear, M.equipped, M.suffixes = {}, {}, {}
+M.class = "WARRIOR"
+define("UnitClass", function(unit)
+	assert(type(unit) == "string", "UnitClass: unit token expected")
+	return M.class:sub(1, 1) .. M.class:sub(2):lower(), M.class, 1
+end)
+M.canDualWield = true
+define("CanDualWield", function() return M.canDualWield end)
+define("GetInventoryItemLink", function(unit, slot)
+	assert(unit == "player" and type(slot) == "number", "GetInventoryItemLink: unit and slot expected")
+	local worn = M.equipped[slot] -- an item ID, or a link
+	return type(worn) == "number" and ItemLink(worn) or worn
+end)
+define("ITEM_CLASSES_ALLOWED", "Classes: %s")
+for key, label in pairs({
+	CATEGORY_WEAPONS = "Weapons", CATEGORY_ARMOR = "Armor", SUBCATEGORY_ONE_HANDED = "One-Handed", SUBCATEGORY_TWO_HANDED = "Two-Handed",
+	SUBCATEGORY_RANGED = "Ranged", SUBCATEGORY_RELIC = "Relic", SUBCATEGORY_CLOAK = "Cloak", SUBCATEGORY_MISCELLANEOUS = "Miscellaneous",
+}) do
+	define("AUCTION_" .. key, label)
+end
+define("RESISTANCE0_NAME", "Armor")
+for key, label in pairs({
+	STRENGTH = "Strength", AGILITY = "Agility", STAMINA = "Stamina", INTELLECT = "Intellect", SPIRIT = "Spirit",
+	ATTACK_POWER = "Attack Power", MELEE_ATTACK_POWER = "Melee Attack Power", RANGED_ATTACK_POWER = "Ranged Attack Power",
+	FERAL_ATTACK_POWER = "Feral Attack Power", CRIT_RATING = "Critical Strike", CRIT_MELEE_RATING = "Melee Critical Strike",
+	CRIT_RANGED_RATING = "Ranged Critical Strike", CRIT_SPELL_RATING = "Spell Critical Strike", HIT_RATING = "Hit",
+	HIT_MELEE_RATING = "Melee Hit", HIT_RANGED_RATING = "Ranged Hit", HIT_SPELL_RATING = "Spell Hit", HASTE_RATING = "Haste",
+	SPELL_POWER = "Spell Power", SPELL_DAMAGE_DONE = "Bonus Damage", SPELL_HEALING_DONE = "Bonus Healing",
+	ARCANE_DAMAGE_DONE = "Arcane Damage", FIRE_DAMAGE_DONE = "Fire Damage", FROST_DAMAGE_DONE = "Frost Damage",
+	NATURE_DAMAGE_DONE = "Nature Damage", SHADOW_DAMAGE_DONE = "Shadow Damage", HOLY_DAMAGE_DONE = "Holy Damage",
+	MANA_REGENERATION = "Mana Regeneration", POWER_REGEN0 = "Mana Per 5 Sec.", DEFENSE_SKILL_RATING = "Defense",
+	DODGE_RATING = "Dodge", PARRY_RATING = "Parry", BLOCK_RATING = "Block", BLOCK_VALUE = "Block Value",
+	EXTRA_ARMOR = "Bonus Armor", DAMAGE_PER_SECOND = "Damage Per Second",
+}) do
+	define("ITEM_MOD_" .. key .. "_SHORT", label)
+end
+local function TooltipData(itemID, lines, hyperlink)
+	local gear = M.gear[itemID]
+	local data = { hyperlink = hyperlink, lines = { { leftText = M.items[itemID] and M.items[itemID].name or "" } } }
+	if gear and gear.classes then
+		table.insert(data.lines, { leftText = "Classes: " .. gear.classes })
+	end
+	for _, line in ipairs(lines or {}) do
+		table.insert(data.lines, { leftText = line })
+	end
+	return data
+end
+define("C_TooltipInfo", {
+	GetItemByID = function(itemID)
+		assert(type(itemID) == "number", "GetItemByID: itemID expected")
+		return TooltipData(itemID)
+	end,
+	GetHyperlink = function(link)
+		local itemID, suffix = link:match("item:(%d+)::::::(%d+)")
+		return TooltipData(tonumber(itemID), M.suffixes[tonumber(suffix)].lines, link)
+	end,
+	GetItemKey = function(itemID, itemLevel, itemSuffix)
+		assert(type(itemID) == "number" and type(itemLevel) == "number" and type(itemSuffix) == "number",
+			"GetItemKey: itemID, itemLevel and itemSuffix expected")
+		return TooltipData(itemID, M.suffixes[itemSuffix] and M.suffixes[itemSuffix].lines,
+			("|Hitem:%d::::::%d::60|h[x]|h"):format(itemID, itemSuffix))
+	end,
+})
+
 M.itemClasses = {} -- [itemID] = Enum.ItemClass (2 weapon, 4 armour); others are trade goods
 define("C_Item", {
 	GetItemInfo = function(item)
@@ -1255,6 +1354,11 @@ define("C_Item", {
 		local data = itemID and M.items[itemID]
 		if not data or M.pendingItems[itemID] then
 			return nil
+		end
+		local gear = M.gear[itemID]
+		if gear then
+			return data.name, ItemLink(itemID), data.quality, gear.itemLevel, gear.level, "Gear", "Gear", 1, "INVTYPE_HEAD",
+				data.icon, data.sellPrice, gear.classID, gear.subclassID, data.bindType or 0, 0, nil, false
 		end
 		return data.name, ItemLink(itemID), data.quality, 10, 1, "Tradeskill", "Cloth", 200, "",
 			data.icon, data.sellPrice, 7, 5, data.bindType or 0, 0, nil, true
@@ -1278,6 +1382,17 @@ define("C_Item", {
 			end)
 		end
 	end,
+	GetItemInventoryTypeByID = function(itemID) return M.gear[itemID] and M.gear[itemID].slot or 0 end,
+	GetItemStats = function(link)
+		assert(type(link) == "string", "GetItemStats: link expected")
+		local gear = M.gear[ResolveItem(link)]
+		return gear and gear.stats
+	end,
+	GetItemInventorySlotInfo = function(slot)
+		assert(type(slot) == "number", "GetItemInventorySlotInfo: inventory type expected")
+		return "Slot " .. slot
+	end,
+	GetItemSubClassInfo = function(classID, subclassID) return "Type " .. classID .. "." .. subclassID, false end,
 	GetItemIconByID = function(itemID)
 		return M.items[itemID] and M.items[itemID].icon or 134400
 	end,

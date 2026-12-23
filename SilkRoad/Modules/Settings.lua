@@ -3,6 +3,7 @@
 	tabs by purpose:
 	  General  minimap button, window, the open/close key binding
 	  Prices   auction house cut, preferred price source, automatic scans
+	  Upgrades which addon scores gear
 	  Data     wiping market data, resetting settings
 ]]
 local _, SR = ...
@@ -26,6 +27,7 @@ local SECTION_WIDTH = 560
 local TABS = {
 	{ id = "general", label = L["General"] },
 	{ id = "prices", label = L["Prices"] },
+	{ id = "upgrades", label = L["Upgrades"] },
 	{ id = "data", label = L["Data"] },
 }
 
@@ -68,6 +70,7 @@ function Page:OnCreate(frame)
 
 	self:BuildGeneral(self.tabs.general)
 	self:BuildPrices(self.tabs.prices)
+	self:BuildUpgrades(self.tabs.upgrades)
 	self:BuildData(self.tabs.data)
 	self:SelectTab(SR.DB.settings.settingsTab or "general")
 end
@@ -335,6 +338,34 @@ function Page:BuildPrices(parent)
 	autoScan:SetPoint("TOPLEFT", auctionHouse, "BOTTOMLEFT", -2, -8)
 	local autoScanHelp = Note(parent, L.AH_SCAN_NOTE, autoScan)
 	autoScanHelp:SetPoint("TOPLEFT", autoScan, "BOTTOMLEFT", 2, -4)
+end
+
+---------------------------------------------------------------------------
+-- Upgrades
+---------------------------------------------------------------------------
+
+function Page:BuildUpgrades(parent)
+	local scores = Section(parent, L["Gear scores"])
+	local label = Widgets.CreateLabel(parent, L["Score gear with"], "GameFontHighlight")
+	label:SetPoint("TOPLEFT", scores, "BOTTOMLEFT", 0, -10)
+
+	local source = self:Track(Widgets.CreateDropdown(parent, 240, function()
+		local active = not SR.Scores:GetChosen() and SR.Scores:GetActive()
+		local options = { { value = "auto", label = active and L["Automatic (%s)"]:format(active.label) or L["Automatic"] } }
+		for _, installed in ipairs(SR.Scores:GetInstalled()) do
+			options[#options + 1] = { value = installed.id, label = installed.label }
+		end
+		return options
+	end, function()
+		-- An addon chosen once and removed since counts as not chosen.
+		local chosen = SR.Scores:GetChosen()
+		return chosen and chosen.id or "auto"
+	end, function(value)
+		SR.Scores:Choose(value)
+		self:Refresh()
+	end))
+	source:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
+	Note(parent, L.SCORE_SOURCE_NOTE, source)
 end
 
 ---------------------------------------------------------------------------

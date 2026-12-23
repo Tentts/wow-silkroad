@@ -81,12 +81,15 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Merchants.lua        records merchant prices
 │  ├─ Bindings.lua         key binding helpers
 │  ├─ AuctionScanner.lua   summary scans (retry any time), other addons' full scans; login notices
-│  ├─ AuctionBuyer.lua     searches and buys one item at a time (Buy Lists tab)
+│  ├─ AuctionBuyer.lua     searches and buys one item at a time (Buy Lists and Upgrades tabs)
 │  ├─ BuyLists.lua         buy lists: items, amounts, recipes, what's left to buy
 │  ├─ ItemSearch.lua       item name search for suggestion lists
-│  └─ BagSpace.lua         full bags while looting: which bag items are worth less
+│  ├─ BagSpace.lua         full bags while looting: which bag items are worth less
+│  ├─ Scores.lua           who scores gear: Poise, Pawn or Zygor
+│  ├─ Upgrades.lua         finds gear better than what's worn: categories, rating, the search through the index
+│  └─ AuctionUpgrades.lua  browse searches for gear (Upgrades tab)
 ├─ Game/Forever.lua        SR.Game: every Forever-specific API call (see its header)
-├─ Data/Forever/           Recipes, MapOverlays and GuideRoutes (generated), Gathering and Content (hand-kept)
+├─ Data/Forever/           Recipes, MapOverlays, Gear and GuideRoutes (generated), Gathering, Content and GearRules (hand-kept)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
 │  ├─ Skin.lua             EllesmereUI skinning, when installed
@@ -103,12 +106,14 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ ProfessionPrices.lua panel and Search materials button in the professions window
 │  ├─ BagGlow.lua          red glow on bag slots
 │  ├─ AuctionHouseTab.lua  SilkRoad tab in the auction house
-│  └─ AuctionHouseBuyLists.lua  Buy Lists tab in the auction house
-├─ Modules/                one file per page: Overview, Recipes, Guide, BuyLists, PriceDatabase, Settings, About
+│  ├─ AuctionHouseBuyLists.lua  Buy Lists tab in the auction house
+│  ├─ UpgradeViews.lua     what the Upgrades page and tab share: category menu, level range, tooltips
+│  └─ AuctionHouseUpgrades.lua  Upgrades tab in the auction house
+├─ Modules/                one file per page: Overview, Recipes, Guide, Upgrades, BuyLists, PriceDatabase, Settings, About
 ├─ Locales/                enUS (base) and esES
 └─ Libs/                   LibStub, LibAHTab
 tools/
-├─ generate_data.py        builds Data/<Version>/Recipes.lua and MapOverlays.lua from Blizzard's client tables
+├─ generate_data.py        builds Data/<Version>/Recipes.lua, MapOverlays.lua and Gear.lua from Blizzard's client tables
 ├─ fetch_guides.py         builds Data/Forever/GuideRoutes.lua from wow-professions.com's guides
 └─ locales.py              translation checks and templates
 tests/
@@ -137,6 +142,9 @@ CHANGELOG.md               release notes of the version being released
   and `Refresh()`. Built on first open, refreshed when shown or when data changes.
 - **Prices.** Everything reads through `SR.Prices`. New auction price sources plug in with
   `SR.Prices:RegisterProvider{ id, label, IsAvailable, GetPrice }`.
+- **Gear scores** come from sources too: `SR.Scores:RegisterSource{ id, label, IsInstalled,
+  GetProfiles, Score }` (see `Core/Scores.lua`). A source only scores an item; comparing it with
+  what's worn is `Core/Upgrades.lua`'s job, the same for all of them.
 - **Messages.** Components talk through `SR:Fire` / `SR:RegisterCallback`:
   `SETTING_CHANGED`, `PRICES_UPDATED`, `RECIPES_UPDATED`, `SKILL_CHANGED`, `SCAN_STATUS`,
   `ITEM_INFO_RECEIVED`, `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`.
@@ -193,13 +201,17 @@ in game.
 
 ## Game data
 
-`SilkRoad/Data/Forever/Recipes.lua` and `MapOverlays.lua` are generated from the game's own
+`SilkRoad/Data/Forever/Recipes.lua`, `MapOverlays.lua` and `Gear.lua` are generated from the game's own
 client tables, published by [wago.tools](https://wago.tools):
 
 ```powershell
 python tools/generate_data.py                       # pinned Forever build
 python tools/generate_data.py --build 1.60.1.71000  # after a patch
 ```
+
+`Gear.lua` is only an index: the IDs of player gear by class, subclass and inventory type, with
+the required level when known, and which areas are dungeons or raids. Most of Forever's gear is
+sent by the server and isn't in the client tables, so stats are read from the client in game.
 
 It writes every profession recipe (reagents, product, quantity, skill thresholds, recipe item)
 and the items they use (name, quality, icon, vendor prices, and whether they're soulbound

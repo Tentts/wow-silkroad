@@ -291,6 +291,20 @@ Forever uses the **retail professions UI** (`ProfessionsFrame`, `C_TradeSkillUI`
   (`Enum.LootSlotType`), `GetLootSlotLink`, `GetLootSlotInfo` (count is the third value).
 - Bag slot buttons, Blizzard's and Baganator's, answer `GetBagID()` and `GetID()`.
 
+### Gear (used by `Core/Upgrades.lua`)
+
+- The client tables have about 7,800 pieces of gear in `ItemSparse`; some 11,000 more are only in
+  `Item`, with names and stats sent by the server (most dungeon loot). They load like any uncached item.
+- `C_Item.GetItemStats(link)` gives `{ [global string name] = value }`. Hit and crit are stored as
+  ratings (at level 60, 10 is 1% hit and 14 is 1% crit). *Not checked in game yet.*
+- Gear browse searches: `itemClassFilters = { { classID, subClassID, inventoryType } }`; `minLevel`
+  and `maxLevel` are required levels. Results are per item key (item level and `itemSuffix`), and
+  `SendSearchQuery` needs that same key.
+- `C_TooltipInfo.GetItemKey(itemID, itemLevel, itemSuffix)` shows a random suffix's stats.
+- Score addons: `Poise.Stats:Get(link)` with `Poise.Scales:Score(info, "main"|"off")`;
+  `PawnGetItemData(link)` with `PawnGetSingleValueFromItem(item, scaleName)`;
+  `ZygorGuidesViewer.ItemScore:GetItemScore(link)` (score, scored). RestedXP keeps its scores private.
+
 ### Things that don't work for addons
 
 - `RegisterGameMenuEscHandler` is Blizzard-only: calling it from an addon raises errors on

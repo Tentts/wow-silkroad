@@ -22,6 +22,12 @@
 	SR.Game.GetItemCount(itemID)           how many the character has (bags and bank)
 	SR.Game.IsRecipeTracked / SetRecipeTracked(recipeID[, tracked])  the objective tracker's recipe list
 	  SR.Game.IsGear(itemID)                 weapon or armour
+	  SR.Game.ReadGear(itemID[, itemKey])    a piece of gear with its stats, nil while it loads
+	  SR.Game.ReadGearLink(link)             the same for an item link
+	  SR.Game.GetEquippedLink(slotID)        what the character wears in an equipment slot
+	  SR.Game.GetPlayerClass / GetPlayerLevel / CanDualWield()
+	  SR.Game.GetSlotName(inventoryType) / GetSubclassName(classID, subclassID)  in the client's language
+	  SR.Game.GetGearCategoryName(key)       "weapons", "armor", "oneHanded"... as the auction house calls them
 	  SR.Game.OpenRecipe(recipeID)           shows it in the professions window
 	SR.Game.GetRecipeName / GetItemName / GetProfessionName(id)  names in the client's language, or nil
 	SR.Game.SetWaypoint(uiMapID, x, y, title)  x, y in 0..1; returns true on success
@@ -30,6 +36,7 @@
 	SR.Game.HasAtlas(name)                 whether the client has a texture atlas of that name
 	SR.Game.Auction*                       searching and buying one item at the auction house
 	SR.Game.AuctionBrowse* / browseEvents  the summary scan: every item, page by page
+	SR.Game.AuctionBrowseGear(query)       a browse search for some kinds of gear
 	SR.Game.HookAuctionBrowse(onQuery)     onQuery() after any browse search (anyone's)
 	SR.Game.GetAuctionHouseKey()           which auction house the character uses ("PvP Horde"), or nil
 	SR.Game.GetRulesetName()               "PvP", "PvE", "RP", "RPPvP" or "HC"
@@ -58,6 +65,7 @@ Game.events = {
 	favoritesChanged = { "TRADE_SKILL_FAVORITES_CHANGED" }, -- (isFavorite, recipeID)
 	uiError = { "UI_ERROR_MESSAGE" }, -- (errorType, message)
 	modifiersChanged = { "MODIFIER_STATE_CHANGED" },
+	equipmentChanged = { "PLAYER_EQUIPMENT_CHANGED" },
 }
 
 function Game.GetPlayerProfessions()
@@ -429,6 +437,186 @@ function Game.IsGear(itemID)
 	return GEAR_CLASSES[classID] == true
 end
 
+function Game.GetPlayerClass()
+	return (select(2, UnitClass("player")))
+end
+
+function Game.GetPlayerLevel()
+	return UnitLevel("player")
+end
+
+function Game.CanDualWield()
+	return CanDualWield() and true or false
+end
+
+function Game.GetSlotName(inventoryType)
+	return C_Item.GetItemInventorySlotInfo(inventoryType)
+end
+
+function Game.GetSubclassName(classID, subclassID)
+	return (C_Item.GetItemSubClassInfo(classID, subclassID))
+end
+
+-- The auction house's names for its categories.
+local GEAR_CATEGORIES = {
+	weapons = AUCTION_CATEGORY_WEAPONS, armor = AUCTION_CATEGORY_ARMOR,
+	oneHanded = AUCTION_SUBCATEGORY_ONE_HANDED, twoHanded = AUCTION_SUBCATEGORY_TWO_HANDED,
+	ranged = AUCTION_SUBCATEGORY_RANGED, relic = AUCTION_SUBCATEGORY_RELIC, cloak = AUCTION_SUBCATEGORY_CLOAK,
+	miscellaneous = AUCTION_SUBCATEGORY_MISCELLANEOUS,
+}
+
+function Game.GetGearCategoryName(key)
+	return GEAR_CATEGORIES[key]
+end
+
+function Game.GetEquippedLink(slotID)
+	return GetInventoryItemLink("player", slotID)
+end
+
+-- C_Item.GetItemStats keys (names of global strings) to SilkRoad's.
+local STAT_KEYS = {
+	ITEM_MOD_STRENGTH_SHORT = "strength", ITEM_MOD_AGILITY_SHORT = "agility", ITEM_MOD_STAMINA_SHORT = "stamina",
+	ITEM_MOD_INTELLECT_SHORT = "intellect", ITEM_MOD_SPIRIT_SHORT = "spirit",
+	ITEM_MOD_ATTACK_POWER_SHORT = "attackPower", ITEM_MOD_MELEE_ATTACK_POWER_SHORT = "attackPower",
+	ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rangedAttackPower", ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "feralAttackPower",
+	ITEM_MOD_CRIT_RATING_SHORT = "crit", ITEM_MOD_CRIT_MELEE_RATING_SHORT = "crit",
+	ITEM_MOD_CRIT_RANGED_RATING_SHORT = "rangedCrit", ITEM_MOD_CRIT_SPELL_RATING_SHORT = "spellCrit",
+	ITEM_MOD_HIT_RATING_SHORT = "hit", ITEM_MOD_HIT_MELEE_RATING_SHORT = "hit",
+	ITEM_MOD_HIT_RANGED_RATING_SHORT = "rangedHit", ITEM_MOD_HIT_SPELL_RATING_SHORT = "spellHit",
+	ITEM_MOD_HASTE_RATING_SHORT = "haste",
+	ITEM_MOD_SPELL_POWER_SHORT = "spellPower", ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "spellDamage",
+	ITEM_MOD_SPELL_HEALING_DONE_SHORT = "healing",
+	ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = "arcaneDamage", ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = "fireDamage",
+	ITEM_MOD_FROST_DAMAGE_DONE_SHORT = "frostDamage", ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = "natureDamage",
+	ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = "shadowDamage", ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = "holyDamage",
+	ITEM_MOD_MANA_REGENERATION_SHORT = "manaRegen", ITEM_MOD_POWER_REGEN0_SHORT = "manaRegen",
+	ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "defense", ITEM_MOD_DODGE_RATING_SHORT = "dodge",
+	ITEM_MOD_PARRY_RATING_SHORT = "parry", ITEM_MOD_BLOCK_RATING_SHORT = "block",
+	ITEM_MOD_BLOCK_VALUE_SHORT = "blockValue", ITEM_MOD_EXTRA_ARMOR_SHORT = "bonusArmor",
+	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps", RESISTANCE0_NAME = "armor",
+}
+
+-- A stat's name in the client's language ("Stamina").
+local statLabels
+local function StatLabels()
+	if not statLabels then
+		statLabels = {}
+		for key, stat in pairs(STAT_KEYS) do
+			statLabels[stat] = statLabels[stat] or _G[key]
+		end
+		statLabels.crit, statLabels.hit = ITEM_MOD_CRIT_RATING_SHORT, ITEM_MOD_HIT_RATING_SHORT
+		statLabels.attackPower, statLabels.manaRegen = ITEM_MOD_ATTACK_POWER_SHORT, ITEM_MOD_MANA_REGENERATION_SHORT
+	end
+	return statLabels
+end
+
+function Game.GetStatName(stat)
+	return StatLabels()[stat] or stat
+end
+
+local function ReadStats(link)
+	local stats = {}
+	for key, value in pairs(C_Item.GetItemStats(link) or {}) do
+		local stat = STAT_KEYS[key]
+		if stat and type(value) == "number" then
+			stats[stat] = (stats[stat] or 0) + value
+		end
+	end
+	return stats
+end
+
+-- "Classes: Mage, Warlock" in a tooltip: whether the character's is one.
+local classesPattern
+local function ClassAllowed(lines)
+	classesPattern = classesPattern or "^" .. ITEM_CLASSES_ALLOWED:gsub("%%s", "(.+)") .. "$"
+	local className = UnitClass("player")
+	for _, line in ipairs(lines) do
+		local names = line.leftText and line.leftText:match(classesPattern)
+		if names then
+			for name in names:gmatch("[^,]+") do
+				if name:match("^%s*(.-)%s*$") == className then
+					return true
+				end
+			end
+			return false
+		end
+	end
+	return true
+end
+
+-- What a random suffix ("of the Bear") adds isn't in the item's own stats,
+-- only in the tooltip of its auction: "+7 Stamina" lines.
+local function ReadSuffixStats(stats, lines)
+	local byName = {}
+	for stat, name in pairs(StatLabels()) do
+		byName[name:lower()] = stat
+	end
+	for _, line in ipairs(lines) do
+		local value, name = (line.leftText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%+(%d+) (.+)$")
+		local stat = name and byName[name:lower()]
+		if stat then
+			stats[stat] = tonumber(value)
+		end
+	end
+end
+
+local function TooltipLines(data)
+	return data and data.lines or {}
+end
+
+local BIND_ON_PICKUP = { [1] = true, [4] = true } -- Enum.ItemBind OnAcquire, Quest
+
+-- { itemID, name, link, quality, itemLevel, minLevel, classID, subclassID,
+-- slot (inventory type), icon, suffix (a random suffix's ID, or nil), bound (on pickup), stats = { [stat] = value },
+-- allowed (the character's class may wear it) }. nil until the client has the item.
+local function BuildGear(item, itemID)
+	local name, link, quality, itemLevel, minLevel, _, _, _, _, icon, _, classID, subclassID, bindType = C_Item.GetItemInfo(item)
+	if not name then
+		return nil
+	end
+	return {
+		itemID = itemID, name = name, link = link, quality = quality, itemLevel = itemLevel or 0, minLevel = minLevel or 0,
+		classID = classID, subclassID = subclassID, slot = C_Item.GetItemInventoryTypeByID(itemID), icon = icon,
+		bound = BIND_ON_PICKUP[bindType] == true, stats = ReadStats(link),
+	}
+end
+
+-- itemKey: the auction house's, for an item with a random suffix.
+function Game.ReadGear(itemID, itemKey)
+	local gear = BuildGear(itemID, itemID)
+	if not gear then
+		return nil
+	end
+	local lines
+	if itemKey and (itemKey.itemSuffix or 0) ~= 0 then
+		local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
+		if not info then
+			return nil -- asked for; the caller tries again
+		end
+		gear.name, gear.itemKey, gear.suffix = info.itemName or gear.name, itemKey, itemKey.itemSuffix
+		local data = C_TooltipInfo.GetItemKey(itemID, itemKey.itemLevel, itemKey.itemSuffix)
+		lines = TooltipLines(data)
+		gear.link = data and data.hyperlink or gear.link -- with the suffix, for addons that rate links
+		ReadSuffixStats(gear.stats, lines)
+	else
+		lines = TooltipLines(C_TooltipInfo.GetItemByID(itemID))
+	end
+	gear.allowed = ClassAllowed(lines)
+	return gear
+end
+
+function Game.ReadGearLink(link)
+	local itemID, suffix = link:match("item:(%d+):[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d*)")
+	itemID = tonumber(itemID or link:match("item:(%d+)"))
+	local gear = itemID and BuildGear(link, itemID)
+	suffix = tonumber(suffix) or 0
+	if gear and suffix ~= 0 then
+		gear.suffix = suffix
+		ReadSuffixStats(gear.stats, TooltipLines(C_TooltipInfo.GetHyperlink(link)))
+	end
+	return gear
+end
+
 -- Opens Blizzard's professions window on a learned recipe, with the game's own
 -- helper: it loads the window, opens the recipe's profession and selects it.
 -- (C_TradeSkillUI.OpenRecipe alone opens nothing when the window is closed.)
@@ -541,8 +729,10 @@ function Game.AuctionCanSearch()
 	return C_AuctionHouse.IsThrottledMessageSystemReady()
 end
 
-function Game.AuctionSearch(itemID)
-	C_AuctionHouse.SendSearchQuery(C_AuctionHouse.MakeItemKey(itemID), PRICE_SORT, false)
+-- itemKey (optional, here and below): which variant of the item, from a browse
+-- result; gear is listed per item level and suffix.
+function Game.AuctionSearch(itemID, itemKey)
+	C_AuctionHouse.SendSearchQuery(itemKey or C_AuctionHouse.MakeItemKey(itemID), PRICE_SORT, false)
 end
 
 ---------------------------------------------------------------------------
@@ -561,6 +751,19 @@ function Game.AuctionBrowseAll()
 	C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
 end
 
+-- A search for gear: query = { text, minLevel, maxLevel (required levels, nil
+-- for no limit), kinds = { { classID, subclassID, slot (inventory type, optional) }, ... } }.
+function Game.AuctionBrowseGear(query)
+	local classFilters = {}
+	for index, kind in ipairs(query.kinds) do
+		classFilters[index] = { classID = kind.classID, subClassID = kind.subclassID, inventoryType = kind.slot }
+	end
+	C_AuctionHouse.SendBrowseQuery({
+		searchString = query.text or "", sorts = {}, filters = {}, itemClassFilters = classFilters,
+		minLevel = query.minLevel, maxLevel = query.maxLevel,
+	})
+end
+
 function Game.AuctionBrowseMore()
 	C_AuctionHouse.RequestMoreBrowseResults()
 end
@@ -569,14 +772,16 @@ function Game.AuctionHasAllBrowseResults()
 	return C_AuctionHouse.HasFullBrowseResults()
 end
 
--- The browse results so far: { { itemID, price = lowest unit buyout, quantity }, ... }.
+-- The browse results so far: { { itemID, price = lowest unit buyout, quantity, itemKey }, ... }.
 -- An item can appear more than once (item levels, suffixes); battle pets are left out.
 function Game.AuctionReadBrowseResults()
 	local results = {}
 	for _, result in ipairs(C_AuctionHouse.GetBrowseResults()) do
 		local key = result.itemKey
 		if key and key.itemID and (key.battlePetSpeciesID or 0) == 0 then
-			results[#results + 1] = { itemID = key.itemID, price = tonumber(result.minPrice), quantity = result.totalQuantity }
+			results[#results + 1] = {
+				itemID = key.itemID, price = tonumber(result.minPrice), quantity = result.totalQuantity, itemKey = key,
+			}
 		end
 	end
 	return results
@@ -592,8 +797,8 @@ end
 
 -- Whether stacks of the item are sold by quantity (commodities) rather than
 -- as separate auctions. nil while the game doesn't know yet.
-function Game.AuctionIsCommodity(itemID)
-	local info = C_AuctionHouse.GetItemKeyInfo(C_AuctionHouse.MakeItemKey(itemID))
+function Game.AuctionIsCommodity(itemID, itemKey)
+	local info = C_AuctionHouse.GetItemKeyInfo(itemKey or C_AuctionHouse.MakeItemKey(itemID))
 	if info then
 		return info.isCommodity
 	end
@@ -602,9 +807,9 @@ end
 -- Listings of the last search, cheapest first:
 -- { { auctionID, quantity, unitPrice, buyout (whole auction, items only) }, ... }
 -- The character's own auctions are left out: they can't be bought.
-function Game.AuctionReadResults(itemID)
+function Game.AuctionReadResults(itemID, itemKey)
 	local listings = {}
-	if Game.AuctionIsCommodity(itemID) then
+	if Game.AuctionIsCommodity(itemID, itemKey) then
 		for index = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) do
 			local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
 			local buyable = result and result.quantity - (result.numOwnerItems or 0) or 0
@@ -613,7 +818,7 @@ function Game.AuctionReadResults(itemID)
 			end
 		end
 	else
-		local itemKey = C_AuctionHouse.MakeItemKey(itemID)
+		itemKey = itemKey or C_AuctionHouse.MakeItemKey(itemID)
 		for index = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) do
 			local result = C_AuctionHouse.GetItemSearchResultInfo(itemKey, index)
 			if result and result.buyoutAmount and not result.containsOwnerItem then

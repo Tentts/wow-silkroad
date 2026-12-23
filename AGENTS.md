@@ -29,9 +29,10 @@ Pages in the SilkRoad window, in sidebar order:
 | Overview | `Modules/Overview.lua` | Dashboard |
 | Recipes | `Modules/Recipes.lua` | Every recipe of every profession: sources, Cost, Raw cost, prices, profits, Sell to; Known only filter; favorites starred; right-click menu |
 | Leveling Guide | `Modules/Guide.lua` | Crafting planner with three modes (Cheapest, Profitable, Static guide), gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), shopping list |
+| Upgrades | `Modules/Upgrades.lua` | Gear better than what's worn, for a type and slot picked in the auction house's menu; filters by level, source and name; only with an addon that scores gear |
 | Buy Lists | `Modules/BuyLists.lua` | Create, rename, copy and delete buy lists and their items (managing only, no buying); item name suggestions |
 | Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions, and how many were on sale) and recent lookups |
-| Settings | `Modules/Settings.lua` | General, Prices and Data tabs (pinned to the bottom) |
+| Settings | `Modules/Settings.lua` | General, Prices, Upgrades and Data tabs (pinned to the bottom) |
 | About | `Modules/About.lua` | Version, project links (copyable boxes), how to open an issue; pinned under Settings |
 
 In the auction house window (tabs added with LibAHTab). Each tab is built with
@@ -46,6 +47,21 @@ skin's dividers show through), then a top bar at Blizzard's search bar height an
   Vendor-sold items are tagged, warned about on the card and skipped by Next item. It also
   shows the **temporary list** (`BuyLists.TEMP_ID`, memory only, not in `GetLists()`), filled
   by `Tab:SearchRecipe` and kept with `BuyLists:SaveTemporary`.
+
+- **Upgrades** tab (`UI/AuctionHouseUpgrades.lua`): searches the auction house for upgrades by
+  type, slot and level (`Core/AuctionUpgrades.lua`) and buys the selected one. It shares
+  `SR.AuctionBuyer` with Buy Lists: each tab selects its item again when shown.
+
+Gear upgrades: `SR.GearData` (generated) says which gear exists, `Sources:GetKinds(itemID)` where
+it comes from, and `Core/Upgrades.lua` loads its stats from the client and rates it. Scores come
+from `SR.Scores` (`Core/Scores.lua`): Poise, Pawn or Zygor, never SilkRoad's own weights,
+chosen with `upgrades.scoreSource` ("auto" = the one installed; several and none chosen: a dialog
+at login, `Widgets.Choose`). Calls into those addons go through `pcall`, a score of nil means "ask
+again later" (`Views.NewUpdater`), and `SetBudget` limits how many they work out at a time. With none installed (`Scores:IsAvailable`)
+the page (`IsAvailable` and `unavailableText` in its registration) and the auction house tab are
+greyed out, with a tooltip saying why. The menu
+(`Upgrades:GetCategories`) follows Blizzard's `Camelot/Blizzard_AuctionData.lua`: type, then slot,
+less what the class can't use (`SR.GearRules`).
 
 Shift-click on a learned recipe's row (Recipes and Leveling Guide) opens it in the
 professions window (`SR.UI:OpenInProfession`, `SR.Game.OpenRecipe`) and closes SilkRoad's.
@@ -102,7 +118,7 @@ scanner is in alpha and Auctionator is advised; "Don't show this again" turns it
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
-  Data/Forever/    Recipes.lua, MapOverlays.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth) and Content.lua (hand-kept facts)
+  Data/Forever/    Recipes.lua, MapOverlays.lua, Gear.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth), Content.lua and GearRules.lua (hand-kept)
   UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
@@ -161,9 +177,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   are in `SR.Game.events` and `SR.Game.auctionEvents`.
 - **Messages:** `SR:Fire(name, ...)` / `SR:RegisterCallback(name, fn)`: `SETTING_CHANGED`,
   `PRICES_UPDATED`, `RECIPES_UPDATED`, `SKILL_CHANGED`, `SCAN_STATUS`, `ITEM_INFO_RECEIVED`,
-  `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`. The main window refreshes its page on
+  `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`, `UPGRADES_CHANGED`, `AUCTION_UPGRADES_UPDATED`. The main window refreshes its page on
   settings, prices, recipes and buy list changes (debounced).
-- **Pages:** `SR.UI:RegisterPage{ id, order, title, description, icon, placement }`, then
+- **Pages:** `SR.UI:RegisterPage{ id, order, title, description, icon, placement, IsAvailable, unavailableText }`, then
   `Page:OnCreate(frame)` (built on first open) and `Page:Refresh()`. Pages with
   `placement = "bottom"` stack upwards from the bottom in `order` (About 990 sits under
   Settings 1000).
@@ -177,11 +193,11 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   (`UI/Skin.lua`) applies EllesmereUI's theme through its public `RegisterSkin` API; the
   `Widgets` factories and DataTable pass their controls to it, so create controls through
   them (or call `SR.Skin:Widgets(kind, frame)` for a hand-made one).
-- **Widgets:** `CreateButton`, `CreateCheckbox`, `CreateDropdown`, `CreateInput`,
+- **Widgets:** `CreateButton`, `CreateCheckbox`, `CreateDropdown`, `CreateMultiDropdown`, `CreateInput`,
   `CreateSearchBox`, `CreateHeader` (set text with `header.Text`), `CreateTabBar`,
   `Confirm(text, onAccept)`, `Prompt(text, default, onAccept, numeric)`, `Notice(text)`
   (OK only), `Advice(text, onClose)` (Okay plus "Don't show this again",
-  `onClose(dontShowAgain)`), `AttachTooltip(frame, title, body)`,
+  `onClose(dontShowAgain)`), `Choose(text, options, onPick)` (a button per answer), `AttachTooltip(frame, title, body)`,
   `AttachItemSuggestions(editBox, onPick)`
   (item name suggestions while typing, from `SR.ItemSearch:Find(text, limit)`;
   `SR.ItemSearch:FindByName(text)` for a full name typed without picking).
@@ -229,7 +245,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   regional auction house, "PvP Horde"), `lastMarketKey`, `scanner`, `vendorPrices`
   (merchant prices = items sold by vendors), `recipes` (live recipes missing from the
   data), `buyLists`, `favoriteRecipes`, `recipeColors`, `recentLookups`. Per character
-  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`. Migrations of old saved data go
+  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`, `upgradeProfiles`. Migrations of old saved data go
   in `DB:OnInitialize` (see the tooltip-setting and realm-market examples).
 
 ## Pitfalls (learned the hard way)
@@ -260,6 +276,11 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   corrections: its drops still list Zul'Gurub and Ahn'Qiraj creatures, and the client keeps
   those maps, so `Data/Forever/Content.lua` lists the instances Forever doesn't have and
   `Sources` skips them; coordinates go through `LibQuestieDB.EraToForever`.
+- **Gear variants:** a random suffix ("of the Bear") is part of the item link and of the auction
+  house's item key, not of the item ID. Its stats aren't in `C_Item.GetItemStats` of the plain
+  item: `SR.Game.ReadGear(itemID, itemKey)` reads them from the tooltip. Never compare gear by ID alone.
+- **200 locals:** `tests/scenario.lua` is at Lua's limit of local variables for one function; new
+  steps go in a `do ... end` block or, when long, in a function of their own.
 - **Local tables in tests:** `local market = SR.DB:GetMarket()` captured early goes stale
   after a data wipe replaces the table; fetch it again inside each test step.
 - **Writing Python edit scripts in bash heredocs:** long heredocs with quotes can break the
@@ -277,7 +298,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 650 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 1,200 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
@@ -300,8 +321,8 @@ index)`, `M.Type(editBox, text)` (typing with userInput), `M.PressKey(editBox, k
 ("UP", "DOWN", "ENTER", "ESCAPE"), `M.LoadAuctionHouseUI` / `M.OpenAuctionHouse` /
 `M.CloseAuctionHouse`, `M.LoadProfessionsUI`, `M.CreateBagButton(bag, slot, hidden)`.
 State to set: `M.bags`, `M.containerItems`, `M.loot`, `M.merchant`, `M.npcID` (the open
-merchant), `M.browse` (summary
-scans; `M.browseFails`, `M.browseSilent`), `M.replicate` (other addons' full scans),
+merchant), `M.browse` (browse
+searches; `M.browseQuery`, `M.browseFails`, `M.browseSilent`), `M.gear`, `M.equipped`, `M.suffixes`, `M.class`, `M.replicate` (other addons' full scans),
 `M.ahListings`, `M.ahNotCommodity`, `M.tradeSkill` (with `colors`), `M.professions`,
 `M.nativeFavorites`, `M.regionalRealms`, `M.gameRules`, `M.faction`, `M.modifiers`,
 `M.inCombat`, `M.mouseOver`, `M.tooltipInfo`.
@@ -344,7 +365,7 @@ Visual layout still needs a `/reload` in game.
   files or folders must be added to the `ignore` list in `.pkgmeta`.
 - `tools/fetch_guides.py --refresh` regenerates `Data/Forever/GuideRoutes.lua` when
   wow-professions.com updates its guides; check what it reports.
-- `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua` and `MapOverlays.lua`
+- `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua`, `Gear.lua` and `MapOverlays.lua`
   (every zone map's painted areas: drawn by the sources window's map with no fog, and the
   subzone names of its camps) after a game patch; never edit those files by hand.
 
@@ -416,6 +437,11 @@ Done (released up to 0.8.5):
   auction house's Buy Lists tab
 - one look across the addon (the auction house's boxes), with EllesmereUI's theme
 
+Not released yet:
+
+- gear upgrades: the Upgrades page and the auction house's Upgrades tab, scored by Poise, Pawn
+  or Zygor
+
 Roadmap (README): crafting queue, more languages, other game versions through the version
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
@@ -430,4 +456,7 @@ tab's list and add-item rows, both auction house tabs' backgrounds with and with
 EllesmereUI, the same style in the main and sources windows and the professions
 prices box, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
-session, and the Leveling Guide's mode dropdown and second-row layout.
+session, the Leveling Guide's mode dropdown and second-row layout, and all of gear upgrades: the
+category menu's look and both layouts, the stats `C_Item.GetItemStats` gives (ratings, dps, armour),
+suffix stats and links from item key tooltips, the scores Poise, Pawn and Zygor answer with, how
+many filters a browse search takes ("All gear").

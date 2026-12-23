@@ -134,6 +134,11 @@ function Tab:Create(LibAHTab)
 	self.Summary:SetPoint("TOPLEFT", self.Items, "BOTTOMLEFT", 2, -6)
 
 	panel:SetScript("OnShow", function()
+		-- The Upgrades tab uses the same buyer: take it back.
+		local buyer = SR.AuctionBuyer
+		if self.itemID and (buyer.itemID ~= self.itemID or buyer.itemKey) then
+			buyer:Select(self.itemID)
+		end
 		self:Refresh()
 	end)
 

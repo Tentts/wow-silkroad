@@ -78,6 +78,7 @@ function AuctionHouseTab:CreateTab()
 	LibAHTab:CreateTab(TAB_ID, panel, SR.title, SR.title)
 	AuctionFrames.SkinTab(LibAHTab, TAB_ID, panel)
 	SR.BuyListsTab:Create(LibAHTab)
+	SR.UpgradesTab:Create(LibAHTab)
 end
 
 -- Left, where Blizzard lists categories: into SilkRoad's pages.

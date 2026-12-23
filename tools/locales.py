@@ -35,7 +35,13 @@ DEFINITION = re.compile(r'^L\.([A-Z][A-Z0-9_]+)\s*=|^L\["((?:[^"\\]|\\.)*)"\]\s*
 
 
 def lua_files():
-    return [p for p in ADDON.rglob("*.lua") if LOCALES not in p.parents and "Data" not in p.parts and "Libs" not in p.parts]
+    return [p for p in ADDON.rglob("*.lua")
+            if LOCALES not in p.parents and "Libs" not in p.parts and not is_generated(p)]
+
+
+def is_generated(path):
+    with path.open(encoding="utf-8") as file:
+        return "GENERATED" in file.read(300)
 
 
 def used_keys():

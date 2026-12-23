@@ -49,6 +49,7 @@
 	  specializations [skillLineID] = key of the specialization chosen on the
 	                 Leveling Guide (SR.ContentData.specializations), or "none";
 	                 unset = the one the character knows (Recipes:GetSpecialization)
+	  upgradeProfiles [score source id] = key of the profile gear is rated with
 ]]
 local _, SR = ...
 local Util = SR.Util
@@ -95,6 +96,15 @@ DB.ACCOUNT_DEFAULTS = {
 		buyLists = {
 			selected = nil,    -- id of the list last shown (Buy Lists page and auction house tab)
 		},
+		upgrades = {
+			scoreSource = "auto", -- "auto" or a score source id (see Core/Scores.lua)
+			onlyUpgrades = true,
+			-- where gear may come from on the Upgrades page (Upgrades.SOURCES)
+			sources = {
+				auction = true, crafted = true, vendor = true, quest = true,
+				drop = true, dungeon = true, raid = true, unknown = false,
+			},
+		},
 	},
 	markets = {},
 	recentLookups = {},
@@ -109,6 +119,7 @@ DB.CHARACTER_DEFAULTS = {
 	knownRecipes = {},
 	scannedProfessions = {},
 	specializations = {},
+	upgradeProfiles = {},
 }
 
 -- Schema upgrades: migrations[n] turns a version n-1 table into version n.
@@ -292,7 +303,7 @@ end
 
 -- Every setting back to its default. Done in place, so code holding the
 -- settings table keeps working; listeners are told about each setting.
-local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "debug" }
+local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "debug" }
 
 function DB:ResetSettings()
 	Clear(self.settings)

@@ -26,15 +26,19 @@ function Widgets.CreateLabel(parent, text, fontObject, justify)
 	return label
 end
 
+function Widgets.ShowTooltip(owner, title, body)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(title, 1, 1, 1)
+	if body then
+		GameTooltip:AddLine(body, 1, 0.82, 0, true)
+	end
+	GameTooltip:Show()
+end
+
 -- Shows a title (and optional wrapped body text) when the frame is hovered.
 function Widgets.AttachTooltip(frame, title, body)
 	frame:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(title, 1, 1, 1)
-		if body then
-			GameTooltip:AddLine(body, 1, 0.82, 0, true)
-		end
-		GameTooltip:Show()
+		Widgets.ShowTooltip(self, title, body)
 	end)
 	frame:HookScript("OnLeave", GameTooltip_Hide)
 end
@@ -163,6 +167,35 @@ function Widgets.CreateDropdown(parent, width, options, getter, setter)
 				return getter() == option.value
 			end, function()
 				setter(option.value)
+			end)
+		end
+	end)
+	function dropdown:Refresh()
+		self:GenerateMenu()
+	end
+	SR.Skin:Widgets("Dropdown", dropdown)
+	return dropdown
+end
+
+-- A dropdown of checkboxes. options() as for CreateDropdown; getter(value) and
+-- setter(value, checked) for each; describe(count, total) is the button's text.
+function Widgets.CreateMultiDropdown(parent, width, options, getter, setter, describe)
+	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+	dropdown:SetWidth(width or 180)
+	dropdown:SetSelectionText(function()
+		local list = options()
+		local count = 0
+		for _, option in ipairs(list) do
+			count = count + (getter(option.value) and 1 or 0)
+		end
+		return describe(count, #list)
+	end)
+	dropdown:SetupMenu(function(_, rootDescription)
+		for _, option in ipairs(options()) do
+			rootDescription:CreateCheckbox(option.label, function()
+				return getter(option.value) and true or false
+			end, function()
+				setter(option.value, not getter(option.value))
 			end)
 		end
 	end)
@@ -449,6 +482,66 @@ function Widgets.Advice(text, onClose)
 	frame.DontShow:Refresh()
 	frame:SetHeight(frame.Text:GetStringHeight() + 96)
 	frame.onClose = onClose
+	frame:Show()
+	return frame
+end
+
+-- A question with a button for each answer. options = { { value, label }, ... };
+-- onPick(value) runs when one is clicked; closing the window picks nothing.
+local CHOICE_FRAME = "SilkRoadChoiceFrame"
+local CHOICE_WIDTH = 360
+local CHOICE_BUTTON_HEIGHT = 24
+local choiceFrame
+
+local function CreateChoiceFrame()
+	local frame = CreateFrame("Frame", CHOICE_FRAME, UIParent, "ButtonFrameTemplate")
+	ButtonFrameTemplate_HidePortrait(frame)
+	frame:SetTitle("SilkRoad")
+	frame:SetWidth(CHOICE_WIDTH)
+	frame:SetPoint("TOP", UIParent, "CENTER", 0, -10) -- under the login advice
+	frame:SetFrameStrata("DIALOG")
+	frame:SetToplevel(true)
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	frame:SetMovable(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:Hide()
+	tinsert(UISpecialFrames, CHOICE_FRAME)
+	frame.Inset:Hide()
+	Widgets.DressWindow(frame)
+
+	frame.Text = Widgets.CreateLabel(frame, "", "GameFontHighlight")
+	frame.Text:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -36)
+	frame.Text:SetWidth(CHOICE_WIDTH - 36)
+	frame.Text:SetSpacing(2)
+	frame.buttons = {}
+	return frame
+end
+
+function Widgets.Choose(text, options, onPick)
+	choiceFrame = choiceFrame or CreateChoiceFrame()
+	local frame = choiceFrame
+	frame.Text:SetText(text)
+	for index, option in ipairs(options) do
+		local button = frame.buttons[index]
+		if not button then
+			button = Widgets.CreateButton(frame, "", CHOICE_WIDTH - 80)
+			button:SetPoint("TOP", frame.Text, "BOTTOM", 0, -14 - (index - 1) * CHOICE_BUTTON_HEIGHT)
+			frame.buttons[index] = button
+		end
+		button:SetText(option.label)
+		button:SetScript("OnClick", function()
+			frame:Hide()
+			onPick(option.value)
+		end)
+		button:Show()
+	end
+	for index = #options + 1, #frame.buttons do
+		frame.buttons[index]:Hide()
+	end
+	frame:SetHeight(frame.Text:GetStringHeight() + #options * CHOICE_BUTTON_HEIGHT + 68)
 	frame:Show()
 	return frame
 end
