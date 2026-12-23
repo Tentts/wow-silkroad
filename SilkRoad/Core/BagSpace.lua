@@ -23,9 +23,12 @@ local MAX_SUGGESTIONS = 3
 local THROTTLE = 3 -- seconds: each failed loot attempt raises the error again
 
 -- What one item is worth to the player: vendor or auction (after the cut).
-function BagSpace:ItemValue(itemID, bound)
+-- variant: which random suffix it has, if any; the item's own (lowest) price
+-- stands in for a variant with no known price.
+function BagSpace:ItemValue(itemID, bound, variant)
 	local vendor = SR.Prices:GetVendorSellPrice(itemID)
-	local auction = not bound and SR.Prices:GetNetAuctionPrice(itemID) or nil
+	local auction = not bound and (SR.Prices:GetNetAuctionPrice(itemID, variant)
+		or variant and SR.Prices:GetNetAuctionPrice(itemID)) or nil
 	if (vendor or 0) <= 0 and not auction then
 		return nil -- no idea: never suggest throwing it away
 	end
@@ -36,7 +39,7 @@ end
 function BagSpace:GetBestLoot()
 	local best
 	for _, item in ipairs(SR.Game.GetLootItems()) do
-		local value = (self:ItemValue(item.itemID, false) or 0) * item.count
+		local value = (self:ItemValue(item.itemID, false, item.variant) or 0) * item.count
 		if not best or value > best.value then
 			best = { itemID = item.itemID, count = item.count, value = value }
 		end
@@ -49,7 +52,7 @@ end
 function BagSpace:FindCheaper(value)
 	local cheaper = {}
 	for _, item in ipairs(SR.Game.GetBagItems()) do
-		local unit = self:ItemValue(item.itemID, item.bound)
+		local unit = self:ItemValue(item.itemID, item.bound, item.variant)
 		if unit then
 			item.value = unit * item.count
 			if item.value < value then

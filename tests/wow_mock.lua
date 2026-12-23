@@ -759,6 +759,10 @@ GameTooltip:Hide()
 GameTooltip.SetItemByID = function(self, itemID)
 	assert(type(itemID) == "number", "SetItemByID: itemID expected")
 end
+GameTooltip.SetHyperlink = function(self, link)
+	assert(type(link) == "string", "SetHyperlink: link expected")
+	self.__link = link
+end
 GameTooltip.SetItemKey = function(self, itemID, itemLevel, itemSuffix) -- TooltipDataHandler.lua
 	assert(type(itemID) == "number" and type(itemLevel) == "number" and type(itemSuffix) == "number",
 		"SetItemKey: itemID, itemLevel and itemSuffix expected")
@@ -987,6 +991,12 @@ define("C_AuctionHouse", {
 	GetNumReplicateItems = function()
 		return #M.replicate
 	end,
+	-- A fourth value in M.replicate's rows is the suffix (M.suffixes).
+	GetReplicateItemLink = function(index)
+		assert(type(index) == "number" and index >= 0, "GetReplicateItemLink: 0-based index expected")
+		local listing = M.replicate[index + 1]
+		return listing and M.VariantLink(listing[1], listing[4])
+	end,
 	GetReplicateItemInfo = function(index)
 		assert(type(index) == "number" and index >= 0 and index < #M.replicate,
 			"GetReplicateItemInfo: 0-based index out of range: " .. tostring(index))
@@ -1029,8 +1039,16 @@ C_AuctionHouse.MakeItemKey = function(itemID)
 	assert(type(itemID) == "number", "MakeItemKey: item ID expected")
 	return ItemKeyFor(itemID)
 end
+-- A listing's link: nil while M.noSampleLinks.
+C_AuctionHouse.GetItemKeySampleLink = function(itemKey)
+	assert(type(itemKey) == "table" and itemKey.itemID, "GetItemKeySampleLink: item key expected")
+	return not M.noSampleLinks and M.VariantLink(itemKey.itemID, itemKey.itemSuffix ~= 0 and itemKey.itemSuffix or nil) or nil
+end
 C_AuctionHouse.GetItemKeyInfo = function(itemKey)
 	assert(type(itemKey) == "table" and itemKey.itemID, "GetItemKeyInfo: item key expected")
+	if M.itemKeysLoading and itemKey.itemSuffix ~= 0 then
+		return nil -- asked from the server
+	end
 	local item = M.items[itemKey.itemID]
 	local suffix = M.suffixes[itemKey.itemSuffix or 0]
 	return { itemID = itemKey.itemID, isCommodity = not M.ahNotCommodity[itemKey.itemID],
@@ -1336,14 +1354,18 @@ define("C_TooltipInfo", {
 		return TooltipData(itemID)
 	end,
 	GetHyperlink = function(link)
-		local itemID, suffix = link:match("item:(%d+)::::::(%d+)")
-		return TooltipData(tonumber(itemID), M.suffixes[tonumber(suffix)].lines, link)
+		for _, suffix in pairs(M.suffixes) do
+			if suffix.bonus and link:find(":1:" .. suffix.bonus .. ":", 1, true) then
+				return TooltipData(tonumber(link:match("item:(%d+)")), suffix.lines, link)
+			end
+		end
+		return TooltipData(tonumber(link:match("item:(%d+)")), nil, link)
 	end,
 	GetItemKey = function(itemID, itemLevel, itemSuffix)
 		assert(type(itemID) == "number" and type(itemLevel) == "number" and type(itemSuffix) == "number",
 			"GetItemKey: itemID, itemLevel and itemSuffix expected")
-		return TooltipData(itemID, M.suffixes[itemSuffix] and M.suffixes[itemSuffix].lines,
-			("|Hitem:%d::::::%d::60|h[x]|h"):format(itemID, itemSuffix))
+		-- Seen in game: a variant's key gives the plain item.
+		return TooltipData(itemID, nil, ("|Hitem:%d::::::::60|h[x]|h"):format(itemID))
 	end,
 })
 
@@ -1661,7 +1683,7 @@ define("C_Container", {
 	GetContainerItemInfo = function(bag, slot)
 		assert(type(bag) == "number" and type(slot) == "number", "GetContainerItemInfo: bag, slot expected")
 		local item = M.containerItems[bag] and M.containerItems[bag][slot]
-		return item and { itemID = item[1], stackCount = item[2], isBound = item[3] or false }
+		return item and { itemID = item[1], stackCount = item[2], isBound = item[3] or false, hyperlink = item[4] }
 	end,
 	GetContainerNumSlots = function(bag)
 		assert(type(bag) == "number", "GetContainerNumSlots: bag expected")
@@ -1773,6 +1795,29 @@ C_Item.GetItemNameByID = function(itemID)
 		return M.localizedItemNames[itemID]
 	end
 	return englishItemName(itemID)
+end
+
+-- Like the client, a link with a suffix's bonus ID (M.suffixes[n].bonus) gives
+-- the variant's full name.
+local plainItemName = C_Item.GetItemNameByID
+C_Item.GetItemNameByID = function(item)
+	if type(item) == "number" then
+		return plainItemName(item)
+	end
+	local itemID, bonus = item:match("item:(%d+)::::::::::::1:(%d+)")
+	local name = plainItemName(tonumber(itemID or item:match("item:(%d+)")))
+	for _, suffix in pairs(M.suffixes) do
+		if name and bonus and suffix.bonus == tonumber(bonus) then
+			return name .. " " .. suffix.name
+		end
+	end
+	return name
+end
+-- A link as the game gives them, with level, specialization and modifiers.
+function M.VariantLink(itemID, suffix, bonus)
+	bonus = bonus or suffix and M.suffixes[suffix].bonus
+	return ("|cnIQ2:|Hitem:%d::::::::28:1488::1:%s:1:28:6874:::::|h[%s%s]|h|r"):format(itemID,
+		bonus and "1:" .. bonus or "", plainItemName(itemID) or "", suffix and " " .. M.suffixes[suffix].name or "")
 end
 
 -- Items the character has (bags and bank): M.bags[itemID] = count.

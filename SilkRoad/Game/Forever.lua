@@ -22,8 +22,13 @@
 	SR.Game.GetItemCount(itemID)           how many the character has (bags and bank)
 	SR.Game.IsRecipeTracked / SetRecipeTracked(recipeID[, tracked])  the objective tracker's recipe list
 	  SR.Game.IsGear(itemID)                 weapon or armour
+	  SR.Game.GetVariant(itemID, link[, title])  a random suffix's variant ("of the Bear"): { suffix = number, link }, or nil
+	  SR.Game.GetSuffixesByName(itemID, name)  the suffix numbers a full name has, nil while the item loads
+	  SR.Game.GetSuffixFromLink(link)        a link's suffix number, or nil
+	  SR.Game.GetItemKeyName(itemKey)        an auction house item key's full name, nil while it loads
 	  SR.Game.ReadGear(itemID[, itemKey])    a piece of gear with its stats, nil while it loads
 	  SR.Game.ReadGearLink(link)             the same for an item link
+	  SR.Game.SetGearTooltip(tooltip, gear)  shows that piece, the exact variant, in a tooltip
 	  SR.Game.GetEquippedLink(slotID)        what the character wears in an equipment slot
 	  SR.Game.GetPlayerClass / GetPlayerLevel / CanDualWield()
 	  SR.Game.GetSlotName(inventoryType) / GetSubclassName(classID, subclassID)  in the client's language
@@ -42,8 +47,8 @@
 	SR.Game.GetRulesetName()               "PvP", "PvE", "RP", "RPPvP" or "HC"
 	SR.Game.HookRecipeView(onShow)         onShow(form, recipeID) whenever the professions window shows a recipe
 	SR.Game.IsInventoryFullError(message)  whether a UI error message says the bags are full
-	SR.Game.GetLootItems()                 { { itemID, count }, ... } in the open loot window
-	SR.Game.GetBagItems()                  { { bag, slot, itemID, count, bound }, ... } in the bags
+	SR.Game.GetLootItems()                 { { itemID, count, variant }, ... } in the open loot window
+	SR.Game.GetBagItems()                  { { bag, slot, itemID, count, bound, variant }, ... } in the bags
 	SR.Game.ForEachBagButton(fn)           fn(button, bag, slot) for every bag slot button on screen
 	SR.Game.OpenBags()                     opens the bags
 	SR.Game.GetRecipeViewAnchor(form)      the lowest reagent list in that view, to place things under
@@ -363,7 +368,9 @@ function Game.GetLootItems()
 			local itemID = link and tonumber(link:match("item:(%d+)"))
 			local _, _, count = GetLootSlotInfo(slot)
 			if itemID then
-				items[#items + 1] = { itemID = itemID, count = math.max(1, count or 1) }
+				items[#items + 1] = {
+					itemID = itemID, count = math.max(1, count or 1), variant = Game.GetVariant(itemID, link),
+				}
 			end
 		end
 	end
@@ -379,6 +386,7 @@ function Game.GetBagItems()
 				items[#items + 1] = {
 					bag = bag, slot = slot, itemID = info.itemID, count = info.stackCount or 1,
 					bound = info.isBound and true or false,
+					variant = Game.GetVariant(info.itemID, info.hyperlink),
 				}
 			end
 		end
@@ -435,6 +443,90 @@ local GEAR_CLASSES = { [2] = true, [4] = true } -- Enum.ItemClass Weapon, Armor
 function Game.IsGear(itemID)
 	local classID = select(6, C_Item.GetItemInfoInstant(itemID))
 	return GEAR_CLASSES[classID] == true
+end
+
+-- Random suffixes ("of the Whale", "of Agility") make variants of a piece of
+-- gear that share its item ID. A suffix's number is the same in every language
+-- (SR.SuffixData): item links carry it as a bonus ID, while the auction
+-- house's item keys only lead to the variant's name.
+local suffixByBonus -- [bonus ID] = suffix number
+local function SuffixByBonus()
+	if not suffixByBonus then
+		suffixByBonus = {}
+		for _, bonusIDs in ipairs(SR.SuffixData) do
+			for _, bonusID in ipairs(bonusIDs) do
+				suffixByBonus[bonusID] = bonusIDs[1]
+			end
+		end
+	end
+	return suffixByBonus
+end
+
+-- "item:" and its ID, 11 fields, how many bonus IDs, the bonus IDs.
+function Game.GetSuffixFromLink(link)
+	local count, bonuses = link:match("item:%d+" .. (":[^:|]*"):rep(11) .. ":(%d+)([:%d]*)")
+	local left = tonumber(count) or 0
+	for bonusID in (bonuses or ""):gmatch(":(%d+)") do
+		if left <= 0 then
+			return nil
+		end
+		left = left - 1
+		local suffix = SuffixByBonus()[tonumber(bonusID)]
+		if suffix then
+			return suffix
+		end
+	end
+end
+
+local NO_SUFFIX = {}
+local suffixesByText = {} -- ["of the Bear"] = { suffix numbers }, in the client's language
+
+-- The numbers of the suffix in a variant's full name: usually one, but a
+-- language can use one text for two suffixes (French "de défense"). Empty for
+-- the plain item or an unknown suffix, nil until the client has the item.
+-- The names come from the client: it's asked for the item with each suffix.
+function Game.GetSuffixesByName(itemID, name)
+	local base = C_Item.GetItemNameByID(itemID)
+	if not base then
+		C_Item.RequestLoadItemDataByID(itemID)
+		return nil
+	elseif name == base then
+		return NO_SUFFIX
+	end
+	local text = name:sub(1, #base + 1) == base .. " " and name:sub(#base + 2)
+	if text and suffixesByText[text] then
+		return suffixesByText[text]
+	end
+	local found = {}
+	for _, bonusIDs in ipairs(SR.SuffixData) do
+		local link = "item:" .. itemID .. (":"):rep(12) .. "1:" .. bonusIDs[1]
+		if C_Item.GetItemNameByID(link) == name then
+			found[#found + 1] = bonusIDs[1]
+		end
+	end
+	if text and #found > 0 then
+		suffixesByText[text] = found
+	end
+	return found
+end
+
+-- Which variant a link is: { suffix = its number, link }, or nil for a plain
+-- item. title: the name a tooltip shows, for tooltips whose link leaves the
+-- suffix out (the variant then has no link). suffix is nil when the name shows
+-- a variant that can't be identified.
+function Game.GetVariant(itemID, link, title)
+	if not Game.IsGear(itemID) then
+		return nil
+	end
+	local suffix = link and Game.GetSuffixFromLink(link)
+	if suffix then
+		return { suffix = suffix, link = link }
+	end
+	local base = C_Item.GetItemNameByID(itemID)
+	local name = title and title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	if base and name and name ~= base and name:find(base, 1, true) then
+		return { suffix = Game.GetSuffixesByName(itemID, name)[1] }
+	end
 end
 
 function Game.GetPlayerClass()
@@ -545,7 +637,7 @@ local function ClassAllowed(lines)
 end
 
 -- What a random suffix ("of the Bear") adds isn't in the item's own stats,
--- only in the tooltip of its auction: "+7 Stamina" lines.
+-- only in the tooltip of the variant's link: "+7 Stamina" lines.
 local function ReadSuffixStats(stats, lines)
 	local byName = {}
 	for stat, name in pairs(StatLabels()) do
@@ -567,7 +659,7 @@ end
 local BIND_ON_PICKUP = { [1] = true, [4] = true } -- Enum.ItemBind OnAcquire, Quest
 
 -- { itemID, name, link, quality, itemLevel, minLevel, classID, subclassID,
--- slot (inventory type), icon, suffix (a random suffix's ID, or nil), bound (on pickup), stats = { [stat] = value },
+-- slot (inventory type), icon, suffix (its number, or nil), bound (on pickup), stats = { [stat] = value },
 -- allowed (the character's class may wear it) }. nil until the client has the item.
 local function BuildGear(item, itemID)
 	local name, link, quality, itemLevel, minLevel, _, _, _, _, icon, _, classID, subclassID, bindType = C_Item.GetItemInfo(item)
@@ -581,40 +673,67 @@ local function BuildGear(item, itemID)
 	}
 end
 
--- itemKey: the auction house's, for an item with a random suffix.
+-- The link of a variant on sale, from one of its listings, or nil. Tooltips
+-- made from the item key itself (SetItemKey) show the plain item, and only the
+-- link has the variant's stats: a suffix's bonus IDs differ in how much they give.
+local function GetItemKeyLink(itemKey)
+	local link = C_AuctionHouse.GetItemKeySampleLink(itemKey)
+	return link and Game.GetSuffixFromLink(link) and link or nil
+end
+
+-- itemKey: the auction house's, for one variant of the item. A variant's gear
+-- has itemKey, suffix and, when the auction house gives it, its own link.
 function Game.ReadGear(itemID, itemKey)
 	local gear = BuildGear(itemID, itemID)
 	if not gear then
 		return nil
 	end
-	local lines
-	if itemKey and (itemKey.itemSuffix or 0) ~= 0 then
+	if itemKey then
 		local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
 		if not info then
 			return nil -- asked for; the caller tries again
 		end
-		gear.name, gear.itemKey, gear.suffix = info.itemName or gear.name, itemKey, itemKey.itemSuffix
-		local data = C_TooltipInfo.GetItemKey(itemID, itemKey.itemLevel, itemKey.itemSuffix)
-		lines = TooltipLines(data)
-		gear.link = data and data.hyperlink or gear.link -- with the suffix, for addons that rate links
-		ReadSuffixStats(gear.stats, lines)
-	else
-		lines = TooltipLines(C_TooltipInfo.GetItemByID(itemID))
+		local link = GetItemKeyLink(itemKey)
+		if link then
+			gear = Game.ReadGearLink(link)
+			if not gear then
+				return nil
+			end
+		end
+		if link or (info.itemName and info.itemName ~= gear.name) then
+			gear.name, gear.itemKey = info.itemName or gear.name, itemKey
+			gear.hasVariantLink = link ~= nil
+			gear.suffix = gear.suffix or (Game.GetSuffixesByName(itemID, gear.name) or {})[1]
+		end
 	end
-	gear.allowed = ClassAllowed(lines)
+	gear.allowed = ClassAllowed(TooltipLines(C_TooltipInfo.GetItemByID(itemID)))
 	return gear
 end
 
 function Game.ReadGearLink(link)
-	local itemID, suffix = link:match("item:(%d+):[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d*)")
-	itemID = tonumber(itemID or link:match("item:(%d+)"))
+	local itemID = tonumber(link:match("item:(%d+)"))
 	local gear = itemID and BuildGear(link, itemID)
-	suffix = tonumber(suffix) or 0
-	if gear and suffix ~= 0 then
-		gear.suffix = suffix
-		ReadSuffixStats(gear.stats, TooltipLines(C_TooltipInfo.GetHyperlink(link)))
+	if gear then
+		gear.link = link
+		gear.suffix = Game.GetSuffixFromLink(link)
+		if gear.suffix then
+			ReadSuffixStats(gear.stats, TooltipLines(C_TooltipInfo.GetHyperlink(link)))
+		end
 	end
 	return gear
+end
+
+-- Fills a tooltip with a piece of gear read by ReadGear, the exact variant.
+function Game.SetGearTooltip(tooltip, gear)
+	local key = gear.itemKey
+	local link = key and (gear.hasVariantLink and gear.link or GetItemKeyLink(key))
+	if link then
+		tooltip:SetHyperlink(link)
+	elseif key then
+		tooltip:SetItemKey(key.itemID, key.itemLevel, key.itemSuffix)
+	else
+		tooltip:SetItemByID(gear.itemID)
+	end
 end
 
 -- Opens Blizzard's professions window on a learned recipe, with the game's own
@@ -785,6 +904,13 @@ function Game.AuctionReadBrowseResults()
 		end
 	end
 	return results
+end
+
+-- The full name of a browse result's item, suffix included; nil while the
+-- server hasn't sent it (asking requests it).
+function Game.GetItemKeyName(itemKey)
+	local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
+	return info and info.itemName
 end
 
 -- onQuery() runs after every browse search sent by anyone (Blizzard's own

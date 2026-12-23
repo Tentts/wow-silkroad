@@ -113,7 +113,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 ├─ Locales/                enUS (base) and esES
 └─ Libs/                   LibStub, LibAHTab
 tools/
-├─ generate_data.py        builds Data/<Version>/Recipes.lua, MapOverlays.lua and Gear.lua from Blizzard's client tables
+├─ generate_data.py        builds Data/<Version>/Recipes.lua, MapOverlays.lua, Gear.lua and Suffixes.lua from Blizzard's client tables
 ├─ fetch_guides.py         builds Data/Forever/GuideRoutes.lua from wow-professions.com's guides
 └─ locales.py              translation checks and templates
 tests/
@@ -201,7 +201,7 @@ in game.
 
 ## Game data
 
-`SilkRoad/Data/Forever/Recipes.lua`, `MapOverlays.lua` and `Gear.lua` are generated from the game's own
+`SilkRoad/Data/Forever/Recipes.lua`, `MapOverlays.lua`, `Gear.lua` and `Suffixes.lua` (random suffixes and their bonus IDs) are generated from the game's own
 client tables, published by [wago.tools](https://wago.tools):
 
 ```powershell

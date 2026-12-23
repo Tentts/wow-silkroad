@@ -289,6 +289,11 @@ function Views.AddComparison(row, addLine)
 		names[#names + 1] = Util.ColorByQuality(rival.name, rival.quality)
 	end
 	addLine(#names > 0 and L["Instead of %s:"]:format(table.concat(names, " + ")) or L["For an empty slot:"])
+	if rating.moved then
+		addLine(L["%s moves to the off hand"]:format(rating.moved))
+	elseif rating.partner then
+		addLine(L["Together with %s from your bags"]:format(rating.partner))
+	end
 	for index, change in ipairs(SR.Upgrades:Compare(row.gear, rating)) do
 		if index > MAX_CHANGES then
 			break
@@ -299,12 +304,7 @@ end
 
 function Views.ShowRowTooltip(owner, row)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	local itemKey = row.gear.itemKey
-	if itemKey then -- a random suffix: only its auction shows its stats
-		GameTooltip:SetItemKey(itemKey.itemID, itemKey.itemLevel, itemKey.itemSuffix)
-	else
-		GameTooltip:SetItemByID(row.itemID)
-	end
+	SR.Game.SetGearTooltip(GameTooltip, row.gear)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L["Score: %s, rated by %s"]:format(Views.FormatGain(row.rating), row.profile.source.label), 1, 0.82, 0)
 	Views.AddComparison(row, function(text)

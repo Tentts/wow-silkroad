@@ -54,7 +54,7 @@ skin's dividers show through), then a top bar at Blizzard's search bar height an
 
 Gear upgrades: `SR.GearData` (generated) says which gear exists, `Sources:GetKinds(itemID)` where
 it comes from, and `Core/Upgrades.lua` loads its stats from the client and rates it. Scores come
-from `SR.Scores` (`Core/Scores.lua`): Poise, Pawn or Zygor, never SilkRoad's own weights,
+from `SR.Scores` (`Core/Scores.lua`): Poise, Pawn or Zygor, never SilkRoad's own weights (Poise's own comparison too, `Verdict`: weapons as a pair),
 chosen with `upgrades.scoreSource` ("auto" = the one installed; several and none chosen: a dialog
 at login, `Widgets.Choose`). Calls into those addons go through `pcall`, a score of nil means "ask
 again later" (`Views.NewUpdater`), and `SetBudget` limits how many they work out at a time. With none installed (`Scores:IsAvailable`)
@@ -118,7 +118,7 @@ scanner is in alpha and Auctionator is advised; "Don't show this again" turns it
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
-  Data/Forever/    Recipes.lua, MapOverlays.lua, Gear.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth), Content.lua and GearRules.lua (hand-kept)
+  Data/Forever/    Recipes.lua, MapOverlays.lua, Gear.lua, Suffixes.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth), Content.lua and GearRules.lua (hand-kept)
   UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and esES.lua
@@ -278,7 +278,16 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `Sources` skips them; coordinates go through `LibQuestieDB.EraToForever`.
 - **Gear variants:** a random suffix ("of the Bear") is part of the item link and of the auction
   house's item key, not of the item ID. Its stats aren't in `C_Item.GetItemStats` of the plain
-  item: `SR.Game.ReadGear(itemID, itemKey)` reads them from the tooltip. Never compare gear by ID alone.
+  item, nor in a tooltip made from the item key (`SetItemKey` shows the plain item):
+  `SR.Game.ReadGear(itemID, itemKey)` and `SetGearTooltip` use a listing's link
+  (`C_AuctionHouse.GetItemKeySampleLink`), as Blizzard does. Never compare gear by ID alone.
+- **Variant prices:** suffixes share the item ID, so an auction price by ID is the lowest of all
+  variants. Pass `SR.Game.GetVariant(itemID, link, title)` to the `SR.Prices` auction functions for
+  the exact one (nil when unknown; never show another variant's). Variants are filed by suffix
+  number (`SR.SuffixData`: the first of a suffix's bonus IDs, the same in every language) in
+  `markets[key].auction[itemID].variants`. Links carry a bonus ID; item keys only lead to a name, which
+  the server sends, so the scanner matches names (`GetSuffixesByName`) just after a scan. Auctionator's by-link price falls back to the item's: ask
+  `IsAuctionDataExactByItemLink` first.
 - **Class rules aren't Classic's:** Forever's rogues use one-handed axes and its druids polearms. Check
   `SkillLineAbility` and `SpellEquippedItems` on wago.tools before changing `Data/Forever/GearRules.lua`.
 - **200 locals:** `tests/scenario.lua` is at Lua's limit of local variables for one function; new
@@ -368,7 +377,7 @@ Visual layout still needs a `/reload` in game.
   files or folders must be added to the `ignore` list in `.pkgmeta`.
 - `tools/fetch_guides.py --refresh` regenerates `Data/Forever/GuideRoutes.lua` when
   wow-professions.com updates its guides; check what it reports.
-- `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua`, `Gear.lua` and `MapOverlays.lua`
+- `tools/generate_data.py` regenerates `Data/Forever/Recipes.lua`, `Gear.lua`, `Suffixes.lua` and `MapOverlays.lua`
   (every zone map's painted areas: drawn by the sources window's map with no fog, and the
   subzone names of its camps) after a game patch; never edit those files by hand.
 
@@ -450,6 +459,7 @@ Not yet verified in game: the sources window's zone map (tiles, overlays and dot
 subzone names of camps), where to farm's node yields, leather and cloth levels and the
 zones they pick, the rank training requirements (from wow-professions.com's
 Forever guides) and their quest givers, vendors and trainers found in QuestieDB,
+variant prices after a scan (how fast the names of every piece of gear arrive),
 the Buy Lists tab's purchase flow end to end, whether the professions window stays open
 next to the auction house, the layout of the Search materials button and of the Buy Lists
 tab's list and add-item rows, both auction house tabs' backgrounds with and without

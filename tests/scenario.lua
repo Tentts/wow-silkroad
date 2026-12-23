@@ -2917,6 +2917,101 @@ SR.DB.global.lastMarketKey = savedLastKey
 for key, value in pairs(savedMarkets) do markets[key] = value end
 
 ---------------------------------------------------------------------------
+step("random suffixes: each variant has its own price")
+do
+	local sword, saved = 990001, { browse = M.browse, replicate = M.replicate }
+	M.items[sword] = { name = "Ribsplitter", icon = 1, quality = 2, sellPrice = 700 }
+	M.localizedItemNames[sword] = "Ribsplitter"
+	M.itemClasses[sword] = 2
+	M.suffixes[21] = { name = "of the Whale", lines = {}, bonus = 12719 }
+	M.suffixes[22] = { name = "of Agility", lines = {}, bonus = 12728 }
+	M.suffixes[23] = { name = "of the Owl", lines = {}, bonus = 12691 }
+	local function Lines(suffix, title, link)
+		M.tooltipLines = {}
+		addTooltipLines(GameTooltip, {
+			id = sword, hyperlink = link or M.VariantLink(sword, suffix),
+			lines = { { leftText = title or "Ribsplitter " .. M.suffixes[suffix].name } },
+		})
+		return table.concat(M.tooltipLines, "\n")
+	end
+	local function Money(copper) return "SilkRoad auction|" .. Util.FormatMoney(copper) end
+	SR:SetSetting("autoScan", false)
+	SR:SetSetting("tooltipQuantity", true)
+	SR:SetSetting("tooltipDataAge", true)
+	M.OpenAuctionHouse()
+	M.browse = {
+		{ sword, 5000, 3, 40, 21 }, { sword, 90000, 1, 40, 22 }, { sword, 80000, 2, 41, 22 }, { 2589, 40, 20 },
+	}
+	M.itemKeysLoading = true -- names arrive after the scan
+	SR.Scanner:StartScan(false)
+	M.RunTimers()
+	local entry = SR.DB:GetMarket().auction[sword]
+	check(Lines(22):find("SilkRoad on sale||cff808080no data", 1, true), "the on-sale line stays, without a number")
+	check(entry.price == 5000 and entry.quantity == 6, "the item keeps its lowest price and total")
+	check(Lines(22):find("no data", 1, true), "never another variant's price while names load")
+	M.itemKeysLoading = false
+	M.Advance(2)
+	check(Lines(22):find(Money(80000), 1, true), "of Agility: its own lowest price")
+	check(Lines(22):find("SilkRoad on sale|3", 1, true), "and only its own number on sale")
+	check(Lines(22):find("SilkRoad data age", 1, true), "and its own age")
+	check(Lines(21):find(Money(5000), 1, true) and Lines(21):find("SilkRoad on sale|3", 1, true), "of the Whale: its own")
+	check(Lines(23):find("no data", 1, true) and Lines(23):find("SilkRoad on sale|0", 1, true) and not Lines(23):find("data age", 1, true),
+		"a variant that wasn't listed: no price, 0 on sale")
+	check(entry.variants[12728].price == 80000 and entry.variants[12719].price == 5000, "saved by suffix number")
+	check(Lines(nil, "Ribsplitter de agilidad", M.VariantLink(sword, nil, 12956)):find(Money(80000), 1, true),
+		"found in any language, with any of the suffix's bonus IDs")
+	check(SR.Game.GetSuffixFromLink("item:12728::::::::48:1488:::::::::") == nil, "an item's own ID isn't mistaken for a suffix")
+	M.suffixes[24] = { name = "of Agility", lines = {}, bonus = 12736 } -- one text for two suffixes, as in French
+	local both = SR.Game.GetSuffixesByName(sword, "Ribsplitter  of Agility")
+	check(#both == 0, "a name no suffix gives isn't guessed")
+	M.items[sword + 1], M.localizedItemNames[sword + 1] = { name = "Kutlass", icon = 1, quality = 2, sellPrice = 1 }, "Kutlass"
+	M.suffixes[22].name, M.suffixes[24].name = "de défense", "de défense"
+	both = SR.Game.GetSuffixesByName(sword + 1, "Kutlass de défense")
+	check(#both == 2 and both[1] == 12728 and both[2] == 12736, "a text shared by two suffixes gives both")
+	M.suffixes[22].name, M.suffixes[24], M.items[sword + 1] = "of Agility", nil, nil
+	check(Lines(22, nil, "item:" .. sword):find(Money(80000), 1, true), "the tooltip's title is enough when its link has no suffix")
+	check(SR.Prices:GetAuctionPrice(sword) == 5000, "without a variant: the item's lowest price")
+	check(SR.DB:GetMarket().auction[2589].variants == nil, "nothing extra saved for other items")
+
+	-- Auctionator falls back to the item's price for a variant it never saw.
+	rawset(_G, "Auctionator", { API = { v1 = {
+		GetAuctionPriceByItemID = function() return 5000 end,
+		GetAuctionPriceByItemLink = function(_, link) return link:find("12691", 1, true) and 7777 or 5000 end,
+		IsAuctionDataExactByItemLink = function(_, link) return link:find("12691", 1, true) ~= nil end,
+		GetAuctionAgeByItemLink = function() return 1 end,
+	} } })
+	check(Lines(23):find(Money(7777), 1, true) and Lines(23):find("seen yesterday", 1, true), "Auctionator's price for the exact variant")
+	SR:SetSetting("priceSource", "auctionator")
+	check(Lines(22):find(Money(80000), 1, true), "its fallback price is refused: SilkRoad's own is used")
+	SR:SetSetting("priceSource", "auto")
+	rawset(_G, "Auctionator", nil)
+
+	-- Gone from a later scan; then a full scan by another addon.
+	M.browse = { { sword, 6000, 1, 40, 21 } }
+	SR.Scanner:StartScan(false)
+	M.Advance(2)
+	check(Lines(22):find(Money(80000), 1, true) and Lines(22):find("SilkRoad on sale|0", 1, true), "no longer listed: last price, 0 on sale")
+	M.replicate = { { sword, 1, 4000, 21 }, { sword, 1, 70000, 22 }, { sword, 1, 75000, 22 } }
+	C_AuctionHouse.ReplicateItems()
+	M.Advance(3)
+	check(Lines(22):find(Money(70000), 1, true) and Lines(22):find("SilkRoad on sale|2", 1, true), "full scans keep variants apart too")
+	check(Lines(21):find(Money(4000), 1, true), "for each of them")
+
+	-- The full-bags helper values the variant in the bag.
+	M.containerItems[0] = { [1] = { sword, 1, false, M.VariantLink(sword, 22) } }
+	local bagItem = SR.Game.GetBagItems()[1]
+	check(SR.BagSpace:ItemValue(sword, false, bagItem.variant) == SR.Prices:GetNetAuctionPrice(sword, bagItem.variant)
+		and SR.BagSpace:ItemValue(sword, false, bagItem.variant) > 60000, "bag items are valued by variant")
+	M.containerItems = {}
+	SR:SetSetting("tooltipQuantity", false)
+	SR:SetSetting("tooltipDataAge", false)
+	SR:SetSetting("autoScan", true)
+	SR.DB:GetMarket().auction[sword] = nil
+	M.browse, M.replicate = saved.browse, saved.replicate
+	M.CloseAuctionHouse()
+	M.RunTimers()
+end
+
 step("full bags while looting")
 local bagMarket = SR.DB:GetMarket()
 local savedBagAuction = bagMarket.auction
@@ -3123,7 +3218,7 @@ local function NewPoise()
 		ready = true,
 		Stats = { Get = function(_, link)
 			local id = tonumber(link:match("item:(%d+)"))
-			return { id = id, bear = link:find("item:%d+::::::5") ~= nil }
+			return { id = id, bear = link:find(":12949:", 1, true) ~= nil }
 		end },
 		Scales = {
 			Active = function() return { key = "arms", name = "Arms" } end,
@@ -3239,6 +3334,53 @@ M.equipped[17] = nil
 M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 17, false)
 M.Advance(1)
 
+-- Poise judges weapons as a pair: its own percentage, of both hands.
+do
+	local verdicts = {}
+	Poise.Upgrades = { Check = function(_, link) return verdicts[tonumber(link:match("item:(%d+)"))] end }
+	local function Weapon(itemID, slot)
+		return { itemID = itemID, slot = slot, link = "item:" .. itemID, name = "Weapon", stats = {} }
+	end
+	local function Rate(gear)
+		SR.Scores:Invalidate()
+		return SR.Upgrades:Rate(gear, SR.Upgrades:GetProfile())
+	end
+	M.equipped[17] = 18832 -- 125 there; 12784's place is the main hand's 200
+	local main = SR.Upgrades:GetWorn(16)
+	check(main and main.itemID == 2244, "a one-hander in the main hand")
+	GEAR_SCORES[1001], GEAR_SCORES[1002] = 278, 278
+	verdicts[1001] = { score = 278, slot = 16, usable = true, upgrade = true, gain = 24 }
+	local rating = Rate(Weapon(1001, 13))
+	check(rating.percent == 0.24 and math.abs(rating.gain - 0.24 * 325) < 0.01 and rating.slotID == "mainhand",
+		"the percentage is Poise's, and the points fit it")
+	rating = Rate(Weapon(1002, 21))
+	check(rating == nil, "no rating while Poise doesn't know yet")
+	verdicts[1002] = false
+	rating = Rate(Weapon(1002, 21))
+	check(rating.slotID == "mainhand" and rating.gain == 78 and #rating.rivals == 1 and rating.rivals[1].itemID == 2244,
+		"main-hand weapons only compete with the main hand")
+	rating = Rate(Weapon(1002, 22))
+	check(rating.slotID == "offhand" and rating.gain == 14 and rating.rivals[1].itemID == 18832, "and off-hand ones with the off hand")
+	verdicts[1001] = { score = 139, slot = 17, usable = true, upgrade = true, gain = 4 }
+	rating = Rate(Weapon(1001, 13))
+	check(rating.slotID == "offhand" and rating.rivals[1].itemID == 18832, "in the hand Poise puts it in")
+	verdicts[1001] = { score = 278, slot = 16, usable = true, upgrade = true, gain = 30, moved = "Krol Blade" }
+	rating = Rate(Weapon(1001, 13))
+	local lines = {}
+	SR.UpgradeViews.AddComparison({ gear = Weapon(1001, 13), rating = rating }, function(text) lines[#lines + 1] = text end)
+	check(rating.rivals[1].itemID == 18832 and lines[1]:find("Raid Sword", 1, true) and lines[2] == "Krol Blade moves to the off hand",
+		"moving the main hand's weapon across gives up the off hand's")
+	verdicts[1001] = { score = 278, slot = 16, usable = true, upgrade = false, change = -3 }
+	check(Rate(Weapon(1001, 13)).gain < 0, "what Poise says is worse is worse")
+	Poise.Upgrades.Check = function() error("changed") end
+	check(Rate(Weapon(1001, 13)).gain == 78, "an error there: SilkRoad's own comparison")
+	Poise.Upgrades = nil
+	M.equipped[17] = nil
+	SR.Scores:Invalidate()
+	SR:Fire("UPGRADES_CHANGED")
+	M.Advance(1)
+end
+
 local sourceRow = UpgradeRow(upPage.Table, 18832)
 SR.SourcePopup:ShowItem(sourceRow.itemID)
 upPage:ShowRowMenu(sourceRow, upPage.Table)
@@ -3329,7 +3471,7 @@ M.Advance(3)
 
 step("upgrades: the auction house tab")
 M.browse = { { 12640, 5000000, 1, 61 }, { 13404, 0, 1, 62 }, { 16731, 20000, 1, 60, 5 }, { 11815, 100, 1, 58 }, { 16731, 10000, 1, 60 } }
-M.suffixes[5] = { name = "of the Bear", lines = { "+40 Strength" } }
+M.suffixes[5] = { name = "of the Bear", lines = { "+40 Strength" }, bonus = 12949 }
 for _, itemID in ipairs({ 12640, 13404, 16731 }) do M.ahNotCommodity[itemID] = true end
 SR:SetSetting("autoScan", false)
 M.OpenAuctionHouse()
@@ -3363,9 +3505,13 @@ M.Advance(3)
 local bear = UpgradeRow(upTab.Table, 16731, 5)
 check(#upTab.Table.rows == 2 and UpgradeRow(upTab.Table, 12640) and bear, "only upgrades with a buyout, one row for each variant")
 check(bear.name == "Old Helm of the Bear" and bear.gear.stats.strength == 40 and bear.price == 20000, "suffixes count, and have their own price")
-check(bear.link:find("item:16731::::::5", 1, true), "addons that score links get the suffix too")
+check(bear.link:find("item:16731:", 1, true) and bear.link:find(":12949:", 1, true), "addons that score links get the variant's own link")
 SR.UpgradeViews.ShowRowTooltip(upTab.Table, bear)
-check(GameTooltip.__itemKey == "16731:5", "with the suffix in its tooltip")
+check(GameTooltip.__link == bear.link, "and its tooltip is the variant's")
+M.noSampleLinks, GameTooltip.__itemKey = true, nil
+SR.UpgradeViews.ShowRowTooltip(upTab.Table, bear)
+check(GameTooltip.__link == bear.link and GameTooltip.__itemKey == nil, "even once the auction house no longer gives a link")
+M.noSampleLinks = nil
 M.equipped[1] = bear.link
 M.FireEvent("PLAYER_EQUIPMENT_CHANGED", 1, false)
 M.Advance(1)

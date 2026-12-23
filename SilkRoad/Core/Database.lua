@@ -5,13 +5,18 @@
 	  schemaVersion  number
 	  settings       see ACCOUNT_DEFAULTS.settings
 	  markets        [marketKey] = {
-	                   auction  = { [itemID] = { price = lowest unit buyout, quantity = n listed, seen = time() } },
+	                   auction  = { [itemID] = { price = lowest unit buyout, quantity = n listed, seen = time(),
+	                     variants = { [suffix number] = { price, quantity, seen } } | nil } },
 	                   lastScan = time() | nil,
 	                   lastScanStats = { items = n, listings = n, variants = n, seconds = n } | nil,
 	                 }
 	                 Auction prices are kept per market (realm) because every
 	                 realm has its own auction house economy. quantity is 0
 	                 for items that were missing from the latest completed scan.
+	                 An item's price is the lowest of all its variants and its
+	                 quantity their total; variants has each random suffix ("of the
+	                 Bear") of a piece of gear on its own, by its number in
+	                 SR.SuffixData, the same in every language.
 	                 lastScan is set only when a scan completes; lastScanStats.listings
 	                 only for full scans (other addons'), not summary scans;
 	                 lastScanStats.variants (rows per item level and suffix) only

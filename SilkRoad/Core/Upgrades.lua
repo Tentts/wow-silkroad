@@ -4,7 +4,8 @@
 	(UI/AuctionHouseUpgrades.lua).
 
 	Gear is rated by another addon (see Core/Scores.lua), and an upgrade is what
-	scores more than the piece worn in its slot.
+	scores more than the piece worn in its slot, or what that addon's own
+	comparison says is one.
 
 	Which gear exists comes from the generated index (SR.GearData); names and
 	stats come from the client, which has to ask the server for most of them,
@@ -395,12 +396,60 @@ local function RateInSlot(self, gear, slotID, profile)
 	local worn = self:IsWorn(gear, slotID)
 	local gain = worn and 0 or score - rivalScore
 	return {
-		slotID = slotID, score = score, gain = gain, rivals = rivals, worn = worn,
+		slotID = slotID, score = score, gain = gain, rivals = rivals, rivalScore = rivalScore, worn = worn,
 		percent = rivalScore > 0 and gain / rivalScore or nil,
 	}
 end
 
--- { slotID, score, gain, percent (nil against an empty slot), rivals, worn } for a
+local HANDS = { [MAIN_HAND_SLOT] = "mainhand", [OFF_HAND_SLOT] = "offhand" }
+
+-- What the percentage of a verdict on a weapon is of: both hands' score.
+local function HandsScore(self, profile)
+	local total = 0
+	for equipSlot in pairs(HANDS) do
+		local worn = self:GetWorn(equipSlot)
+		local score = worn == false and 0 or worn and self:Score(worn, profile, equipSlot == OFF_HAND_SLOT)
+		if not score then
+			return nil
+		end
+		total = total + score
+	end
+	return total
+end
+
+-- The rating with the addon's own verdict, when it has one: its percentage,
+-- its choice of hand, and the points that make that percentage. nil while
+-- something isn't known yet.
+local function ApplyVerdict(self, rating, gear, profile)
+	local verdict = SR.Scores:GetVerdict(gear, profile)
+	if not verdict then
+		return verdict == false and rating or nil
+	end
+	local isWeapon = rating.slotID == "mainhand" or rating.slotID == "offhand"
+	local base = rating.rivalScore
+	if isWeapon then
+		local slotID = HANDS[verdict.hand]
+		if slotID and slotID ~= rating.slotID and self:FitsSlot(gear, slotID) then
+			rating = RateInSlot(self, gear, slotID, profile)
+		end
+		base = HandsScore(self, profile)
+		if not (rating and base) then
+			return nil
+		end
+		if verdict.moved then -- the off hand's weapon is the one given up
+			local offHand = self:GetWorn(OFF_HAND_SLOT)
+			rating.rivals = { offHand or nil }
+		end
+	end
+	if base > 0 then
+		rating.percent, rating.gain = verdict.percent, verdict.percent * base
+		rating.moved, rating.partner = verdict.moved, verdict.partner
+	end
+	return rating
+end
+
+-- { slotID, score, gain, percent (nil against an empty slot), rivals, worn,
+-- moved, partner (weapon names, see Scores' Verdict) } for a
 -- piece in the slot where it helps most (either hand for a one-handed weapon),
 -- or nil when it can't be rated yet. Also returns whether that's final: false
 -- while another slot it fits can't be rated.
@@ -416,6 +465,10 @@ function Upgrades:Rate(gear, profile)
 				best = rating
 			end
 		end
+	end
+	if best and not best.worn then
+		best = ApplyVerdict(self, best, gear, profile)
+		final = final and best ~= nil
 	end
 	return best, final
 end
@@ -460,7 +513,7 @@ local loads = {}              -- [load] = true, those running
 
 -- One item's gear if the client has it, else nil and it's asked for.
 local function ReadOrRequest(entry)
-	if entry.itemKey and (entry.itemKey.itemSuffix or 0) ~= 0 then
+	if entry.itemKey then
 		local gear = SR.Game.ReadGear(entry.itemID, entry.itemKey)
 		if not gear then
 			SR.Util.RequestItem(entry.itemID)

@@ -1,8 +1,9 @@
 --[[ SilkRoad - Core/Scores.lua
 	Where the score of a piece of gear comes from: another addon that rates gear
 	(Poise, Pawn, Zygor). SilkRoad has no weights of its own: without any of
-	them, the Upgrades page and tab are greyed out. Only the score is taken from
-	the addon; comparing with what's worn is Core/Upgrades.lua's.
+	them, the Upgrades page and tab are greyed out. Comparing with what's worn is
+	Core/Upgrades.lua's, unless the addon has a verdict of its own (Poise), so
+	SilkRoad shows the same percentage as that addon's tooltips.
 
 	The setting "upgrades.scoreSource" is a source's id, or "auto": the addon
 	installed. With several and none chosen, a dialog asks at login.
@@ -13,6 +14,9 @@
 	  GetProfiles(self)  { { key, label[, ...] }, ... }: the ways of playing it can
 	                     rate for; empty while it isn't ready
 	  Score(self, gear, profile, offHand)  a number, or nil while the addon loads the item
+	  Verdict(self, gear, profile)  optional, how it compares with what's worn:
+	                     { percent (0.24 = +24%), hand = 16 | 17 | nil, moved, partner },
+	                     false for no opinion, nil while the addon loads the item
 	}
 	Calls into other addons go through pcall: an update that changes one must not
 	break SilkRoad's windows.
@@ -84,14 +88,20 @@ function Scores:SetBudget(count)
 	budget = count
 end
 
--- The score of a piece with a profile, or nil when it isn't known yet.
-function Scores:Get(gear, profile, offHand)
-	local source = profile.source
+-- What's known about a piece since the last Invalidate.
+local function CacheOf(gear)
 	if not gear.scores or gear.scores.generation ~= generation then
 		gear.scores = { generation = generation }
 	end
+	return gear.scores
+end
+
+-- The score of a piece with a profile, or nil when it isn't known yet.
+function Scores:Get(gear, profile, offHand)
+	local source = profile.source
+	local cache = CacheOf(gear)
 	local key = source.id .. ":" .. profile.key .. (offHand and ":off" or "")
-	local score = gear.scores[key]
+	local score = cache[key]
 	if score == nil then
 		if budget then
 			if budget <= 0 then
@@ -102,10 +112,29 @@ function Scores:Get(gear, profile, offHand)
 		local ok, value = pcall(source.Score, source, gear, profile, offHand)
 		if ok and type(value) == "number" and value == value then
 			score = value
-			gear.scores[key] = score
+			cache[key] = score
 		end
 	end
 	return score
+end
+
+-- The addon's own comparison with what's worn (see Verdict above): false when
+-- it has none, nil when it isn't known yet.
+function Scores:GetVerdict(gear, profile)
+	local source = profile.source
+	if not source.Verdict then
+		return false
+	end
+	local cache = CacheOf(gear)
+	local key = source.id .. ":" .. profile.key .. ":verdict"
+	if cache[key] == nil then
+		local ok, verdict = pcall(source.Verdict, source, gear, profile)
+		if not ok then
+			verdict = false
+		end
+		cache[key] = verdict
+	end
+	return cache[key]
 end
 
 ---------------------------------------------------------------------------
@@ -126,6 +155,26 @@ Scores:RegisterSource({
 	Score = function(_, gear, _, offHand)
 		local info = Poise.Stats:Get(gear.link)
 		return info and Poise.Scales:Score(info, offHand and "off" or "main") or nil
+	end,
+	-- Poise judges weapons as a pair (the percentage is of both hands' score)
+	-- and counts the hit cap, set bonuses, moving the main hand's weapon to the
+	-- off hand (moved) and a weapon from the bags for the other hand (partner).
+	Verdict = function(_, gear)
+		if not (Poise.Upgrades and Poise.Upgrades.Check) then
+			return false
+		end
+		local verdict = Poise.Upgrades:Check(gear.link)
+		if not verdict then
+			return verdict
+		end
+		local percent = verdict.gain or verdict.change
+		if type(percent) ~= "number" then
+			return false -- an empty slot, or gear the character can't use
+		end
+		return {
+			percent = percent / 100, hand = verdict.slot,
+			moved = verdict.moved or verdict.changeMoved, partner = verdict.partner or verdict.changePartner,
+		}
 	end,
 })
 

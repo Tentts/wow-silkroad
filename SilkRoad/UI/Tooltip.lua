@@ -17,6 +17,9 @@
 	many were on sale in SilkRoad's last scan ("SilkRoad on sale"), and a
 	last line says how old the auction price is: "25 min ago", "1 h 20 min
 	ago", "3 h ago".
+
+	Gear with a random suffix ("of the Bear") shows its own variant's auction
+	price, number on sale and age, never another variant's.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -100,11 +103,11 @@ local function AddPrice(tooltip, singleLabel, stackLabel, price, count, shownAs)
 end
 
 -- "SilkRoad data age" for the auction price shown, when the setting is on.
-function Tooltip:GetDataAgeText(itemID)
+function Tooltip:GetDataAgeText(itemID, variant)
 	if not SR:GetSetting("tooltipDataAge") then
 		return nil
 	end
-	local seen, text = SR.Prices:GetAuctionPriceAge(itemID)
+	local seen, text = SR.Prices:GetAuctionPriceAge(itemID, variant)
 	if seen then
 		return Util.TimeAgo(seen, true)
 	end
@@ -131,17 +134,22 @@ function Tooltip:AddPriceLines(tooltip, data)
 
 	local age
 	if not IsBound(data) then
-		local auction = SR.Prices:GetAuctionPrice(itemID)
+		local title = data.lines and data.lines[1] and data.lines[1].leftText
+		local variant = SR.Game.GetVariant(itemID, data.hyperlink, title)
+		local auction = SR.Prices:GetAuctionPrice(itemID, variant)
 		if auction then
 			AddPrice(tooltip, L["SilkRoad auction"], L["SilkRoad auction x%d"], auction, count, shownAs)
-			age = self:GetDataAgeText(itemID)
+			age = self:GetDataAgeText(itemID, variant)
 		else
 			AddLine(tooltip, L["SilkRoad auction"], Util.ColorText(L["no data"], "ff808080"))
 		end
 		-- How many were on sale, from SilkRoad's own scans (whatever the price source).
-		local onSale = SR:GetSetting("tooltipQuantity") and SR.Prices:GetAuctionQuantity(itemID)
+		local onSale = SR:GetSetting("tooltipQuantity") and SR.Prices:GetAuctionQuantity(itemID, variant)
 		if onSale then
 			AddLine(tooltip, L["SilkRoad on sale"], Util.FormatNumber(onSale))
+		elseif SR:GetSetting("tooltipQuantity") and variant and SR.Prices:GetAuctionQuantity(itemID) then
+			-- The item was scanned, but not this variant on its own.
+			AddLine(tooltip, L["SilkRoad on sale"], Util.ColorText(L["no data"], "ff808080"))
 		end
 		added = true
 	end

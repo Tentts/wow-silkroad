@@ -15,6 +15,11 @@
 	listed, in markets[key].auction (see Core/Database.lua). Items missing from
 	a completed scan keep their last price with quantity 0.
 
+	Gear with random suffixes ("of the Bear") shares one item ID, so each
+	variant is also saved on its own, by its suffix's number. The auction house
+	only gives their names, sent by the server on request: the variants are
+	filled in just after the scan is saved.
+
 	Full scans (C_AuctionHouse.ReplicateItems) that another addon starts, such
 	as Auctionator's replicate mode, are recorded too: SilkRoad sees the
 	request through a hook and reads the listings, a batch per frame.
@@ -43,6 +48,7 @@ Scanner.isAuctionHouseOpen = false
 local scanID = 0
 local answerID = 0             -- changes with every request, for the answer timeout
 local minPrice, quantity       -- [itemID] = lowest unit buyout / total quantity
+local gearRows                 -- [itemID] = { { itemKey or index, price, quantity }, ... } for gear, to name its variants
 local itemCount, listingCount  -- distinct items / listings (replicate scans only)
 local variantCount             -- browse rows kept: items per item level and suffix (summary scans only)
 local nextIndex, totalListings -- replicate indices are 0-based
@@ -58,7 +64,7 @@ end
 
 local function Reset()
 	scanID = scanID + 1
-	minPrice, quantity = nil, nil
+	minPrice, quantity, gearRows = nil, nil, nil
 	pendingQuery = nil
 	Scanner.kind = nil
 	SetState("idle")
@@ -82,6 +88,121 @@ end
 -- Saving a completed scan
 ---------------------------------------------------------------------------
 
+local NAME_BATCH = 200         -- pieces of gear named per frame
+local NAME_RETRY = 0.5         -- seconds between tries for names not sent yet
+local MAX_NAME_RETRIES = 20    -- tries in a row that bring nothing before giving up
+local namingID = 0             -- changes whenever naming starts or is dropped
+local namingReplicate = false  -- the names being read are another addon's full scan's
+
+local function RoundPrice(unitPrice)
+	return math.max(1, math.floor(unitPrice + 0.5))
+end
+
+local function AddGearRow(itemID, row)
+	if SR.Game.IsGear(itemID) then
+		gearRows[itemID] = gearRows[itemID] or {}
+		table.insert(gearRows[itemID], row)
+	end
+end
+
+-- The suffix numbers of a row (none for a plain item), nil while its name or link loads.
+local function RowSuffixes(itemID, row)
+	if row.itemKey then
+		local name = SR.Game.GetItemKeyName(row.itemKey)
+		return name and SR.Game.GetSuffixesByName(itemID, name)
+	end
+	local link = C_AuctionHouse.GetReplicateItemLink(row.index)
+	return link and { SR.Game.GetSuffixFromLink(link) }
+end
+
+-- Reads the suffixes still missing, asking for all of them at once. Returns
+-- whether every row has them, and whether any arrived.
+local function NameRows(itemID, rows)
+	local complete, progress = true, false
+	for _, row in ipairs(rows) do
+		if not row.suffixes then
+			row.suffixes = RowSuffixes(itemID, row)
+			if row.suffixes then
+				progress = true
+			else
+				complete = false
+			end
+		end
+	end
+	return complete, progress
+end
+
+-- Replaces an item's variants with those of a scan. The ones missing from it
+-- keep their last price with quantity 0, as items do.
+local function SaveVariants(entry, rows, seen)
+	local found = {}
+	for _, row in ipairs(rows) do
+		for _, suffix in ipairs(row.suffixes) do
+			local variant = found[suffix]
+			if variant then
+				variant.price = math.min(variant.price, RoundPrice(row.price))
+				variant.quantity = variant.quantity + row.quantity
+			else
+				found[suffix] = { price = RoundPrice(row.price), quantity = row.quantity, seen = seen }
+			end
+		end
+	end
+	for suffix, old in pairs(entry.variants or {}) do
+		if not found[suffix] then
+			old.quantity = 0
+			found[suffix] = old
+		end
+	end
+	entry.variants = next(found) and found or nil
+end
+
+-- Names the gear of a saved scan and saves its variants, a batch per frame.
+-- An item is saved once all its rows are read, so a variant is never
+-- given an incomplete price.
+local function StartNaming(rowsByItem, auction, seen, isReplicate)
+	namingID = namingID + 1
+	namingReplicate = isReplicate
+	local id = namingID
+	local waiting, retries, changed, progress = {}, 0, false, false
+	for itemID in pairs(rowsByItem) do
+		waiting[#waiting + 1] = itemID
+	end
+	local function Step(first, left)
+		if id ~= namingID then
+			return
+		end
+		local last = math.min(first + NAME_BATCH - 1, #waiting)
+		for i = first, last do
+			local itemID = waiting[i]
+			local complete, arrived = NameRows(itemID, rowsByItem[itemID])
+			progress = progress or arrived
+			if complete then
+				SaveVariants(auction[itemID], rowsByItem[itemID], seen)
+				changed = true
+			else
+				left[#left + 1] = itemID
+			end
+		end
+		if last < #waiting then
+			C_Timer.After(0, function() Step(last + 1, left) end)
+			return
+		end
+		retries = progress and 0 or retries + 1
+		waiting, progress = left, false
+		if #left > 0 and retries < MAX_NAME_RETRIES then
+			C_Timer.After(NAME_RETRY, function() Step(1, {}) end)
+		else
+			SR:Debug(("Variants saved; %d pieces of gear without names."):format(#left))
+			if changed then
+				SR:Fire("PRICES_UPDATED")
+			end
+		end
+	end
+	if #waiting > 0 then
+		C_Timer.After(0, function() Step(1, {}) end)
+	end
+end
+
 local function SaveResults()
 	local market = SR.DB:GetMarket()
 	local now = time()
@@ -89,10 +210,13 @@ local function SaveResults()
 	for itemID, stored in pairs(market.auction) do
 		if not minPrice[itemID] then
 			stored.quantity = 0
+			for _, variant in pairs(stored.variants or {}) do
+				variant.quantity = 0
+			end
 		end
 	end
 	for itemID, unitPrice in pairs(minPrice) do
-		local price = math.max(1, math.floor(unitPrice + 0.5))
+		local price = RoundPrice(unitPrice)
 		local stored = market.auction[itemID]
 		if stored then
 			stored.price, stored.quantity, stored.seen = price, quantity[itemID], now
@@ -104,6 +228,7 @@ local function SaveResults()
 	local seconds = Util.Round(GetTime() - startedAt, 1)
 	market.lastScan = now
 	market.lastScanStats = { items = itemCount, listings = listingCount, variants = variantCount, seconds = seconds }
+	StartNaming(gearRows, market.auction, now, Scanner.kind == "replicate")
 	return seconds
 end
 
@@ -167,7 +292,7 @@ end
 -- The rows kept are counted as variants: Auctionator keeps a price for each
 -- suffix of a piece of gear as well as the item, so its count is higher.
 local function ReadSummary()
-	minPrice, quantity = {}, {}
+	minPrice, quantity, gearRows = {}, {}, {}
 	itemCount, listingCount, variantCount = 0, nil, 0
 	for _, result in ipairs(SR.Game.AuctionReadBrowseResults()) do
 		local itemID, price, count = result.itemID, result.price, result.quantity
@@ -180,6 +305,9 @@ local function ReadSummary()
 				minPrice[itemID], quantity[itemID] = price, count
 				itemCount = itemCount + 1
 				variantCount = variantCount + 1
+			end
+			if minPrice[itemID] then
+				AddGearRow(itemID, { itemKey = result.itemKey, price = price, quantity = count })
 			end
 		end
 	end
@@ -272,6 +400,9 @@ local function ProcessBatch(id)
 				itemCount = itemCount + 1
 				listingCount = listingCount + 1
 			end
+			if minPrice[itemID] then
+				AddGearRow(itemID, { index = index, price = unitPrice, quantity = count })
+			end
 		end
 	end
 	nextIndex = lastIndex + 1
@@ -301,7 +432,7 @@ local function OnReplicateListUpdate()
 	answerID = answerID + 1
 	scanID = scanID + 1
 	local id = scanID
-	minPrice, quantity = {}, {}
+	minPrice, quantity, gearRows = {}, {}, {}
 	itemCount, listingCount, variantCount = 0, 0, nil
 	nextIndex, totalListings = 0, total
 	SetState("processing", 0)
@@ -322,6 +453,10 @@ end
 -- Every ReplicateItems call goes through this hook. SilkRoad never sends
 -- one itself, so a call means another addon's full scan is coming.
 local function OnAnyReplicateRequest()
+	if namingReplicate then
+		namingID = namingID + 1 -- the listings being named are about to be replaced
+		namingReplicate = false
+	end
 	if Scanner.state == "idle" and Scanner.isAuctionHouseOpen then
 		SR:Print(L["Recording prices from a full scan started by another addon."])
 		Scanner:RecordReplicateScan()

@@ -34,6 +34,7 @@ Data\Forever\MapOverlays.lua
 Data\Forever\Content.lua
 Data\Forever\GuideRoutes.lua
 Data\Forever\Gear.lua
+Data\Forever\Suffixes.lua
 Data\Forever\GearRules.lua
 
 # Core services (version-agnostic)

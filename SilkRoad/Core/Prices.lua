@@ -10,9 +10,13 @@
 	  id                     unique string, also stored in settings.priceSource
 	  label                  display name
 	  IsAvailable(self)      -> boolean
-	  GetPrice(self, itemID) -> copper per unit before the auction house cut, or nil
-	  GetAgeText(self, itemID) -> "seen 2 days ago" style text, or nil (optional)
+	  GetPrice(self, itemID, variant) -> copper per unit before the auction house cut, or nil
+	  GetAgeText(self, itemID, variant) -> "seen 2 days ago" style text, or nil (optional)
 	  GetStatus(self)        -> short human-readable status line (optional)
+
+	variant (optional everywhere): which random suffix of a piece of gear, from
+	SR.Game.GetVariant. Its price is that variant's only, nil when unknown: never
+	another variant's. Without it, prices are the lowest of all the variants.
 ]]
 local addonName, SR = ...
 local L = SR.L
@@ -56,9 +60,9 @@ function Prices:GetProviders()
 	return list
 end
 
-local function QueryProvider(provider, itemID)
+local function QueryProvider(provider, itemID, variant)
 	if provider and provider:IsAvailable() then
-		return provider:GetPrice(itemID)
+		return provider:GetPrice(itemID, variant)
 	end
 end
 
@@ -68,18 +72,18 @@ end
 
 -- Auction price from the preferred provider, falling back to the others in
 -- priority order. Returns price, providerID.
-function Prices:GetAuctionPrice(itemID)
+function Prices:GetAuctionPrice(itemID, variant)
 	if not itemID then
 		return nil
 	end
 	local preferredID = SR:GetSetting("priceSource")
-	local price = QueryProvider(providers[preferredID], itemID)
+	local price = QueryProvider(providers[preferredID], itemID, variant)
 	if price then
 		return price, preferredID
 	end
 	for _, id in ipairs(providerOrder) do
 		if id ~= preferredID then
-			price = QueryProvider(providers[id], itemID)
+			price = QueryProvider(providers[id], itemID, variant)
 			if price then
 				return price, id
 			end
@@ -91,31 +95,47 @@ end
 -- How old the auction price GetAuctionPrice gives is: the time it was seen
 -- when the source knows it (SilkRoad's scans), else the source's own text
 -- (Auctionator only says how many days). Returns seenTime, ageText.
-function Prices:GetAuctionPriceAge(itemID)
-	local price, providerID = self:GetAuctionPrice(itemID)
+function Prices:GetAuctionPriceAge(itemID, variant)
+	local price, providerID = self:GetAuctionPrice(itemID, variant)
 	local provider = price and providers[providerID]
 	if not provider then
 		return nil
 	end
 	if provider.GetSeenTime then
-		local seen = provider:GetSeenTime(itemID)
+		local seen = provider:GetSeenTime(itemID, variant)
 		if seen then
 			return seen
 		end
 	end
 	if provider.GetAgeText then
-		return nil, provider:GetAgeText(itemID)
+		return nil, provider:GetAgeText(itemID, variant)
 	end
+end
+
+-- What SilkRoad's scans of this auction house saved for an item, or for one
+-- of its variants: { price, quantity, seen }, or nil.
+local function ScanEntry(itemID, variant)
+	local entry = itemID and SR.DB:GetMarket().auction[itemID]
+	if entry and variant then
+		return entry.variants and variant.suffix and entry.variants[variant.suffix]
+	end
+	return entry
 end
 
 -- How many were on sale (units listed) in SilkRoad's own scans of this
 -- auction house, and when: returns quantity, seenTime. 0 means the item was
 -- missing from the last completed scan; nil means SilkRoad never saw it.
+-- For a variant, 0 also when the item was scanned but never that variant, and
+-- nil when the scan is older than the prices per variant.
 -- Other sources (Auctionator) don't share this through their public API.
-function Prices:GetAuctionQuantity(itemID)
-	local entry = itemID and SR.DB:GetMarket().auction[itemID]
+function Prices:GetAuctionQuantity(itemID, variant)
+	local entry = ScanEntry(itemID, variant)
 	if entry then
 		return entry.quantity or 0, entry.seen
+	end
+	local item = variant and variant.suffix and ScanEntry(itemID)
+	if item and item.variants then
+		return 0, item.seen
 	end
 	return nil
 end
@@ -125,8 +145,8 @@ function Prices:GetAuctionCut()
 end
 
 -- What you actually receive when an auction sells, after the auction house cut.
-function Prices:GetNetAuctionPrice(itemID)
-	local price, source = self:GetAuctionPrice(itemID)
+function Prices:GetNetAuctionPrice(itemID, variant)
+	local price, source = self:GetAuctionPrice(itemID, variant)
 	if not price then
 		return nil
 	end
@@ -262,16 +282,16 @@ Prices:RegisterProvider({
 	IsAvailable = function()
 		return true
 	end,
-	GetPrice = function(_, itemID)
-		local entry = SR.DB:GetMarket().auction[itemID]
+	GetPrice = function(_, itemID, variant)
+		local entry = ScanEntry(itemID, variant)
 		return entry and entry.price or nil
 	end,
-	GetSeenTime = function(_, itemID)
-		local entry = SR.DB:GetMarket().auction[itemID]
+	GetSeenTime = function(_, itemID, variant)
+		local entry = ScanEntry(itemID, variant)
 		return entry and entry.seen
 	end,
-	GetAgeText = function(_, itemID)
-		local entry = SR.DB:GetMarket().auction[itemID]
+	GetAgeText = function(_, itemID, variant)
+		local entry = ScanEntry(itemID, variant)
 		if entry and entry.seen then
 			return L["seen %s"]:format(Util.TimeAgo(entry.seen))
 		end
@@ -300,19 +320,38 @@ Prices:RegisterProvider({
 	IsAvailable = function()
 		return AuctionatorAPI() ~= nil
 	end,
-	GetPrice = function(_, itemID)
-		local ok, price = pcall(AuctionatorAPI().GetAuctionPriceByItemID, addonName, itemID)
+	GetPrice = function(_, itemID, variant)
+		local api, ok, price = AuctionatorAPI(), nil, nil
+		if variant then
+			-- By link, Auctionator gives the item's price when it doesn't have
+			-- the variant's; IsAuctionDataExact tells which one it would be.
+			if not (variant.link and api.GetAuctionPriceByItemLink and api.IsAuctionDataExactByItemLink) then
+				return nil
+			end
+			local checked, exact = pcall(api.IsAuctionDataExactByItemLink, addonName, variant.link)
+			if not (checked and exact) then
+				return nil
+			end
+			ok, price = pcall(api.GetAuctionPriceByItemLink, addonName, variant.link)
+		else
+			ok, price = pcall(api.GetAuctionPriceByItemID, addonName, itemID)
+		end
 		if ok then
 			return price
 		end
 	end,
-	GetAgeText = function(_, itemID)
+	GetAgeText = function(_, itemID, variant)
 		local api = AuctionatorAPI()
-		if not (api and api.GetAuctionAgeByItemID) then
+		local item = itemID
+		local getAge = api and api.GetAuctionAgeByItemID
+		if variant then
+			item, getAge = variant.link, api and api.GetAuctionAgeByItemLink
+		end
+		if not (item and getAge) then
 			return nil
 		end
 		-- Auctionator reports whole days since the item was last seen (nil after 21 days).
-		local ok, days = pcall(api.GetAuctionAgeByItemID, addonName, itemID)
+		local ok, days = pcall(getAge, addonName, item)
 		if not (ok and days) then
 			return nil
 		elseif days == 0 then
