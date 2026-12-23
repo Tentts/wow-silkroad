@@ -19,7 +19,7 @@ mistakes not to repeat and how to work on the repository.
 
 SilkRoad is a crafting and trading addon for **World of Warcraft: Forever**
 (game type "camelot", interface `16001`, Midnight 12.x UI APIs with Classic
-content). Current version: **0.8.5** (`SilkRoad/SilkRoad.toc`). Repository:
+content). Current version: **0.9.0** (`SilkRoad/SilkRoad.toc`). Repository:
 <https://github.com/Tentts/wow-silkroad>, released on CurseForge as "silkroad".
 
 Pages in the SilkRoad window, in sidebar order:
@@ -298,7 +298,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 1,200 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 1,300 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
@@ -415,7 +415,7 @@ Details are in `docs/FOREVER_API_NOTES.md`.
 
 ## State and next steps
 
-Done (released up to 0.8.5):
+Done (released up to 0.9.0):
 
 - recipe index for every profession (Forever recipes only), with sources (trainers, vendors,
   drops, quests), waypoints, Cost and Raw cost
@@ -436,9 +436,6 @@ Done (released up to 0.8.5):
 - searching a recipe's materials from the professions window, and list management in the
   auction house's Buy Lists tab
 - one look across the addon (the auction house's boxes), with EllesmereUI's theme
-
-Not released yet:
-
 - gear upgrades: the Upgrades page and the auction house's Upgrades tab, scored by Poise, Pawn
   or Zygor
 
