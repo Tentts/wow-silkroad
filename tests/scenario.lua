@@ -3099,6 +3099,21 @@ check(Category(ARMOR, "Type 4.1", HEAD) and not Category(ARMOR, PLATE) and not C
 check(Category(ARMOR, MISC, AUCTION_SUBCATEGORY_CLOAK) and Category(WEAPONS, ONE_HAND, "Type 2.19") and not Category(WEAPONS, AUCTION_SUBCATEGORY_RANGED), "cloaks and wands where the auction house has them")
 M.class = "DRUID"
 check(#Category(ARMOR, AUCTION_SUBCATEGORY_RELIC).children == 1, "druids have their own relics")
+-- From the client's SkillLineAbility and SpellEquippedItems tables (build 1.60.1.71309).
+for class, expected in pairs({
+	WARRIOR = "0,1,2,3,4,5,6,7,8,10,13,15,16,18", PALADIN = "0,1,4,5,6,7,8", HUNTER = "0,1,2,3,6,7,8,10,13,15,16,18",
+	ROGUE = "0,2,3,4,7,13,15,16,18", PRIEST = "4,10,15,19", SHAMAN = "0,1,4,5,10,13,15", MAGE = "7,10,15,19",
+	WARLOCK = "7,10,15,19", DRUID = "4,5,6,10,13,15",
+}) do
+	M.class = class
+	local usable = {}
+	for subclassID = 0, 20 do
+		if SR.Upgrades:CanUse({ classID = 2, subclassID = subclassID, slot = 13 }) then usable[#usable + 1] = subclassID end
+	end
+	check(table.concat(usable, ",") == expected, class .. "'s weapons: " .. table.concat(usable, ","))
+end
+M.class = "ROGUE"
+check(Category(WEAPONS, ONE_HAND, "Type 2.0") and not Category(WEAPONS, TWO_HAND), "rogues find axes in the menu, but nothing two-handed")
 M.class = "WARRIOR"
 
 -- Scores by the test's own scale, as another addon gives them.

@@ -1,6 +1,8 @@
 --[[ SilkRoad - Data/Forever/GearRules.lua
 	What each class can wear, for finding upgrades (Core/Upgrades.lua). Kept by
-	hand.
+	hand, from the client's own tables: SkillLineAbility (which class learns each
+	proficiency) and SpellEquippedItems (what it lets them use). Not from Classic:
+	Forever's rogues use axes and its druids polearms.
 
 	weapons, armor and relics are item subclass IDs. The heavier armour a class
 	learns at level 40 is listed too: those items ask for the level themselves.
@@ -30,7 +32,7 @@ SR.GearRules = {
 	},
 	ROGUE = {
 		armor = { CLOTH, LEATHER }, relics = {},
-		weapons = { BOW, GUN, MACE, SWORD, FIST, DAGGER, THROWN, CROSSBOW },
+		weapons = { AXE, BOW, GUN, MACE, SWORD, FIST, DAGGER, THROWN, CROSSBOW },
 	},
 	PRIEST = {
 		armor = { CLOTH }, relics = {}, weapons = { MACE, STAFF, DAGGER, WAND },
@@ -46,6 +48,6 @@ SR.GearRules = {
 		armor = { CLOTH }, relics = {}, weapons = { SWORD, STAFF, DAGGER, WAND },
 	},
 	DRUID = {
-		armor = { CLOTH, LEATHER }, relics = { IDOL }, weapons = { MACE, MACE2, STAFF, FIST, DAGGER },
+		armor = { CLOTH, LEATHER }, relics = { IDOL }, weapons = { MACE, MACE2, POLEARM, STAFF, FIST, DAGGER },
 	},
 }

@@ -279,6 +279,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
 - **Gear variants:** a random suffix ("of the Bear") is part of the item link and of the auction
   house's item key, not of the item ID. Its stats aren't in `C_Item.GetItemStats` of the plain
   item: `SR.Game.ReadGear(itemID, itemKey)` reads them from the tooltip. Never compare gear by ID alone.
+- **Class rules aren't Classic's:** Forever's rogues use one-handed axes and its druids polearms. Check
+  `SkillLineAbility` and `SpellEquippedItems` on wago.tools before changing `Data/Forever/GearRules.lua`.
 - **200 locals:** `tests/scenario.lua` is at Lua's limit of local variables for one function; new
   steps go in a `do ... end` block or, when long, in a function of their own.
 - **Local tables in tests:** `local market = SR.DB:GetMarket()` captured early goes stale
