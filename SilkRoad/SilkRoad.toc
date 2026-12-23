@@ -4,7 +4,7 @@
 ## Notes-esES: Compañero de fabricación, comercio y equipo: beneficios de recetas, guías de subida, listas de compra, dónde farmear y mejoras de equipo.
 ## Notes-esMX: Compañero de fabricación, comercio y equipo: beneficios de recetas, guías de subida, listas de compra, dónde farmear y mejoras de equipo.
 ## Author: Tentts
-## Version: 0.9.1
+## Version: 0.9.2
 ## Category: Professions
 ## X-Curse-Project-ID: 1806315
 ## IconTexture: Interface\Icons\INV_Fabric_Silk_02
