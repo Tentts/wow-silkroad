@@ -4,9 +4,9 @@
 
 # SilkRoad
 
-**A crafting and trading companion for World of Warcraft: Forever.**
+**A crafting, trading and gear companion for World of Warcraft: Forever.**
 
-Find out which recipes make gold, where to sell what you craft, where to get the recipes you're missing, the cheapest way to level a profession, and buy everything a craft needs in a few clicks.
+Find out which recipes make gold, where to sell what you craft, where to get the recipes you're missing, the cheapest way to level a profession, where to farm any material and which gear is an upgrade, and buy what you need in a few clicks.
 
 ![Game](https://img.shields.io/badge/WoW-Forever-c79c6e)
 ![Version](https://img.shields.io/badge/version-0.9.1-informational)
@@ -25,9 +25,21 @@ you where each recipe is obtained and where to farm its materials, and marks the
 character already knows. Turn any recipe into a **buy list** and buy it item by item from the
 auction house.
 
+It also plans how to **level your professions**, for the least gold or the most profit, and
+finds **gear upgrades** for every slot, from dungeons and quests to what's on the auction house
+right now, using the scores of Poise, Pawn or Zygor.
+
 ## Contents
 
 - [Features](#features)
+  - [Recipes for every profession](#recipes-for-every-profession)
+  - [Where to farm it](#where-to-farm-it)
+  - [Buy lists](#buy-lists)
+  - [Gear upgrades](#gear-upgrades)
+  - [Leveling guide](#leveling-guide)
+  - [Auction house](#auction-house)
+  - [Prices everywhere](#prices-everywhere)
+  - [Comfort](#comfort)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Getting started](#getting-started)
@@ -149,12 +161,12 @@ Named shopping lists for the auction house, shared by all your characters.
 - **Needs Poise, Pawn or Zygor**, whose scores decide what's better. With one installed SilkRoad
   uses it; with several it asks once which one, and you can change it in Settings. Without any,
   the Upgrades page and tab are greyed out.
-- **Pick a type and a slot** in the auction house's own menu (Armor, Plate, Head), or a whole
-  type, and see the gear that beats what you're wearing, the best first, with how much better it is
+- **Pick a type and a slot** in a menu like the auction house's (Armor, Plate, Head), or a whole
+  type, showing only what your class can use, and see the gear that beats what you're wearing, the best first, with how much better it is
   and the stats that change.
 - The **Upgrades page** looks everywhere: dungeons, raids, world drops, quests, vendors,
   crafting and the auction house. Filter by **level**, **source** and name; click a row to see
-  where to get it. Questie (with QuestieDB) provides most of the sources, and the Dungeon
+  where to get it, or right-click it to add it to a [buy list](#buy-lists). Questie (with QuestieDB) provides most of the sources, and the Dungeon
   Journal addon adds to them.
 - The **Upgrades tab** in the auction house searches only what's for sale now, random suffixes
   ("of the Bear") included, and buys it in two clicks: **Buy**, then **Confirm**.
@@ -228,6 +240,7 @@ How the planner works:
 - A small **SilkRoad tab** in the auction house window shows the last scan and its progress,
   and has a **Scan now** button, the auto-scan toggle and shortcuts into SilkRoad.
 - A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item, and manages them.
+- An **Upgrades tab** finds and buys [better gear](#gear-upgrades) among what's for sale.
 - With **EllesmereUI** installed, the tabs, SilkRoad's windows and its panel in the
   professions window all take on its look.
 
@@ -266,6 +279,7 @@ How the planner works:
 
 - Open the window with **`/silkroad`**, a **key binding**, the **minimap button** or the
   **addon compartment** menu.
+- An **Overview** page with your professions, the last scan and the price sources in use.
 - Movable, resizable and scalable window that closes with **Escape**.
 - **Settings** in four tabs (General, Prices, Upgrades, Data), including wiping auction prices,
   merchant prices or both, and a settings reset.
@@ -318,7 +332,9 @@ The app keeps SilkRoad up to date; there's nothing to copy by hand.
 5. Right-click a recipe and choose **Add to a buy list...**, then buy the list from the
    **Buy Lists** tab of the auction house. Or, with the auction house and a profession open,
    press **Search materials** on the recipe you're looking at.
-6. Optional: set a key in **Settings > General > Key binding** to open SilkRoad instantly.
+6. Looking for better gear? With Poise, Pawn or Zygor installed, open **Upgrades** and pick a
+   type and a slot, or use the **Upgrades** tab of the auction house.
+7. Optional: set a key in **Settings > General > Key binding** to open SilkRoad instantly.
 
 ## How prices are worked out
 
@@ -326,7 +342,7 @@ All prices are per item, in copper, shown in gold, silver and copper.
 
 | Price | Where it comes from |
 |---|---|
-| **Auction price** | Lowest buyout from SilkRoad's latest scan of your realm, or Auctionator's price if it has one and SilkRoad doesn't. You can prefer one source in Settings. |
+| **Auction price** | Lowest buyout from SilkRoad's latest scan of your auction house, or Auctionator's price if it has one and SilkRoad doesn't. You can prefer one source in Settings. |
 | **Vendor sell price** (what a vendor pays you) | The game's item data. |
 | **Vendor buy price** (what a merchant charges) | In order: a price SilkRoad recorded at a merchant, one Auctionator recorded, or the game's item data for items vendors are known to sell (via QuestieDB). |
 | **Material cost** | Per reagent, the cheaper of its vendor buy price and auction price. The vendor price only counts when vendors always sell the reagent: a merchant seen selling it with unlimited stock, or at least 3 regular vendors listed in QuestieDB (it can't tell limited-stock offers apart, and event vendors such as the Darkmoon Faire's don't count). Soulbound reagents nobody sells count as 0 (marked with a lock). Left empty when another reagent has no price at all. |

@@ -127,7 +127,7 @@ tools/             generate_data.py (game data from wago.tools), fetch_guides.py
                    levelling routes), locales.py (translation audit)
 tests/             wow_mock.lua (mock client), scenario.lua (the test run), smoke_test.py (runner)
 scripts/           link-addon.ps1, test.ps1
-docs/              FOREVER_API_NOTES.md (API research), TRANSLATING.md
+docs/              FOREVER_API_NOTES.md (API research), TRANSLATING.md, PROJECT_DESCRIPTION.md (texts for the CurseForge and GitHub pages)
 media/             artwork and branding (icon.png); not shipped in the addon folder
 CHANGELOG.md       release notes of the version being released (uploaded as-is)
 .pkgmeta           packager config: the release zip holds only SilkRoad/
@@ -348,7 +348,8 @@ Visual layout still needs a `/reload` in game.
 - Commit messages: a short summary line and a body explaining the change. No
   co-author or "generated with" lines for coding agents, in commits, tags, pull
   requests or release notes: the changelog on CurseForge is built from commit messages.
-- Keep the README (features, commands, roadmap), DEV.md (layout, architecture, testing)
+- Keep the README (features, commands, roadmap), `docs/PROJECT_DESCRIPTION.md` (the CurseForge and
+  GitHub texts, pasted there by hand), DEV.md (layout, architecture, testing)
   and this file current when features change. The README is for players: keep code
   details, tooling and release mechanics out of it.
 - **Versions:** don't bump on your own initiative. When a bump is asked for, raise only

@@ -1,6 +1,8 @@
 ## Interface: 16001
 ## Title: |cffe6c35cSilkRoad|r
-## Notes: Crafting and trading helper: recipe costs, auction house and vendor prices.
+## Notes: Crafting, trading and gear companion: recipe profits, leveling guides, buy lists, farming spots and gear upgrades.
+## Notes-esES: Compañero de fabricación, comercio y equipo: beneficios de recetas, guías de subida, listas de compra, dónde farmear y mejoras de equipo.
+## Notes-esMX: Compañero de fabricación, comercio y equipo: beneficios de recetas, guías de subida, listas de compra, dónde farmear y mejoras de equipo.
 ## Author: Tentts
 ## Version: 0.9.1
 ## Category: Professions

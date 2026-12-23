@@ -121,7 +121,7 @@ tests/
 ├─ scenario.lua            the test run: steps and checks
 └─ smoke_test.py           runner: Lua 5.1, API validation, translation audit, Spanish pass
 scripts/                   link-addon.ps1, test.ps1
-docs/                      FOREVER_API_NOTES.md, TRANSLATING.md
+docs/                      FOREVER_API_NOTES.md, TRANSLATING.md, PROJECT_DESCRIPTION.md (texts for CurseForge and GitHub)
 media/                     artwork (icon); not part of the addon
 AGENTS.md                  rules, patterns, pitfalls and workflow
 CHANGELOG.md               release notes of the version being released
