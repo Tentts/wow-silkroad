@@ -202,7 +202,7 @@ function Page:OnCreate(frame)
 					return value == 0 and Util.ColorText(L["done"], COLORS.done) or tostring(value)
 				end,
 			},
-			{ key = "unitPrice", title = L["Each (AH)"], width = 96, kind = "money", align = "RIGHT", sortDescFirst = true },
+			{ key = "unitPrice", title = L["Each (AH)"], width = 96, kind = "price", align = "RIGHT", sortDescFirst = true },
 			{ key = "cost", title = L["Total"], width = 104, kind = "money", align = "RIGHT", sortDescFirst = true },
 		},
 		sortKey = "name",

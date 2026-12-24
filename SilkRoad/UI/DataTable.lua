@@ -9,7 +9,7 @@
 				title = "Recipe",
 				width = 110,           -- fixed width; omit to share the leftover space
 				align = "LEFT",        -- LEFT | CENTER | RIGHT
-				kind = "text",         -- text | money | profit | percent | item
+				kind = "text",         -- text | money | price | profit | percent | item
 				sortable = true,       -- default true
 				sortDescFirst = false, -- first click sorts high-to-low (good for money)
 				format = function(value, row) return "text" end, -- optional override
@@ -28,7 +28,9 @@
 	tbl:SetFilter(function(row) return true end)
 	tbl:SetSelected(function(row) return isSelected end) -- highlights rows; call before SetRows
 
-	"item" columns show row.icon and colour the text by row.quality.
+	"item" columns show row.icon and colour the text by row.quality. "price"
+	columns are money with a mark when row.supplyWarning says too few are on
+	sale; the default item tooltip explains it.
 	Modified clicks on rows with row.itemID (shift-click to link, ctrl-click to
 	preview) behave like they do on any item in the game.
 ]]
@@ -299,6 +301,8 @@ local function FormatCell(column, value, row)
 	local kind = column.kind
 	if kind == "money" then
 		return Util.FormatMoney(value)
+	elseif kind == "price" then
+		return SR.Prices:MarkPrice(Util.FormatMoney(value), value and row.supplyWarning)
 	elseif kind == "profit" then
 		return Util.FormatProfit(value)
 	elseif kind == "percent" then
@@ -356,6 +360,7 @@ function DataTableMixin:OnRowEnter(rowFrame)
 	elseif row.itemID then
 		GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 		GameTooltip:SetItemByID(row.itemID)
+		SR.Prices:AddSupplyLine(GameTooltip, row.supplyWarning)
 		GameTooltip:Show()
 	end
 end

@@ -305,7 +305,7 @@ function BuyLists:GetProgress(list)
 end
 
 -- Table rows for a list's items (Buy Lists page and auction house tab):
--- progress entries plus name, icon and quality.
+-- progress entries plus name, icon, quality and supplyWarning (too few on sale).
 function BuyLists:BuildItemRows(list)
 	local entries, totals = self:GetProgress(list)
 	for _, entry in ipairs(entries) do
@@ -313,6 +313,9 @@ function BuyLists:BuildItemRows(list)
 		entry.name, entry.icon, entry.link = display.name, display.icon, display.link
 		entry.quality = entry.remaining == 0 and 0 or display.quality -- done: shown grey
 		entry.vendorSold = SR.Prices:IsSoldByVendor(entry.itemID)
+		if entry.unitPrice and entry.remaining > 0 and not entry.vendorSold then
+			entry.supplyWarning = SR.Prices:DescribeSupply(entry.itemID, entry.remaining)
+		end
 	end
 	return entries, totals
 end

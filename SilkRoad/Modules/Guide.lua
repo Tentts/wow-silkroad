@@ -268,7 +268,7 @@ function Page:OnCreate(frame)
 			{ key = "need", title = L["Need"], width = 60, align = "RIGHT", sortDescFirst = true },
 			{ key = "have", title = L["Have"], width = 60, align = "RIGHT", sortDescFirst = true },
 			{ key = "buy", title = L["Buy"], width = 60, align = "RIGHT", sortDescFirst = true },
-			{ key = "unitCost", title = L["Each"], width = 90, kind = "money", align = "RIGHT", sortDescFirst = true },
+			{ key = "unitCost", title = L["Each"], width = 90, kind = "price", align = "RIGHT", sortDescFirst = true },
 			{ key = "sourceText", title = L["From"], width = 70, align = "CENTER" },
 			{ key = "total", title = L["Total"], width = 100, kind = "money", align = "RIGHT", sortDescFirst = true },
 		},
@@ -280,6 +280,7 @@ function Page:OnCreate(frame)
 		onRowEnter = function(rowFrame, row)
 			GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 			GameTooltip:SetItemByID(row.itemID)
+			SR.Prices:AddSupplyLine(GameTooltip, row.supplyWarning)
 			GameTooltip:AddLine(L["Click to see where to farm it."], 0.4, 0.75, 1)
 			GameTooltip:Show()
 		end,
@@ -460,6 +461,8 @@ function Page:BuildShoppingRows(plan)
 			itemID = entry.itemID, name = display.name, icon = display.icon, quality = display.quality,
 			need = entry.need, have = entry.have, buy = entry.buy, unitCost = entry.unitCost,
 			total = entry.total, sourceText = SOURCE_TAGS[entry.source] or "-",
+			supplyWarning = entry.source == "auction" and entry.buy > 0
+				and SR.Prices:DescribeSupply(entry.itemID, entry.buy) or nil,
 		}
 	end
 	return rows

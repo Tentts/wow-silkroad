@@ -45,6 +45,21 @@ local function MaterialPrice(entry)
 	return Util.ColorText(L["no price"], COLORS.red)
 end
 
+-- Too few of a material on sale for one craft, in words, or nil.
+local function MaterialWarning(entry)
+	return entry.source == "auction" and SR.Prices:DescribeSupply(entry.itemID, entry.count) or nil
+end
+
+-- Whether that goes for any of the materials.
+local function AnyWarning(entries)
+	for _, entry in ipairs(entries or {}) do
+		if MaterialWarning(entry) then
+			return true
+		end
+	end
+	return false
+end
+
 -- A cost, with the lock when it leaves out soulbound materials.
 local function FormatCost(value, bound)
 	local text = Util.FormatMoney(value)
@@ -143,6 +158,7 @@ local function ShowRecipeTooltip(rowFrame, row)
 	for _, reagent in ipairs(evaluation.reagents) do
 		local reagentName = Util.GetItemDisplay(reagent.itemID).name
 		tooltip:AddDoubleLine(("%d x %s"):format(reagent.count, reagentName), MaterialPrice(reagent), 1, 1, 1, 1, 1, 1)
+		SR.Prices:AddSupplyLine(tooltip, MaterialWarning(reagent))
 	end
 	tooltip:AddDoubleLine(L["Total"], evaluation.cost and FormatCost(evaluation.cost, evaluation.bound)
 		or (Util.FormatMoney(evaluation.partialCost) .. " +?"), 1, 0.82, 0, 1, 1, 1)
@@ -155,6 +171,7 @@ local function ShowRecipeTooltip(rowFrame, row)
 		for _, entry in ipairs(evaluation.raw) do
 			local entryName = Util.GetItemDisplay(entry.itemID).name
 			tooltip:AddDoubleLine(("%s x %s"):format(Util.Round(entry.count, 2), entryName), MaterialPrice(entry), 1, 1, 1, 1, 1, 1)
+			SR.Prices:AddSupplyLine(tooltip, MaterialWarning(entry))
 		end
 		tooltip:AddDoubleLine(L["Raw cost"], evaluation.rawCost and FormatCost(evaluation.rawCost, evaluation.rawBound) or "?",
 			1, 0.82, 0, 1, 1, 1)
@@ -166,6 +183,7 @@ local function ShowRecipeTooltip(rowFrame, row)
 	if evaluation.auctionNet then
 		tooltip:AddDoubleLine(L["Auction house, after the %d%% cut"]:format(SR:GetSetting("auctionCutPercent")),
 			Util.FormatMoney(evaluation.auctionNet), 1, 0.82, 0, 1, 1, 1)
+		SR.Prices:AddSupplyLine(tooltip, SR.Prices:DescribeSupply(row.recipe.product))
 	end
 	if row.known == false then
 		tooltip:AddLine(" ")
@@ -249,7 +267,9 @@ function Page:OnCreate(frame)
 			},
 			{
 				key = "cost", title = L["Cost"], width = 88, align = "RIGHT", sortDescFirst = true,
-				format = function(value, row) return FormatCost(value, row.bound) end,
+				format = function(value, row)
+					return SR.Prices:MarkPrice(FormatCost(value, row.bound), value and AnyWarning(row.evaluation.reagents))
+				end,
 			},
 			-- Crafting every intermediate yourself; "-" when nothing can be crafted.
 			{
@@ -258,10 +278,15 @@ function Page:OnCreate(frame)
 					if not row.hasSteps then
 						return Util.ColorText("-", COLORS.gray)
 					end
-					return FormatCost(value, row.rawBound)
+					return SR.Prices:MarkPrice(FormatCost(value, row.rawBound), value and AnyWarning(row.evaluation.raw))
 				end,
 			},
-			{ key = "auctionPrice", title = L["AH price"], width = 88, kind = "money", align = "RIGHT", sortDescFirst = true },
+			{
+				key = "auctionPrice", title = L["AH price"], width = 88, align = "RIGHT", sortDescFirst = true,
+				format = function(value, row)
+					return SR.Prices:MarkPrice(Util.FormatMoney(value), value and SR.Prices:DescribeSupply(row.recipe.product))
+				end,
+			},
 			{ key = "vendorPrice", title = L["Vendor price"], width = 82, kind = "money", align = "RIGHT", sortDescFirst = true },
 			{ key = "auctionProfit", title = L["AH profit"], width = 92, kind = "profit", align = "RIGHT", sortDescFirst = true },
 			{ key = "vendorProfit", title = L["Vendor profit"], width = 92, kind = "profit", align = "RIGHT", sortDescFirst = true },

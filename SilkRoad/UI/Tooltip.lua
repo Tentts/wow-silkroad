@@ -146,7 +146,9 @@ function Tooltip:AddPriceLines(tooltip, data)
 		-- How many were on sale, from SilkRoad's own scans (whatever the price source).
 		local onSale = SR:GetSetting("tooltipQuantity") and SR.Prices:GetAuctionQuantity(itemID, variant)
 		if onSale then
-			AddLine(tooltip, L["SilkRoad on sale"], Util.FormatNumber(onSale))
+			local supply = auction and SR.Prices:GetSupply(itemID, nil, variant) -- without a price, nothing to doubt
+			local text = Util.FormatNumber(onSale)
+			AddLine(tooltip, L["SilkRoad on sale"], supply and SR.Prices:MarkPrice(Util.ColorText(text, SR.Prices.SUPPLY_COLOR), supply) or text)
 		elseif SR:GetSetting("tooltipQuantity") and variant and SR.Prices:GetAuctionQuantity(itemID) then
 			-- The item was scanned, but not this variant on its own.
 			AddLine(tooltip, L["SilkRoad on sale"], Util.ColorText(L["no data"], "ff808080"))

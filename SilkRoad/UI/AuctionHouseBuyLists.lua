@@ -111,7 +111,7 @@ function Tab:Create(LibAHTab)
 					return value == 0 and Util.ColorText(L["done"], "ff55ff55") or tostring(value)
 				end,
 			},
-			{ key = "unitPrice", title = L["Each (AH)"], width = 96, kind = "money", align = "RIGHT", sortDescFirst = true },
+			{ key = "unitPrice", title = L["Each (AH)"], width = 96, kind = "price", align = "RIGHT", sortDescFirst = true },
 			{ key = "cost", title = L["Total"], width = 104, kind = "money", align = "RIGHT", sortDescFirst = true },
 		},
 		sortKey = "name",

@@ -83,7 +83,7 @@ end
 -- settings.auctionPrice: how many of the cheapest offers are averaged.
 local AVERAGED = { average5 = 5, average10 = 10 }
 local TRIMMED = { average5 = "trimmed5", average10 = "trimmed10" }
-local AVERAGE_MAX_AGE = 3 * 60 * 60 -- seconds
+local MAX_AGE = 3 * 60 * 60 -- seconds; older scans say little about now (the login warning's limit)
 
 function Prices:UsesAverage()
 	return AVERAGED[SR:GetSetting("auctionPrice")] ~= nil
@@ -98,7 +98,7 @@ local function AveragePrice(itemID, variant)
 		return nil
 	end
 	local entry = ScanEntry(itemID)
-	if not (entry and entry.averageSeen) or (entry.seen or 0) - entry.averageSeen > AVERAGE_MAX_AGE then
+	if not (entry and entry.averageSeen) or (entry.seen or 0) - entry.averageSeen > MAX_AGE then
 		return nil
 	end
 	if SR:GetSetting("ignoreExtremeOffers") then
@@ -125,7 +125,7 @@ function Prices:GetAuctionPrice(itemID, variant)
 		return nil
 	end
 	local average, averageSeen = AveragePrice(itemID, variant)
-	if average and time() - averageSeen <= AVERAGE_MAX_AGE then
+	if average and time() - averageSeen <= MAX_AGE then
 		return average, "silkroad"
 	end
 	local preferredID = SR:GetSetting("priceSource")
@@ -180,6 +180,67 @@ function Prices:GetAuctionQuantity(itemID, variant)
 		return 0, item.seen
 	end
 	return nil
+end
+
+---------------------------------------------------------------------------
+-- Few on sale: when an auction price can't be counted on
+---------------------------------------------------------------------------
+
+local FEW_ON_SALE = 5 -- units
+Prices.SUPPLY_ICON = "|A:Professions_Icon_Warning:12:12|a"
+Prices.SUPPLY_COLOR = "ffff8040"
+
+-- Whether too few of an item are on sale. Returns a state and the units on sale:
+--   "none"   none in the last scan: its price is an old one
+--   "short"  fewer than needed (optional: how many the player has to buy)
+--   "few"    FEW_ON_SALE or fewer; not for gear, where that's normal
+-- nil when there are enough, vendors sell it for less, or nobody knows: never
+-- scanned by SilkRoad, or not in the last 3 hours. No data is no warning.
+function Prices:GetSupply(itemID, needed, variant)
+	local lastScan = SR.DB:GetMarket().lastScan
+	if not lastScan or time() - lastScan > MAX_AGE then
+		return nil
+	end
+	local onSale = self:GetAuctionQuantity(itemID, variant)
+	local state
+	if not onSale then
+		return nil
+	elseif onSale == 0 then
+		state = "none"
+	elseif needed and onSale < needed then
+		state = "short"
+	elseif onSale <= FEW_ON_SALE and not SR.Game.IsGear(itemID) then
+		state = "few"
+	end
+	if not state or (not variant and select(2, self:GetAcquireCost(itemID)) == "vendor") then
+		return nil
+	end
+	return state, onSale
+end
+
+-- The same in words, or nil: "Only 12 on sale, you need 40".
+function Prices:DescribeSupply(itemID, needed, variant)
+	needed = needed and math.ceil(needed)
+	local state, onSale = self:GetSupply(itemID, needed, variant)
+	if state == "none" then
+		return L["None on sale in the last scan"]
+	elseif state == "short" then
+		return L["Only %d on sale, you need %d"]:format(onSale, needed)
+	elseif state == "few" then
+		return L["Few on sale: %d"]:format(onSale)
+	end
+end
+
+-- A price as shown, with the mark in front when there's a warning about it.
+function Prices:MarkPrice(text, warning)
+	return warning and self.SUPPLY_ICON .. " " .. text or text
+end
+
+-- The warning as a tooltip line; nothing without one.
+function Prices:AddSupplyLine(tooltip, warning)
+	if warning then
+		tooltip:AddLine(self.SUPPLY_ICON .. " " .. warning, 1, 0.5, 0.25, true)
+	end
 end
 
 function Prices:GetAuctionCut()

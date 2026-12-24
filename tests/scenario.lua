@@ -775,7 +775,7 @@ do
 	for _, column in ipairs(recipesPage.Table.columns) do
 		if column.key == "cost" then costText = column.format(row.cost, row) end
 	end
-	check(row.bound and costText == SR.Recipes.BOUND_ICON .. " " .. SR.Util.FormatMoney(expected), "a lock before the cost on the Recipes page")
+	check(row.bound and costText:find(SR.Recipes.BOUND_ICON .. " " .. SR.Util.FormatMoney(expected), 1, true), "a lock before the cost on the Recipes page")
 	M.tooltipLines, M.tooltipTexts = {}, {}
 	recipesPage.Table.config.onRowEnter(recipesPage.Table.ScrollBox.__active[1], row)
 	local text = table.concat(M.tooltipLines, "\n")
@@ -2990,7 +2990,7 @@ do
 	M.browse = { { sword, 6000, 1, 40, 21 } }
 	SR.Scanner:StartScan(false)
 	M.Advance(2)
-	check(Lines(22):find(Money(80000), 1, true) and Lines(22):find("SilkRoad on sale|0", 1, true), "no longer listed: last price, 0 on sale")
+	check(Lines(22):find(Money(80000), 1, true) and Lines(22):find("SilkRoad on sale|" .. SR.Prices:MarkPrice(Util.ColorText("0", SR.Prices.SUPPLY_COLOR), true), 1, true), "no longer listed: last price, 0 on sale, marked")
 	M.replicate = { { sword, 1, 4000, 21 }, { sword, 1, 70000, 22 }, { sword, 1, 75000, 22 } }
 	C_AuctionHouse.ReplicateItems()
 	M.Advance(3)
@@ -3932,6 +3932,146 @@ end)()
 	SR.DB.char.knownRecipes, SR.DB.global.favoriteRecipes, SR.Planner.current = saved.known, saved.favorites, saved.plan
 	SR.DB.settings.buyLists.selected, market.auction, market.lastScan = saved.selected, saved.auction, saved.lastScan
 	M.ahListings, M.browse, SR.Game.GetTrackedRecipes = saved.listings, saved.browse, saved.tracked
+end)()
+
+-- Few on sale (a function: the main one is out of locals).
+;(function()
+	local Prices, L, ICON = SR.Prices, SR.L, SR.Prices.SUPPLY_ICON
+	local GROMS, OIL, LOTUS, VIAL, TITANS, FLASK = 8846, 13423, 13468, 8925, 13510, 17635
+	local market = SR.DB:GetMarket()
+	local savedAuction, savedScan, savedBags = market.auction, market.lastScan, M.bags
+	market.auction, market.lastScan, M.bags = {}, time(), {}
+	local function OnSale(itemID, quantity)
+		market.auction[itemID] = { price = 1000, quantity = quantity, seen = time() }
+	end
+	local function Supply(quantity, needed)
+		OnSale(GROMS, quantity)
+		return (Prices:GetSupply(GROMS, needed))
+	end
+
+	step("few on sale: when it warns")
+	check(Supply(0) == "none" and Supply(0, 3) == "none", "none on sale")
+	check(Supply(5) == "few" and Supply(1) == "few" and Supply(6) == nil, "few: up to 5")
+	check(Supply(39, 40) == "short" and Supply(40, 40) == nil and Supply(41, 40) == nil, "short: fewer than needed")
+	check(Supply(3, 4) == "short" and Supply(3, 3) == "few", "short goes before few")
+	OnSale(GROMS, 12)
+	check(Prices:DescribeSupply(GROMS, 40) == L["Only %d on sale, you need %d"]:format(12, 40), "in words")
+	check(Prices:DescribeSupply(GROMS, 12.5) == L["Only %d on sale, you need %d"]:format(12, 13), "part of a unit needs a whole one")
+	check(Prices:GetSupply(OIL, 5) == nil, "never scanned: no warning")
+	OnSale(GROMS, 1)
+	market.lastScan = time() - 3 * 3600
+	check(Prices:GetSupply(GROMS) == "few", "a scan 3 hours old still counts")
+	market.lastScan = time() - 3 * 3600 - 1
+	check(Prices:GetSupply(GROMS) == nil, "an older one doesn't")
+	market.lastScan = nil
+	check(Prices:GetSupply(GROMS) == nil, "nor does no scan at all")
+	market.lastScan = time()
+	local savedVendor = SR.DB.global.vendorPrices[GROMS]
+	SR.DB.global.vendorPrices[GROMS] = { price = 10, seen = time() }
+	check(Prices:GetSupply(GROMS, 40) == nil, "not for what vendors sell for less")
+	SR.DB.global.vendorPrices[GROMS] = { price = 5000, seen = time() }
+	check(Prices:GetSupply(GROMS, 40) == "short", "but it does when the auction house is cheaper")
+	SR.DB.global.vendorPrices[GROMS] = savedVendor
+	local BLADE = 2098 -- a class the mock calls a weapon
+	M.items[BLADE] = M.items[BLADE] or { name = "Blade", icon = 1, quality = 2, sellPrice = 1 }
+	local savedClass = M.itemClasses[BLADE]
+	M.itemClasses[BLADE] = 2
+	OnSale(BLADE, 1)
+	check(Prices:GetSupply(BLADE) == nil and Prices:GetSupply(BLADE, 2) == "short", "one piece of gear is normal, unless two are needed")
+	market.auction[BLADE].quantity = 9
+	market.auction[BLADE].variants = { [7] = { price = 5, quantity = 0, seen = time() }, [8] = { price = 5, quantity = 4, seen = time() } }
+	check(Prices:GetSupply(BLADE, nil, { suffix = 7 }) == "none" and Prices:GetSupply(BLADE, nil, { suffix = 8 }) == nil,
+		"a variant goes by its own number")
+	M.itemClasses[BLADE] = savedClass
+
+	step("few on sale: recipes")
+	local function Column(tbl, key)
+		for _, column in ipairs(tbl.columns) do
+			if column.key == key then return column end
+		end
+	end
+	local function TooltipOf(tbl, row)
+		M.tooltipLines, M.tooltipTexts = {}, {}
+		tbl:OnRowEnter({ row = row })
+		return table.concat(M.tooltipTexts, "\n")
+	end
+	OnSale(GROMS, 19) OnSale(OIL, 100) OnSale(LOTUS, 100) OnSale(VIAL, 100) OnSale(TITANS, 2)
+	SR.UI:Show()
+	SR.UI:SelectPage("recipes")
+	PickProfession(171)
+	M.RunTimers()
+	local tbl, row = recipesPage.Table, RowFor(FLASK)
+	check(Column(tbl, "cost").format(row.cost, row) == ICON .. " " .. SR.Util.FormatMoney(row.cost), "the cost is marked")
+	check(Column(tbl, "auctionPrice").format(row.auctionPrice, row):find(ICON, 1, true), "so is the price of the product")
+	local text = TooltipOf(tbl, row)
+	check(text:find(ICON .. " " .. L["Only %d on sale, you need %d"]:format(19, 20), 1, true)
+		and text:find(L["Few on sale: %d"]:format(2), 1, true), "and the tooltip says why")
+	OnSale(GROMS, 20) OnSale(TITANS, 50)
+	check(not Column(tbl, "cost").format(row.cost, row):find(ICON, 1, true)
+		and not Column(tbl, "auctionPrice").format(row.auctionPrice, row):find(ICON, 1, true)
+		and not TooltipOf(tbl, row):find(ICON, 1, true), "nothing with enough on sale")
+	market.auction[TITANS] = nil
+	check(Column(tbl, "auctionPrice").format(nil, row) == SR.Util.FormatMoney(nil), "nor without a price")
+
+	step("few on sale: buy lists count what's left to buy")
+	local list = SR.BuyLists:Create("Supply")
+	SR.BuyLists:AddItem(list.id, GROMS, 30, true)
+	local function ListRow() return SR.BuyLists:BuildItemRows(list)[1] end
+	check(ListRow().supplyWarning == L["Only %d on sale, you need %d"]:format(20, 30), "20 on sale, 30 to buy")
+	for name, items in pairs({ page = buyPage.Items, tab = SR.BuyListsTab.Items }) do
+		check(Column(items, "unitPrice").kind == "price", "marked on the " .. name)
+		check(TooltipOf(items, ListRow()):find(ICON, 1, true), "explained on the " .. name)
+	end
+	M.bags = { [GROMS] = 10 }
+	check(ListRow().supplyWarning == nil, "with 10 in the bags, 20 are enough")
+	OnSale(GROMS, 0)
+	M.bags = { [GROMS] = 30 }
+	check(ListRow().supplyWarning == nil, "nothing left to buy, nothing to warn about")
+	SR.BuyLists:Delete(list.id)
+
+	step("few on sale: shopping list")
+	OnSale(GROMS, 20)
+	local rows = guidePage:BuildShoppingRows({ shopping = {
+		{ itemID = GROMS, need = 40, have = 10, buy = 30, unitCost = 1000, source = "auction", total = 30000 },
+		{ itemID = GROMS, need = 40, have = 25, buy = 15, unitCost = 1000, source = "auction", total = 15000 },
+		{ itemID = GROMS, need = 40, have = 0, buy = 40, unitCost = 5, source = "vendor", total = 200 },
+	} })
+	check(rows[1].supplyWarning == L["Only %d on sale, you need %d"]:format(20, 30), "warns about what's left to buy")
+	check(rows[2].supplyWarning == nil and rows[3].supplyWarning == nil, "not when that's enough, nor for vendor goods")
+	check(Column(guidePage.Shopping, "unitCost").kind == "price" and TooltipOf(guidePage.Shopping, rows[1]):find(ICON, 1, true),
+		"marked and explained")
+	guidePage.Shopping:SetRows({ rows[1] })
+	local shown = false
+	for _, cell in ipairs(guidePage.Shopping.ScrollBox.__active[1].cells) do
+		shown = shown or (cell.Text:GetText() or ""):find(ICON, 1, true) ~= nil
+	end
+	check(shown, "the mark is on the row")
+
+	step("few on sale: Price Database and item tooltips")
+	OnSale(GROMS, 3)
+	SR.UI:OpenPage("prices")
+	pricesPage:Lookup(GROMS)
+	check(pricesPage.lines.onSale.Value:GetText():find(L["Few on sale: %d"]:format(3), 1, true), "the Price Database says it")
+	OnSale(GROMS, 0)
+	pricesPage:RefreshResult()
+	check(pricesPage.lines.onSale.Value:GetText():find(ICON .. " |cff808080" .. L["None in the last scan"], 1, true), "and marks none on sale")
+	OnSale(GROMS, 30)
+	pricesPage:RefreshResult()
+	check(not pricesPage.lines.onSale.Value:GetText():find(ICON, 1, true), "nothing for 30")
+	local savedQuantity = SR:GetSetting("tooltipQuantity")
+	local function ItemTooltip()
+		M.tooltipLines = {}
+		SR.Tooltip:AddPriceLines(GameTooltip, { id = GROMS })
+		return table.concat(M.tooltipLines, "\n")
+	end
+	OnSale(GROMS, 3)
+	SR:SetSetting("tooltipQuantity", true)
+	check(ItemTooltip():find(L["SilkRoad on sale"] .. "|" .. ICON, 1, true), "the tooltip's number on sale is marked")
+	SR:SetSetting("tooltipQuantity", false)
+	check(not ItemTooltip():find(ICON, 1, true), "only when that line is on")
+	SR:SetSetting("tooltipQuantity", savedQuantity)
+
+	market.auction, market.lastScan, M.bags = savedAuction, savedScan, savedBags
 end)()
 
 M.RunTimers()

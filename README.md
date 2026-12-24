@@ -237,6 +237,11 @@ How the planner works:
   straight away. Only completed scans count.
 - **Shares data with other addons.** When Auctionator or another addon runs a full scan,
   SilkRoad records the results too, without a request of its own.
+- **Few on sale warnings**: a small mark on auction prices you can't count on, because none were
+  on sale in the last scan, there are fewer than you still have to buy, or only 5 or fewer are
+  listed. You'll see it in recipes, buy lists, the shopping list, the Price Database and the
+  number on sale in item tooltips; hover to see why. It needs one of SilkRoad's own scans from
+  the last 3 hours, and never changes costs or plans.
 - **Average prices** (optional, in Settings, Prices): use the average of the 5 or 10 cheapest
   offers instead of the cheapest one, so a single absurdly low offer doesn't set the price.
   **Ignore extreme offers** also leaves out the ones far from the rest. After a scan, SilkRoad

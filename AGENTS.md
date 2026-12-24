@@ -184,7 +184,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `placement = "bottom"` stack upwards from the bottom in `order` (About 990 sits under
   Settings 1000).
 - **Tables:** `Widgets.CreateDataTable(parent, config)`. Columns can have `format`,
-  `kind` (money, profit, item...), `onClick` and `tooltip`. Config can have `onRowClick(row,
+  `kind` (money, price, profit, item...), `onClick` and `tooltip`. Config can have `onRowClick(row,
   mouseButton, rowFrame)`, `onRowEnter`, `onRefresh`. `tbl:SetSelected(predicate)` before
   `SetRows` highlights rows. Right-clicking a clickable cell goes to the row's menu.
 - **Look:** one style everywhere, the auction house's framed boxes. Windows built on
@@ -218,6 +218,11 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   item's market entry; other addons' full scans give them for everything but gear. It must never
   search while the player uses the auction house (`IsPlayerBusy`), and buying never uses averages.
   `Prices:GetAuctionPrice` applies them, `Prices:DescribeAuctionPrice` says which price it is.
+- **Few on sale:** `Prices:GetSupply(itemID, needed, variant)` ("none", "short", "few" or nil) and
+  `DescribeSupply` for the words. Show it with `MarkPrice` and `AddSupplyLine`; a table row's
+  `supplyWarning` marks its `kind = "price"` columns and explains itself in the default item
+  tooltip. `needed` is what's left to buy. It only warns: costs and plans don't change. SilkRoad
+  counts units, not listings, so never write "few listings".
 - **Prices:** always through `SR.Prices` (`GetAuctionPrice`, `GetNetAuctionPrice`,
   `GetVendorBuyPrice`, `GetVendorSellPrice`, `GetAcquireCost`). QuestieDB vendor lists are
   trusted for vendor *prices* only; "sold by vendors" (`Prices:IsSoldByVendor`) needs a
@@ -443,6 +448,7 @@ Done (released up to 0.9.4):
 - recipe index for every profession (Forever recipes only), with sources (trainers, vendors,
   drops, quests), waypoints, Cost and Raw cost
 - average of the 5 or 10 cheapest offers as the auction price, ignoring extreme ones
+- warnings when too few of an item are on sale to count on its price (not released yet)
 - auction scanning per regional auction house (summary scans that can be retried, other
   addons' full scans recorded), a login warning for old data, an Auctionator notice
 - spellbook-known recipes, recipe tracking, favorites shared with the game
@@ -467,7 +473,8 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: average prices (how long reading the offers takes, whether it ever gets in
+Not yet verified in game: the few on sale mark (how often it shows on a normal shopping list, whether
+long prices still fit their columns with it), average prices (how long reading the offers takes, whether it ever gets in
 the way of searching or buying, whether the averages match a count by hand), the sources window's zone map (tiles, overlays and dot positions,
 subzone names of camps), where to farm's node yields, leather and cloth levels and the
 zones they pick, the rank training requirements (from wow-professions.com's

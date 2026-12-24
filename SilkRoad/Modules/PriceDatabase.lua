@@ -237,6 +237,11 @@ function Page:RefreshResult()
 	else
 		onSaleText = Util.FormatNumber(onSale)
 	end
+	local supply = SR.Prices:GetSupply(itemID)
+	if supply == "few" then
+		onSaleText = Util.ColorText(SR.Prices:DescribeSupply(itemID), SR.Prices.SUPPLY_COLOR)
+	end
+	onSaleText = SR.Prices:MarkPrice(onSaleText, supply)
 	if onSale and seen then
 		onSaleText = onSaleText .. "  |cff808080(" .. L["seen %s"]:format(Util.TimeAgo(seen)) .. ")|r"
 	end
