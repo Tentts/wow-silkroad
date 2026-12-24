@@ -3,8 +3,9 @@
 
 	Recipes come from the generated game data (Data/<Flavor>/Recipes.lua).
 	Opening a profession window adds what only the game knows: which of the
-	recipes this character has learned, and any recipe missing from the
-	generated data (saved in SilkRoadDB.recipes).
+	recipes this character has learned, any recipe missing from the generated
+	data (saved in SilkRoadDB.recipes), and materials Blizzard changed since
+	(saved in SilkRoadDB.recipeReagents).
 
 	A recipe is a table:
 	  id, skillLine, name, product (itemID or nil for enchants), quantity,
@@ -58,12 +59,29 @@ local function LearnLevel(id, row)
 	return math.min(learn, guideLearn[id] or learn)
 end
 
-local function Decode(id, row)
+-- The materials in the generated data.
+local function DataReagents(row)
 	local reagents = {}
 	local list = row[10]
 	for i = 1, #list, 2 do
 		reagents[#reagents + 1] = { itemID = list[i], count = list[i + 1] }
 	end
+	return reagents
+end
+
+-- The client build the generated data comes from: 71619 of "1.60.1.71619".
+local function DataBuild()
+	return tonumber((StaticData().build or ""):match("(%d+)$")) or 0
+end
+
+-- The materials the game showed for a recipe, when they differ from the
+-- generated data's; nil otherwise.
+local function CorrectedReagents(id)
+	local saved = SR.DB.global.recipeReagents[id]
+	return saved and saved.reagents
+end
+
+local function Decode(id, row)
 	-- The generated names are English; other clients get the game's own.
 	local name = row[2]
 	if SR.locale ~= "enUS" then
@@ -73,7 +91,7 @@ local function Decode(id, row)
 		id = id, skillLine = row[1], name = name, product = row[3] or nil, quantity = row[4],
 		learn = LearnLevel(id, row), yellow = row[6], gray = row[7],
 		learnExact = row[8] % 2 == 1, auto = math.floor(row[8] / 2) % 2 == 1,
-		recipeItem = row[9] or nil, reagents = reagents, requires = row[11],
+		recipeItem = row[9] or nil, reagents = CorrectedReagents(id) or DataReagents(row), requires = row[11],
 	}
 end
 
@@ -119,7 +137,13 @@ function Recipes:GetRecipes(skillLine)
 end
 
 function Recipes:CountAll()
-	return Util.CountKeys(StaticData().recipes) + Util.CountKeys(SR.DB.global.recipes)
+	local count = Util.CountKeys(StaticData().recipes)
+	for id in pairs(SR.DB.global.recipes) do
+		if not StaticData().recipes[id] then -- else the data has caught up with it
+			count = count + 1
+		end
+	end
+	return count
 end
 
 ---------------------------------------------------------------------------
@@ -240,6 +264,92 @@ local function SaveLiveRecipe(recipeID, skillLine)
 	return false
 end
 
+---------------------------------------------------------------------------
+-- Materials changed by Blizzard since the data was generated
+---------------------------------------------------------------------------
+
+local CHECKS_PER_FRAME = 25
+local checked = {}    -- [recipeID] = true, compared with the game this session
+local checkQueue = {} -- recipe IDs waiting
+local checking = false
+
+-- Whether two material lists are the same, in any order.
+local function SameReagents(a, b)
+	local counts = {}
+	for _, reagent in ipairs(a) do
+		counts[reagent.itemID] = (counts[reagent.itemID] or 0) + reagent.count
+	end
+	for _, reagent in ipairs(b) do
+		counts[reagent.itemID] = (counts[reagent.itemID] or 0) - reagent.count
+	end
+	for _, difference in pairs(counts) do
+		if difference ~= 0 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Compares one recipe with the game. Returns whether its materials changed.
+local function CheckReagents(id)
+	local recipe = Recipes:GetRecipe(id)
+	local schematic = recipe and SR.Game.ReadRecipeSchematic(id)
+	if not schematic or not schematic.exact then
+		return false -- not loaded yet: asked again the next time the window is read
+	end
+	checked[id] = true
+	if SameReagents(recipe.reagents, schematic.reagents) then
+		return false
+	end
+	local row, saved = StaticData().recipes[id], SR.DB.global.recipes[id]
+	if row then
+		local corrections = SR.DB.global.recipeReagents
+		if SameReagents(DataReagents(row), schematic.reagents) then
+			corrections[id] = nil
+		else
+			corrections[id] = { build = SR.Game.GetClientBuild() or DataBuild(), reagents = schematic.reagents }
+		end
+	elseif saved then
+		saved.reagents = schematic.reagents
+	end
+	recipe.reagents = schematic.reagents
+	return true
+end
+
+-- Compares recipes with the game, some per frame (a profession can list
+-- hundreds), each once per session. Fires RECIPES_UPDATED if any changed.
+function Recipes:CheckReagents(ids)
+	for id in pairs(ids) do
+		if not checked[id] then
+			checkQueue[#checkQueue + 1] = id
+		end
+	end
+	if checking or #checkQueue == 0 then
+		return
+	end
+	checking = true
+	local changed = 0
+	local function Step()
+		for _ = 1, math.min(CHECKS_PER_FRAME, #checkQueue) do
+			local id = table.remove(checkQueue)
+			if not checked[id] and CheckReagents(id) then
+				changed = changed + 1
+			end
+		end
+		if #checkQueue > 0 then
+			C_Timer.After(0, Step)
+			return
+		end
+		checking = false
+		if changed > 0 then
+			producers, users = nil, nil
+			SR:Debug("Recipes with changed materials:", changed)
+			SR:Fire("RECIPES_UPDATED")
+		end
+	end
+	C_Timer.After(0, Step)
+end
+
 -- Records which of the listed recipes the character has learned. Which
 -- profession the window shows doesn't matter: each recipe ID belongs to one
 -- profession, and every profession seen this way counts as read.
@@ -276,6 +386,7 @@ function Recipes:ReadProfessionWindow()
 		SR:Debug("Read profession window:", Util.CountKeys(learned), "recipes, professions:", table.concat(parts, " "), "new:", added)
 	end
 	SR:Fire("RECIPES_UPDATED")
+	self:CheckReagents(learned)
 end
 
 -- Asks the spellbook which recipes of the character's professions are
@@ -355,6 +466,17 @@ function Recipes:ForgetDroppedProfessions()
 			known[recipeID] = nil
 		end
 	end
+end
+
+-- Drops saved materials older than the generated data, which has caught up.
+function Recipes:OnInitialize()
+	local corrections, build = SR.DB.global.recipeReagents, DataBuild()
+	for id, saved in pairs(corrections) do
+		if (saved.build or 0) < build then
+			corrections[id] = nil
+		end
+	end
+	decoded, bySkill, producers, users = {}, {}, nil, nil
 end
 
 function Recipes:OnEnable()

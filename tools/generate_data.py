@@ -3,7 +3,7 @@
 client tables (DB2), as exported by wago.tools.
 
     python tools/generate_data.py                      # Forever, default build
-    python tools/generate_data.py --build 1.60.1.71309 --flavor forever
+    python tools/generate_data.py --build 1.60.1.71619 --flavor forever
 
 Output: SilkRoad/Data/<Flavor>/Recipes.lua, MapOverlays.lua and Gear.lua, loaded
 only on that client.
@@ -74,7 +74,7 @@ FLAVORS = {
     # Forever's client tables still contain Season of Discovery recipes (spell
     # IDs 100000-999999, and later ones above 1,000,000 under a Season of
     # Discovery category, see EXCLUDED_CATEGORY_NAME).
-    "forever": ("1.60.1.71309", "Forever", range(100000, 1000000)),
+    "forever": ("1.60.1.71619", "Forever", range(100000, 1000000)),
 }
 
 # Primary professions are SkillLine category 11, secondary ones 9. Rogue

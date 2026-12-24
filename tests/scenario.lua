@@ -716,7 +716,7 @@ do
 	for _, row in pairs(data.recipes) do
 		if row[1] == 164 then blacksmithing = blacksmithing + 1 end
 	end
-	check(blacksmithing == 423, "Blacksmithing has the 423 recipes of Forever's build 1.60.1.71309")
+	check(blacksmithing == 424, "Blacksmithing has the 424 recipes of Forever's build 1.60.1.71619")
 	M.items[12628] = { name = "Demon Forged Breastplate", quality = 3, icon = 132637, sellPrice = 20000 }
 	M.pendingItems[12628] = true
 	check(SR.Util.GetItemDisplay(12628).loading, "its name is asked from the client")
@@ -3612,6 +3612,119 @@ rawset(_G, "LibQuestieDB", savedQuestie)
 SR.Sources:ResetCache()
 M.level, M.equipped = savedLevel, {}
 
+end)()
+
+-- Materials Blizzard changed after the data was generated (a function: the main one is out of locals).
+;(function()
+	step("recipes: the data has the materials of build 1.60.1.71619")
+	local function Counts(id)
+		local counts = {}
+		for _, reagent in ipairs(SR.Recipes:GetRecipe(id).reagents) do counts[reagent.itemID] = reagent.count end
+		return counts
+	end
+	local titans, mana, phalanx = Counts(17635), Counts(17580), Counts(1250778)
+	check(titans[8846] == 20 and titans[13423] == 6, "Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil")
+	check(mana[13463] == 2 and mana[13467] == 1, "Major Mana Potion: 2 Dreamfoil, 1 Icecap")
+	check(phalanx[13464] == 2 and phalanx[8838] == 2, "Elixir of the Phalanx: 2 Sungrass")
+	check(SR.StaticData.recipes[1277783] ~= nil, "and its new recipes (Drums of Glory)")
+
+	local FLASK, MANA, WISDOM = 17635, 17580, 17636
+	local corrections = SR.DB.global.recipeReagents
+	local savedWindow, savedSchematics = M.tradeSkill, M.schematics
+	local function Schematic(...)
+		local slots = {}
+		for i = 1, select("#", ...), 2 do
+			local itemID, count = select(i, ...)
+			slots[#slots + 1] = { required = true, quantityRequired = count, reagents = { { itemID = itemID } } }
+		end
+		return { name = "Test", icon = 1, quantityMin = 1, quantityMax = 1, reagentSlotSchematics = slots }
+	end
+	local reads = 0
+	local readSchematic = C_TradeSkillUI.GetRecipeSchematic
+	C_TradeSkillUI.GetRecipeSchematic = function(...)
+		reads = reads + 1
+		return readSchematic(...)
+	end
+	local updates = 0
+	SR:RegisterCallback("RECIPES_UPDATED", function() updates = updates + 1 end)
+	local function ReadWindow()
+		M.FireEvent("TRADE_SKILL_LIST_UPDATE")
+		M.RunTimers()
+	end
+
+	step("recipes: materials changed since then come from the professions window")
+	M.schematics = {
+		[FLASK] = Schematic(8846, 10, 13423, 3, 13468, 1, 8925, 1),
+		[MANA] = Schematic(8925, 1, 13467, 1, 13463, 2), -- as in the data, in another order
+	}
+	M.tradeSkill = { professionID = 171, name = "Alchemy", recipes = { [FLASK] = true, [MANA] = true, [WISDOM] = false } }
+	local flask = SR.Recipes:GetRecipe(FLASK)
+	SR.Recipes:GetRecipesUsing(8846)
+	SR.DB:GetMarket().auction[8846] = { price = 100, quantity = 50, seen = time() }
+	local before = SR.Recipes:Evaluate(flask)
+	ReadWindow()
+	check(Counts(FLASK)[8846] == 10 and Counts(FLASK)[13423] == 3, "the recipe has the game's amounts")
+	check(corrections[FLASK] and corrections[FLASK].build == 71619, "saved with the client's build")
+	local after = SR.Recipes:Evaluate(flask)
+	check(before.reagents[1].count == 20 and after.reagents[1].count == 10, "and its cost counts them")
+	check(corrections[MANA] == nil, "the same materials in another order save nothing")
+	check(corrections[WISDOM] == nil and Counts(WISDOM)[13463] == 20, "a recipe the game hasn't loaded keeps the data's")
+	check(updates == 2, "one update for the window, one for all the changes")
+
+	step("recipes: each recipe is compared once per session")
+	reads = 0
+	ReadWindow()
+	check(reads == 1, "only the one that wasn't loaded is asked for again")
+	M.schematics[WISDOM] = Schematic(13463, 20, 13467, 6, 13468, 1)
+	M.schematics[WISDOM].reagentSlotSchematics[4] = { required = true, quantityRequired = 1, reagents = {} }
+	ReadWindow()
+	check(corrections[WISDOM] == nil and #SR.Recipes:GetRecipe(WISDOM).reagents == 4, "a half-loaded recipe changes nothing")
+	M.schematics[WISDOM] = Schematic(13463, 15, 13467, 6, 13468, 1, 8925, 1)
+	ReadWindow()
+	check(corrections[WISDOM] and Counts(WISDOM)[13463] == 15, "until it's complete")
+
+	step("recipes: a whole profession is compared a few recipes at a time")
+	M.tradeSkill = { professionID = 197, name = "Tailoring", recipes = {} }
+	local total = 0
+	for id, row in pairs(SR.StaticData.recipes) do
+		if row[1] == 197 and total < 60 and id ~= 2963 and id ~= 8776 then
+			total = total + 1
+			M.tradeSkill.recipes[id] = false
+			M.schematics[id] = Schematic(2589, 77)
+		end
+	end
+	reads, updates = 0, 0
+	local most, after0 = 0, C_Timer.After
+	C_Timer.After = function(delay, callback)
+		after0(delay, function()
+			local start = reads
+			callback()
+			most = math.max(most, reads - start)
+		end)
+	end
+	ReadWindow()
+	C_Timer.After = after0
+	check(reads == 60 and most == 25, "60 recipes, 25 per frame at most")
+	check(updates == 2, "still a single update for the changes")
+
+	step("recipes: saved materials last until the data is newer")
+	SR.Recipes:OnInitialize()
+	check(Counts(FLASK)[8846] == 10, "kept after a reload")
+	corrections[FLASK].build = 71618
+	SR.Recipes:OnInitialize()
+	check(corrections[FLASK] == nil and Counts(FLASK)[8846] == 20, "dropped once the data comes from a newer build")
+	check(corrections[WISDOM] and Counts(WISDOM)[13463] == 15, "the others stay")
+
+	step("recipes: a saved recipe the data now has isn't counted twice")
+	local count = SR.Recipes:CountAll()
+	SR.DB.global.recipes[FLASK] = { recipeID = FLASK, name = "Flask of the Titans", skillLineID = 171, reagents = {} }
+	check(SR.Recipes:CountAll() == count, "same number of recipes")
+	SR.DB.global.recipes[FLASK] = nil
+
+	for id in pairs(corrections) do corrections[id] = nil end
+	SR.Recipes:OnInitialize()
+	C_TradeSkillUI.GetRecipeSchematic = readSchematic
+	M.tradeSkill, M.schematics = savedWindow, savedSchematics
 end)()
 
 M.RunTimers()

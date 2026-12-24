@@ -152,7 +152,7 @@ CHANGELOG.md               release notes of the version being released
   child frames: LibAHTab tabs in the auction house, a panel in the professions window
   (`SR.Game.HookRecipeView`), tooltip post-calls and glows over bag slots.
 - **Saved data.** `SilkRoadDB` (account: settings, auction prices per auction house,
-  merchant prices, live recipes, buy lists, favorites, recipe colours) and `SilkRoadCharDB`
+  merchant prices, live recipes, changed materials, buy lists, favorites, recipe colours) and `SilkRoadCharDB`
   (per character: known recipes). The full schema is documented in `Core/Database.lua`.
 
 ## Testing

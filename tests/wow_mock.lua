@@ -1438,8 +1438,9 @@ define("C_Item", {
 -- Game version, professions window, merchants, maps
 ---------------------------------------------------------------------------
 
+M.build = "71619" -- the client build, a string like the game's
 define("GetBuildInfo", function()
-	return "1.60.1", "70938", "Nov 1 2026", 16001
+	return "1.60.1", M.build, "Dec 22 2026", 16001
 end)
 
 M.faction = "Horde"

@@ -57,7 +57,7 @@ right now, using the scores of Poise, Pawn or Zygor.
 ### Recipes for every profession
 
 - **All 12 professions**, from Alchemy to Tailoring, including Mining smelts, Cooking,
-  First Aid and Forever's new crafts. That's **2,137 recipes**, generated from WoW
+  First Aid and Forever's new crafts. That's **2,143 recipes**, generated from WoW
   Forever's own game data, and only what Forever has: no Classic or Season of Discovery
   leftovers.
 - Browse professions your character **doesn't have** as well as the ones it does.

@@ -132,7 +132,7 @@ gets one tidy tab row. SilkRoad bundles it in `SilkRoad/Libs/`.
 ### Recipe data from the client tables (DB2)
 
 wago.tools publishes Forever's client tables as product `wowf`
-(`https://wago.tools/db2/<Table>/csv?build=1.60.1.71309`; newest builds:
+(`https://wago.tools/db2/<Table>/csv?build=1.60.1.71619`; newest builds:
 `https://wago.tools/api/builds`, key `wowf`). wago.tools refuses Python's default
 User-Agent. `tools/generate_data.py` uses them; findings:
 
@@ -148,6 +148,9 @@ User-Agent. `tools/generate_data.py` uses them; findings:
   to the item via `ItemXItemEffect` (`ItemEffect` has no item column in this build).
 - `SpellEffect` effect 24 = create item (`EffectItemType`, quantity in
   `EffectBasePointsF`); effect 53 = enchant item. Reagents: `SpellReagents`.
+- **Materials change between releases.** The December 2026 hotfixes changed 217 recipes between
+  builds 71309 and 71619 (Flask of the Titans: 30 Gromsblood to 20). The professions window has
+  the current ones (`C_TradeSkillUI.GetRecipeSchematic`); see `Recipes:CheckReagents`.
 - The tables still contain Season of Discovery recipes: spell IDs 100000-999999, and
   later ones above 1,000,000 filed under a `TradeSkillCategory` named "SEASON OF
   DISCOVERY" (one per profession: Obsidian, Scarlet, Tinkerbox, Librams...; 159

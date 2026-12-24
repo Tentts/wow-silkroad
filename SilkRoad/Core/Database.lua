@@ -38,6 +38,10 @@
 	  buyLists       { nextID = n, lists = { [id] = { id, name, created = time(),
 	                   items = { { itemID, quantity }, ... } } } }
 	                 Buy lists (Core/BuyLists.lua), shared by all characters.
+	  recipeReagents [recipeID] = { build = client build number, reagents = { { itemID, count }, ... } }
+	                 Materials the professions window showed that differ from the
+	                 generated data's: Blizzard changes them between releases
+	                 (Recipes:CheckReagents). Dropped once the data is newer.
 	  recipeColors   [recipeID] = { yellowMin, yellowMax, greenMin, greenMax, grayMin, grayMax,
 	                 skillUps }: what the professions window's colours proved about a
 	                 recipe's skill-up thresholds (Recipes:GetSkillLevels)
@@ -118,6 +122,7 @@ DB.ACCOUNT_DEFAULTS = {
 	buyLists = {},
 	favoriteRecipes = {},
 	recipeColors = {},
+	recipeReagents = {},
 }
 
 DB.CHARACTER_DEFAULTS = {

@@ -244,7 +244,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   Account-wide `SilkRoadDB`: settings, `markets[auctionHouseKey]` (auction prices per
   regional auction house, "PvP Horde"), `lastMarketKey`, `scanner`, `vendorPrices`
   (merchant prices = items sold by vendors), `recipes` (live recipes missing from the
-  data), `buyLists`, `favoriteRecipes`, `recipeColors`, `recentLookups`. Per character
+  data), `recipeReagents` (materials that differ from the data's), `buyLists`, `favoriteRecipes`,
+  `recipeColors`, `recentLookups`. Per character
   `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`, `upgradeProfiles`. Migrations of old saved data go
   in `DB:OnInitialize` (see the tooltip-setting and realm-market examples).
 
@@ -276,6 +277,10 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   corrections: its drops still list Zul'Gurub and Ahn'Qiraj creatures, and the client keeps
   those maps, so `Data/Forever/Content.lua` lists the instances Forever doesn't have and
   `Sources` skips them; coordinates go through `LibQuestieDB.EraToForever`.
+- **Materials go stale:** Blizzard's hotfixes change recipes' reagents between releases (217 of them
+  in December 2026). Opening a profession compares each recipe with the game (`Recipes:CheckReagents`,
+  a few per frame, once per session) and saves the differences until the data is newer. Always read
+  `recipe.reagents`, never the data's rows, and regenerate the data before a release.
 - **Gear variants:** a random suffix ("of the Bear") is part of the item link and of the auction
   house's item key, not of the item ID. Its stats aren't in `C_Item.GetItemStats` of the plain
   item, nor in a tooltip made from the item key (`SetItemKey` shows the plain item):
@@ -309,7 +314,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 1,300 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 1,350 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's

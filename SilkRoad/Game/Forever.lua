@@ -15,7 +15,9 @@
 	SR.Game.IsRecipeKnown(recipeID)        true / false from the spellbook, nil if unknown
 	SR.Game.IsSpellKnown(spellID)          the same for any spell (specializations)
 	SR.Game.GetSpellName(spellID)          a spell's name in the client's language
-	SR.Game.ReadRecipeSchematic(recipeID)  { name, icon, product, quantityMin, quantityMax, reagents }
+	SR.Game.ReadRecipeSchematic(recipeID)  { name, icon, product, quantityMin, quantityMax, reagents,
+	                                       exact (false when a reagent isn't known for sure) }
+	SR.Game.GetClientBuild()               the game's build number (71619), or nil
 	SR.Game.ReadMerchant()                 { { itemID, price (per item) }, ... }
 	SR.Game.GetMerchantNpcID()             the open merchant's NPC ID, or nil
 	SR.Game.GetAreaName(areaID)            zone / dungeon name
@@ -165,11 +167,15 @@ function Game.ReadRecipeSchematic(recipeID)
 	if not schematic then
 		return nil
 	end
-	local reagents = {}
+	local reagents, exact = {}, true
 	for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
 		local reagent = slot.reagents and slot.reagents[1]
 		if slot.required and reagent and reagent.itemID then
 			reagents[#reagents + 1] = { itemID = reagent.itemID, count = slot.quantityRequired }
+		end
+		-- A required slot with nothing in it yet, or a choice of items.
+		if slot.required and not (reagent and reagent.itemID and #slot.reagents == 1 and (slot.quantityRequired or 0) > 0) then
+			exact = false
 		end
 	end
 	return {
@@ -179,7 +185,12 @@ function Game.ReadRecipeSchematic(recipeID)
 		quantityMin = schematic.quantityMin,
 		quantityMax = schematic.quantityMax,
 		reagents = reagents,
+		exact = exact and #reagents > 0,
 	}
+end
+
+function Game.GetClientBuild()
+	return tonumber((select(2, GetBuildInfo())))
 end
 
 -- What the open merchant sells for gold, as a price per single item.
