@@ -4,7 +4,7 @@
 	listed under the quests), mark it as a favorite, add its reagents (or the
 	raw materials, for crafting every step) to a buy list (soulbound ones
 	are left out: they can't be bought), see where to farm a reagent, or
-	see where to get it.
+	see where to get it. The Leveling Guide adds options of its own.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -117,7 +117,8 @@ function SR.UI:OpenInProfession(recipe)
 end
 
 -- crafts: suggested number of crafts (the guide step's), default 1.
-function SR.UI:ShowRecipeMenu(recipe, owner, crafts)
+-- extra: more options for the page's own menu, { label, onPick }, or nil.
+function SR.UI:ShowRecipeMenu(recipe, owner, crafts, extra)
 	if not recipe then
 		return
 	end
@@ -137,8 +138,13 @@ function SR.UI:ShowRecipeMenu(recipe, owner, crafts)
 		options[#options + 1] = { label = L["Where to farm the materials..."], action = "farm" }
 	end
 	options[#options + 1] = { label = L["Where to get it"], action = "sources" }
+	for _, option in ipairs(extra or {}) do
+		options[#options + 1] = option
+	end
 	SR.Game.ShowMenu(owner, recipe.name or L["Recipe"], options, function(option)
-		if option.action == "track" then
+		if option.onPick then
+			option.onPick()
+		elseif option.action == "track" then
 			SR.Recipes:SetTracked(recipe, not tracked)
 		elseif option.action == "favorite" then
 			SR.Recipes:SetFavorite(recipe, not favorite)

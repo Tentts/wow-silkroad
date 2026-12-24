@@ -32,7 +32,7 @@ paste this:
 - **All Professions:** Browse over **2,100 recipes across all professions**, with material costs, selling prices and calculated profits.
 - **Crafting Profitability:** Compare Auction House and vendor prices after fees, and see what a craft costs when you make every intermediate material yourself.
 - **Recipe Sources:** Find the trainers, vendors, drops, quests and containers recipes come from, with a zone map and waypoints.
-- **Dynamic Leveling Guides:** Choose the cheapest route, the most profitable one or a fixed guide, with a shopping list, training reminders and specializations.
+- **Dynamic Leveling Guides:** Choose the cheapest route, the most profitable one or a fixed guide, with a shopping list, training reminders and specializations. Keep your route when prices change, or swap any step for another recipe.
 - **Gathering Guides:** Level Mining, Herbalism, Skinning and Fishing with skill-based recommendations and zones.
 - **Professions Window:** See costs and profits right in the game's own professions window.
 

@@ -466,6 +466,31 @@ function Recipes:ForgetDroppedProfessions()
 			known[recipeID] = nil
 		end
 	end
+	self:ForgetDroppedRoutes()
+end
+
+-- Forgets the kept route and swaps of a profession the character dropped, even
+-- when it was learned again since: skill never goes down otherwise. Routes of
+-- professions never learned stay, since the guide plans those too.
+function Recipes:ForgetDroppedRoutes()
+	local mine, any = {}, false
+	for _, profession in ipairs(self:GetProfessions()) do
+		if profession.learned then
+			mine[profession.id], any = profession.rank or 0, true
+		end
+	end
+	if not any then
+		return -- the game may not have loaded them yet
+	end
+	local routes = SR.DB.char.guideRoutes
+	for skillLine, saved in pairs(routes) do
+		local rank = mine[skillLine]
+		if saved.skill and (not rank or rank < saved.skill) then
+			routes[skillLine] = nil
+		elseif rank then
+			saved.skill = rank
+		end
+	end
 end
 
 -- Drops saved materials older than the generated data, which has caught up.
@@ -503,6 +528,7 @@ function Recipes:OnEnable()
 	end
 	local readSpellbook = Util.Debounce(1, function()
 		self:ReadSpellbook()
+		self:ForgetDroppedRoutes()
 		SR:Fire("SKILL_CHANGED") -- profession skill may have gone up
 	end)
 	for _, event in ipairs(SR.Game.events.spellsChanged) do

@@ -4074,5 +4074,451 @@ end)()
 	market.auction, market.lastScan, M.bags = savedAuction, savedScan, savedBags
 end)()
 
+-- Keeping a route and swapping its recipes (a function of its own: see the 200 locals above).
+;(function()
+	local Planner, L = SR.Planner, SR.L
+	local settings = SR.DB.settings.guide
+	local savedSettings = { mode = settings.mode, availability = settings.availability, resale = settings.resale,
+		target = settings.target, profession = settings.profession }
+	local market = SR.DB:GetMarket()
+	local savedAuction, savedBags, savedMerchants = market.auction, M.bags, SR.DB.global.vendorPrices
+	local savedScan = market.lastScan
+	local savedSkill, savedColors = M.professions[1][3], SR.DB.global.recipeColors
+	SR.DB.char.guideRoutes = {}
+	M.bags, SR.DB.global.vendorPrices, SR.DB.global.recipeColors = {}, {}, {}
+
+	-- A price for everything the profession uses. factor: [itemID] = times dearer.
+	local function SetPrices(skillLine, factor)
+		market.auction = {}
+		for _, recipe in ipairs(SR.Recipes:GetRecipes(skillLine)) do
+			for _, reagent in ipairs(recipe.reagents) do
+				local id = reagent.itemID
+				market.auction[id] = { price = (100 + id % 7 * 10) * (factor and factor[id] or 1), quantity = 500, seen = time() }
+			end
+		end
+	end
+	local function Shape(plan)
+		local parts = {}
+		for _, step in ipairs(plan.steps) do
+			parts[#parts + 1] = ("%s:%d-%d"):format(step.gap and "gap" or step.recipe.id, step.from, step.to)
+		end
+		return table.concat(parts, " ")
+	end
+	local function At(plan, skill)
+		for _, step in ipairs(plan.steps) do
+			if skill >= step.from and skill < step.to then return step end
+		end
+	end
+	local function SetSkill(skill)
+		M.professions[1][3] = skill
+		M.FireEvent("SKILL_LINES_CHANGED")
+		M.RunTimers()
+	end
+	local function Show(skillLine)
+		guidePage.skillLine, settings.profession = skillLine, skillLine
+		guidePage:Refresh()
+	end
+	local function Keep(on)
+		guidePage.KeepCheck:SetChecked(on)
+		M.RunScript(guidePage.KeepCheck, "OnClick")
+	end
+	local function SetTarget(target)
+		guidePage.TargetInput:SetText(tostring(target))
+		M.RunScript(guidePage.TargetInput, "OnEnterPressed")
+	end
+	local function RowOf(step)
+		for _, frame in ipairs(guidePage.Steps.ScrollBox.__active) do
+			if frame.row.step == step then return frame end
+		end
+	end
+	local function StepMenu(step)
+		M.Click(RowOf(step), "RightButton")
+	end
+	local function MenuLabels()
+		local labels = {}
+		for _, item in ipairs(M.contextMenu.items) do
+			if item.kind == "button" then labels[#labels + 1] = item.text end
+		end
+		return labels
+	end
+	local function Has(list, label)
+		for _, other in ipairs(list) do
+			if other == label then return true end
+		end
+		return false
+	end
+	-- Picks the n-th alternative for the step at a skill, and returns it.
+	local function Swap(skill, index)
+		local step = At(guidePage.plan, skill)
+		local alternatives = Planner:Alternatives(guidePage.skillLine, step, guidePage.planOptions, guidePage.plan)
+		StepMenu(step)
+		M.PickContextMenu(L["Use another recipe..."])
+		local labels = MenuLabels()
+		check(#labels == #alternatives and #labels > 0 and #labels <= 3, "up to three alternatives")
+		M.PickContextMenu(index or 1)
+		return alternatives[index or 1], step, labels[index or 1]
+	end
+	local function Notice() return guidePage.RouteNotice:IsShown() and guidePage.RouteNotice:GetText() or "" end
+	local function Saved() return SR.DB.char.guideRoutes[guidePage.skillLine] end
+	-- What a reload does: only what the game saves survives.
+	local function Copy(value)
+		if type(value) ~= "table" then
+			check(type(value) ~= "function" and type(value) ~= "userdata", "saved data is plain")
+			return value
+		end
+		local copy = {}
+		for key, inner in pairs(value) do copy[key] = Copy(inner) end
+		return copy
+	end
+	local function Reload()
+		SR.DB.char.guideRoutes = Copy(SR.DB.char.guideRoutes)
+		SilkRoadCharDB = SR.DB.char
+		SR.DB:OnInitialize()
+		settings = SR.DB.settings.guide
+		SR.Recipes:ForgetDroppedProfessions()
+		guidePage:Refresh()
+	end
+	-- Prices that make the first step's recipe a bad choice.
+	local function Spoil(skillLine, plan)
+		local factor = {}
+		for _, reagent in ipairs(plan.steps[1].recipe.reagents) do factor[reagent.itemID] = 50 end
+		SetPrices(skillLine, factor)
+	end
+
+	SR.UI:Show()
+	SR.UI:SelectPage("guide")
+	settings.availability, settings.resale, settings.target = "trainer", "none", 150
+	SetSkill(75)
+
+	for _, mode in ipairs(Planner.MODES) do
+		step("kept route: " .. mode)
+		SR.DB.char.guideRoutes = {}
+		settings.mode = mode
+		SetPrices(197)
+		Show(197)
+		check(not guidePage.KeepCheck:GetChecked() and Notice() == "", "nothing kept at first")
+		local before = guidePage.plan
+		local shape, cost = Shape(before), before.totalCost
+		Keep(true)
+		check(Shape(guidePage.plan) == shape and guidePage.plan.totalCost == cost, "keeping changes nothing")
+		check(guidePage.plan.saving == nil and Notice() == "", "and there's nothing to save yet")
+		check(#Saved().kept > 0 and Saved().basis.mode == mode and Saved().kept[1].price == nil, "saved with its choices, no prices")
+		Spoil(197, before)
+		guidePage:Refresh()
+		check(Shape(guidePage.plan) == shape, "new prices don't change the recipes")
+		check(guidePage.plan.totalCost > cost and Planner.current == guidePage.plan, "but they do change the cost")
+		local new = Planner:Plan(197, { from = 75, to = 150, mode = mode, availability = "trainer", resale = guidePage:Resale() })
+		if mode ~= "static" then
+			check(Shape(new) ~= shape, "where a new route would be another one")
+			check(math.abs(guidePage.plan.saving - (guidePage.plan.totalCost + guidePage.plan.learningCost - new.totalCost - new.learningCost)) < 1,
+				"it says what that would save")
+			check(Notice():find(L["A new route would save about %s."]:sub(1, 12), 1, true), "in one line")
+			-- Materials already in the bags cost nothing more.
+			M.bags = {}
+			for _, item in ipairs(guidePage.plan.shopping) do M.bags[item.itemID] = item.need end
+			guidePage:Refresh()
+			check(Shape(guidePage.plan) == shape, "bags don't change the route")
+			if mode == "cheapest" then
+				check(guidePage.plan.saving == nil and Notice() == "", "with everything bought, a new route saves nothing")
+			end
+			M.bags = {}
+		end
+
+		-- Skill goes up inside the first step.
+		local first = At(guidePage.plan, 75)
+		local crafts, rest = first.crafts, Shape(guidePage.plan):match("%-%d+ (.*)$")
+		check(first.to > 76, "the first step has room")
+		local atStart = Copy(SR.DB.char.guideRoutes)
+		SetSkill(first.to - 1)
+		check(guidePage.plan.steps[1].recipe == first.recipe and guidePage.plan.steps[1].crafts < crafts, "a skill-up leaves fewer crafts")
+		check(Shape(guidePage.plan):match("%-%d+ (.*)$") == rest, "and the later steps alone")
+		SetSkill(first.to + 1)
+		check(Shape(guidePage.plan):match("%-%d+ (.*)$") == rest:match("%-%d+ (.*)$") and #guidePage.plan.changes == 0,
+			"points already passed aren't a problem")
+		SetSkill(75) -- skill only goes down by dropping the profession, so put the route back
+		SR.DB.char.guideRoutes = atStart
+		guidePage:Refresh()
+		check(Shape(guidePage.plan) == shape, "still the same route")
+
+		-- Target.
+		local kept = Copy(Saved().kept)
+		SetTarget(170)
+		check(Shape(guidePage.plan):find(kept[1].recipeID .. ":75-", 1, true) == 1 and guidePage.plan.to == 170, "a higher target keeps the steps")
+		for skill = 75, 149 do
+			local a, b = At(guidePage.plan, skill), At(before, skill)
+			if a.recipe ~= b.recipe then check(false, "same recipe at " .. skill) end
+		end
+		local longer = Shape(guidePage.plan)
+		SetPrices(197)
+		guidePage:Refresh()
+		check(Shape(guidePage.plan) == longer, "and the new points are kept too")
+		SetTarget(100)
+		check(guidePage.plan.to == 100 and guidePage.plan.steps[#guidePage.plan.steps].to == 100, "a lower target cuts it")
+		check(At(guidePage.plan, 99).recipe == At(before, 99).recipe, "with the same recipes")
+		SetTarget(150)
+
+		-- Reload.
+		Reload()
+		check(guidePage.KeepCheck:GetChecked() and Shape(guidePage.plan) == shape, "kept after a reload")
+
+		step("swaps: " .. mode)
+		local chosen, swappedStep, label = Swap(75)
+		check(label:find(chosen.recipe.name, 1, true) == 1 and label:find(SR.Util.FormatMoney(math.abs(chosen.difference)), 1, true),
+			"with its cost and the difference")
+		local swapped = guidePage.plan.steps[1]
+		check(swapped.recipe == chosen.recipe and swapped.swap and swapped.to == chosen.to and swapped.crafts == chosen.crafts, "the step uses it")
+		check(RowOf(swapped).row.nameText:find(L["(swapped)"], 1, true), "with a mark")
+		check(guidePage.UndoSwapsButton:IsShown() and guidePage.KeepCheck:GetChecked(), "undo all is offered, and the route is still kept")
+		check(At(guidePage.plan, 149).recipe == At(before, 149).recipe, "the other steps stay")
+		StepMenu(swapped)
+		check(Has(MenuLabels(), L["Back to the suggested recipe"]), "its menu can go back")
+		M.PickContextMenu(L["Back to the suggested recipe"])
+		check(Shape(guidePage.plan) == shape and not guidePage.UndoSwapsButton:IsShown(), "and does")
+		StepMenu(guidePage.plan.steps[1])
+		check(not Has(MenuLabels(), L["Back to the suggested recipe"]), "a step that isn't swapped can't")
+
+		-- Keeping a route with a swap keeps the suggested recipe under it.
+		Keep(false)
+		check(Saved().kept == nil and Saved().basis == nil, "unticking forgets the route")
+		local free = Shape(guidePage.plan)
+		Swap(75)
+		check(guidePage.plan.steps[1].swap and not guidePage.KeepCheck:GetChecked(), "swaps work without keeping")
+		local withSwap = Shape(guidePage.plan)
+		Keep(true)
+		check(Shape(guidePage.plan) == withSwap, "keeping it changes nothing")
+		Reload()
+		check(Shape(guidePage.plan) == withSwap and guidePage.plan.steps[1].swap, "a swap survives a reload")
+		M.Click(guidePage.UndoSwapsButton)
+		check(At(guidePage.plan, 75).recipe == swappedStep.recipe and Saved().swaps == nil, "undoing gives back the suggested recipe")
+		check(Shape(guidePage.plan) == free, "and the whole route")
+		Keep(false)
+	end
+
+	step("swaps: overlapping and grey part-way")
+	SR.DB.char.guideRoutes = {}
+	settings.mode = "cheapest"
+	SetPrices(197)
+	local list = Planner.AddSwap(nil, { recipeID = 1, from = 80, to = 100 })
+	list = Planner.AddSwap(list, { recipeID = 2, from = 90, to = 95 })
+	local text = {}
+	for _, swap in ipairs(list) do text[#text + 1] = ("%d:%d-%d"):format(swap.recipeID, swap.from, swap.to) end
+	check(table.concat(text, " ") == "1:80-90 2:90-95 1:95-100", "a new swap replaces only what it covers")
+	list = Planner.AddSwap(list, { recipeID = 3, from = 70, to = 100 })
+	check(#list == 1 and list[1].recipeID == 3, "all of it, when it covers everything")
+
+	-- A long step, and a recipe that turns grey inside it.
+	Show(197)
+	local fake = { gap = false, from = 75, to = 150, recipe = guidePage.plan.steps[1].recipe, crafts = 75, candidate = guidePage.plan.steps[1].candidate }
+	local short
+	for _, alternative in ipairs(Planner:Alternatives(197, fake, guidePage.planOptions, guidePage.plan)) do
+		if alternative.to < 150 then short = alternative end
+	end
+	check(short ~= nil, "an alternative covers part of the step")
+	local _, gray = SR.Recipes:GetSkillLevels(short.recipe)
+	check(short.to == gray, "up to the skill where it turns grey")
+	guidePage:ShowAlternatives(fake, guidePage.frame or guidePage.Steps)
+	local said = false
+	for _, label in ipairs(MenuLabels()) do said = said or label:find(L["up to %d"]:format(short.to), 1, true) ~= nil end
+	check(said, "and the menu says so")
+	guidePage:SetSwaps({ { recipeID = short.recipe.id, from = 75, to = 150 } })
+	check(At(guidePage.plan, gray - 1).recipe == short.recipe and At(guidePage.plan, gray).recipe ~= short.recipe and guidePage.plan.gaps == 0,
+		"the planner fills the rest")
+	check(guidePage.plan.changes[1].from == gray and guidePage.plan.changes[1].to == 150
+		and Notice():find(short.recipe.name, 1, true), "a choice that can't be used is reported")
+
+	step("kept route: a recipe that's gone")
+	guidePage:SetSwaps(nil)
+	Keep(true)
+	local real = At(guidePage.plan, 75).recipe
+	Saved().kept[1].recipeID = 99999999
+	guidePage:Refresh()
+	check(At(guidePage.plan, 75).recipe == real and guidePage.plan.gaps == 0, "its points are planned again")
+	check(guidePage.plan.changes[1].recipeID == 99999999 and Notice():find("99999999", 1, true), "and the page says which")
+	check(RowOf(guidePage.plan.steps[1]) ~= nil, "the page still shows the steps")
+	Saved().kept[1].recipeID = real.id
+	guidePage:SetSwaps({ { recipeID = 99999998, from = 75, to = 80 } })
+	check(At(guidePage.plan, 75).recipe == real and guidePage.plan.changes[1].swap, "a broken swap leaves the kept step")
+	M.Click(guidePage.UndoSwapsButton)
+	check(Notice() == "", "and Undo all swaps clears it")
+
+	step("kept route: a recipe scroll that sold out")
+	settings.availability = "drop"
+	Keep(false)
+	local scroll
+	for _, candidate in ipairs((Planner:Candidates(197, { availability = "drop" }))) do
+		if candidate.learnKind == "drop" and Planner.SkillUpChance(candidate.recipe, 100) > 0 and candidate.recipe.learn <= 100 then scroll = candidate.recipe end
+	end
+	check(scroll ~= nil, "a dropped recipe usable at 100")
+	guidePage:SetSwaps({ { recipeID = scroll.id, from = 100, to = 101 } })
+	settings.availability = "trainer"
+	guidePage:Refresh()
+	check(At(guidePage.plan, 100).recipe == scroll and #guidePage.plan.changes == 0, "a choice doesn't depend on the availability")
+	guidePage:SetSwaps(nil)
+
+	step("kept route: changing how it's planned asks first")
+	Keep(true)
+	local kept = Shape(guidePage.plan)
+	M.lastPopup = nil
+	M.PickDropdown(guidePage.ModeDropdown, 3)
+	check(M.lastPopup and M.lastPopup.text == L.GUIDE_KEEP_CHANGE_CONFIRM, "asks")
+	check(settings.mode == "cheapest" and guidePage:Option("mode") == "cheapest" and Shape(guidePage.plan) == kept, "nothing changes until then, nor after No")
+	for _, dropdown in ipairs({ "AvailabilityDropdown", "ResaleDropdown" }) do
+		M.lastPopup = nil
+		M.PickDropdown(guidePage[dropdown], 3)
+		check(M.lastPopup and settings.availability == "trainer" and settings.resale == "none", dropdown .. " asks too")
+	end
+	M.lastPopup = nil
+	M.PickDropdown(guidePage.ModeDropdown, 1)
+	check(M.lastPopup == nil, "not for the same choice")
+	M.PickDropdown(guidePage.ModeDropdown, 3)
+	M.AcceptPopup()
+	check(settings.mode == "static" and guidePage.plan.mode == "static" and Saved().basis.mode == "static" and guidePage.KeepCheck:GetChecked(),
+		"Yes makes a new route, and keeps that one")
+	local static = Shape(guidePage.plan)
+	settings.mode, settings.availability = "profitable", "known" -- changed for another profession or character
+	guidePage:Refresh()
+	check(Shape(guidePage.plan) == static and guidePage.plan.mode == "static" and not guidePage.AvailabilityDropdown:IsShown(),
+		"a kept route goes on with what it was planned with")
+	M.PickDropdown(guidePage.ModeDropdown, 1)
+	M.AcceptPopup()
+	check(settings.mode == "cheapest" and settings.availability == "trainer", "and changing one choice keeps the others as shown")
+	check(#guidePage.plan.changes == 0 and Saved().basis.mode == "cheapest", "for the new route")
+
+	-- Specialization, and each profession on its own.
+	SetPrices(165)
+	Show(165)
+	check(not guidePage.KeepCheck:GetChecked(), "another profession isn't kept")
+	Keep(true)
+	M.lastPopup = nil
+	M.PickDropdown(guidePage.SpecDropdown, 4)
+	check(M.lastPopup and SR.DB.char.specializations[165] == nil, "the specialization asks too")
+	Show(197)
+	M.AcceptPopup()
+	check(SR.DB.char.specializations[165] == nil and guidePage.KeepCheck:GetChecked(), "an answer after changing profession does nothing")
+	Show(165)
+	M.PickDropdown(guidePage.SpecDropdown, 4)
+	M.AcceptPopup()
+	check(SR.DB.char.specializations[165] == "tribal" and Saved().basis.specialization == "tribal", "Yes changes it")
+	SR.DB.char.specializations[165] = nil
+	Show(393)
+	check(not guidePage.KeepCheck:IsShown() and not guidePage.RouteNotice:IsShown() and guidePage.GatherSteps:IsShown(), "gathering guides have nothing to keep")
+	Show(197)
+	check(guidePage.KeepCheck:IsShown() and guidePage.Steps:IsShown(), "back to Tailoring")
+
+	step("kept route: a static route uses what earlier steps make")
+	SR.DB.char.guideRoutes = {}
+	settings.mode, settings.target = "static", 55
+	local function Needs(plan)
+		local needs = {}
+		for _, item in ipairs(plan.shopping) do needs[#needs + 1] = item.itemID .. "x" .. item.need end
+		table.sort(needs)
+		return table.concat(needs, ",")
+	end
+	local options = { from = 1, to = 55, mode = "static" }
+	local plain = Planner:Plan(197, options)
+	options.fixed = Planner:RouteToKeep(197, plain, nil, options)
+	local again = Planner:Plan(197, options)
+	check(Shape(again) == Shape(plain) and Needs(again) == Needs(plain), "bolts from the first step still feed the second")
+	for _, skillLine in ipairs({ 171, 164, 185, 333, 202, 129, 165, 197 }) do
+		for _, from in ipairs({ 1, 172, 194, 229 }) do
+			local opts = { from = from, to = 300, mode = "static" }
+			local route = Planner:Plan(skillLine, opts)
+			opts.fixed = Planner:RouteToKeep(skillLine, route, nil, opts)
+			local same = Planner:Plan(skillLine, opts)
+			check(Shape(same) == Shape(route) and Needs(same) == Needs(route), "kept as it is: " .. skillLine .. " from " .. from)
+			check(Planner:RouteToKeep(skillLine, same, opts.fixed, opts) == opts.fixed, "with nothing to add")
+		end
+	end
+
+	step("kept route: the recipe a static step offers, and when a new route is worth it")
+	-- 280-300 offers Runecloth Shoulders (18449) or the Wizardweave Turban (18450).
+	SetPrices(197)
+	local opts = { from = 280, to = 300, mode = "static", resale = "none" }
+	local offered = Planner:Plan(197, opts)
+	local keptID = offered.steps[1].recipe.id
+	opts.fixed = Planner:RouteToKeep(197, offered, nil, opts)
+	local own = {} -- the materials only the kept recipe needs
+	for _, reagent in ipairs(offered.steps[1].recipe.reagents) do own[reagent.itemID] = true end
+	for _, reagent in ipairs(SR.Recipes:GetRecipe(keptID == 18449 and 18450 or 18449).reagents) do own[reagent.itemID] = nil end
+	local ownID = next(own)
+	check(ownID ~= nil, "they need different materials")
+	local quiet, told = 0, 0
+	for factor = 1, 60 do
+		SetPrices(197, { [ownID] = factor / 2 })
+		local plan = Planner:Plan(197, opts)
+		check(plan.steps[1].recipe.id == keptID and plan.steps[1].crafts == offered.steps[1].crafts, "the kept one stays, with the route's crafts")
+		opts.fixed, kept = nil, opts.fixed
+		local new = Planner:Plan(197, opts)
+		opts.fixed = kept
+		local saving = plan.totalCost - new.totalCost
+		if saving > 0 and saving < 0.1 * plan.totalCost then
+			quiet = quiet + 1
+			check(plan.saving == nil, "saving under 10% isn't worth a line")
+		elseif saving > 0 then
+			told = told + 1
+			check(plan.saving and math.abs(plan.saving - saving) < 1, "10% or more is")
+		end
+	end
+	check(quiet > 0 and told > 0, "both cases seen")
+
+	step("kept route: few on sale still warns")
+	settings.mode, settings.target = "cheapest", 150
+	SetPrices(197)
+	SetSkill(75)
+	Show(197)
+	Keep(true)
+	Spoil(197, guidePage.plan)
+	market.lastScan = time()
+	for _, entry in pairs(market.auction) do entry.quantity = 1 end
+	guidePage:Refresh()
+	local warned = 0
+	for _, row in ipairs(guidePage.Shopping.rows) do
+		if row.supplyWarning then warned = warned + 1 end
+	end
+	check(warned > 0, "on the kept route's shopping list")
+
+	step("kept route: dropping the profession, and wiping")
+	settings.mode, settings.target = "cheapest", 150
+	SetPrices(197)
+	SetSkill(75)
+	Show(197)
+	Keep(true)
+	Show(171) -- not learned: planned from 1
+	Keep(true)
+	local tailoring = M.professions[1]
+	M.professions[1] = nil
+	M.FireEvent("SKILL_LINES_CHANGED")
+	M.RunTimers()
+	check(SR.DB.char.guideRoutes[197] == nil, "dropping the profession forgets its route")
+	check(SR.DB.char.guideRoutes[171] and SR.DB.char.guideRoutes[171].kept, "not the ones of professions never learned")
+	M.professions[1] = tailoring
+	SetSkill(75)
+	Show(197)
+	check(not guidePage.KeepCheck:GetChecked(), "learned again: a clean start")
+	Keep(true)
+	Swap(75)
+	M.professions[1][3] = 1 -- dropped and learned again between two sessions
+	SR.Recipes:ForgetDroppedProfessions()
+	check(SR.DB.char.guideRoutes[197] == nil, "noticed by the lower skill, too")
+	SetSkill(75)
+	Show(197)
+	Keep(true)
+	local professions = M.professions
+	M.professions = {}
+	SR.Recipes:ForgetDroppedProfessions()
+	M.professions = professions
+	check(SR.DB.char.guideRoutes[197] ~= nil, "professions not loaded yet forget nothing")
+	SR.DB:WipeAuctionData()
+	check(SR.DB.char.guideRoutes[197] ~= nil, "wiping auction prices keeps the route")
+	SR.DB:WipeMarketData()
+	check(next(SR.DB.char.guideRoutes) == nil, "wiping all the market data forgets it")
+
+	SR.DB.global.vendorPrices, SR.DB.global.recipeColors, M.bags = savedMerchants, savedColors, savedBags
+	SR.DB:GetMarket().auction, SR.DB:GetMarket().lastScan = savedAuction, savedScan
+	for _, key in ipairs({ "mode", "availability", "resale", "target", "profession" }) do settings[key] = savedSettings[key] end
+	SetSkill(savedSkill)
+	Show(197)
+end)()
+
 M.RunTimers()
 return checks

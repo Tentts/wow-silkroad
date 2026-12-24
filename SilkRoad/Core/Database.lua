@@ -62,6 +62,16 @@
 	  specializations [skillLineID] = key of the specialization chosen on the
 	                 Leveling Guide (SR.ContentData.specializations), or "none";
 	                 unset = the one the character knows (Recipes:GetSpecialization)
+	  guideRoutes    [skillLineID] = {   choices made on the Leveling Guide (never prices)
+	                   kept  = { { recipeID, from, to }, ... } | nil, the steps of the
+	                     route being kept: a recipe for a range of skill (named fields)
+	                   basis = { mode, availability, resale, specialization } | nil, what
+	                     the kept route was planned with (specialization: a key or "none")
+	                   swaps = { { recipeID, from, to }, ... } | nil, recipes picked instead
+	                     of the suggested ones; they never overlap
+	                   skill = highest skill seen, to notice a profession that was
+	                     dropped and learned again (Recipes:ForgetDroppedRoutes)
+	                 }
 	  upgradeProfiles [score source id] = key of the profile gear is rated with
 ]]
 local _, SR = ...
@@ -135,6 +145,7 @@ DB.CHARACTER_DEFAULTS = {
 	knownRecipes = {},
 	scannedProfessions = {},
 	specializations = {},
+	guideRoutes = {},
 	upgradeProfiles = {},
 }
 
@@ -311,8 +322,10 @@ function DB:WipeMerchantData()
 	SR:Fire("PRICES_UPDATED")
 end
 
--- Both of the above.
+-- Both of the above, and what this character chose on the Leveling Guide from
+-- those prices (kept routes and swaps).
 function DB:WipeMarketData()
+	Clear(self.char.guideRoutes)
 	self:WipeAuctionData()
 	self:WipeMerchantData()
 end

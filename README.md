@@ -104,6 +104,7 @@ right now, using the scores of Poise, Pawn or Zygor.
   - **Where to farm the materials...**: pick a reagent or raw material to see
     [where to farm it](#where-to-farm-it).
   - **Where to get it**: every source of the recipe.
+  - **Use another recipe...** (Leveling Guide only): [swap the step's recipe](#leveling-guide).
 
 ### Where to farm it
 
@@ -201,6 +202,14 @@ How the planner works:
   + vendor, + auction house, + drops. Recipes to learn are marked; click to see where to get them.
 - **Progress tracking**: the current step is highlighted and the plan **re-calculates** when
   your skill goes up, prices change or you learn a recipe.
+- **Keep this route**: tick it once you've bought materials, and the recipes stay the same when
+  prices move. Prices, crafts left and the shopping list still update. A line tells you when a
+  new route would save at least 10%. Changing the mode, recipes to use, resale or
+  specialization asks first, since that replaces the route.
+- **Use another recipe...**: right-click a step you don't like to pick from up to three other
+  recipes, each with its cost and the difference. One that turns grey before the step ends says
+  how far it goes, and the plan fills the rest. Go back to the suggested recipe from the same
+  menu, or use **Undo all swaps**. Kept routes and swaps are saved per character and profession.
 - A **shopping list** with what you need, what's already in your bags and bank, and the
   cheapest source for the rest.
 - **Training reminders**: rows marking when to train Journeyman (at 75), Expert (150) and
@@ -292,7 +301,8 @@ How the planner works:
 - An **Overview** page with your professions, the last scan and the price sources in use.
 - Movable, resizable and scalable window that closes with **Escape**.
 - **Settings** in four tabs (General, Prices, Upgrades, Data), including wiping auction prices,
-  merchant prices or both, and a settings reset.
+  merchant prices or both (which also clears this character's kept routes and swaps), and a
+  settings reset.
 - An **About** page with the version, links to SilkRoad on GitHub and CurseForge, and where
   to report problems or suggest ideas (click a link, then Ctrl+C to copy it).
 

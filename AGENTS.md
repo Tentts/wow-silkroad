@@ -28,7 +28,7 @@ Pages in the SilkRoad window, in sidebar order:
 |---|---|---|
 | Overview | `Modules/Overview.lua` | Dashboard |
 | Recipes | `Modules/Recipes.lua` | Every recipe of every profession: sources, Cost, Raw cost, prices, profits, Sell to; Known only filter; favorites starred; right-click menu |
-| Leveling Guide | `Modules/Guide.lua` | Crafting planner with three modes (Cheapest, Profitable, Static guide), gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), shopping list |
+| Leveling Guide | `Modules/Guide.lua` | Crafting planner with three modes (Cheapest, Profitable, Static guide), gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), keeping the route and swapping steps, shopping list |
 | Upgrades | `Modules/Upgrades.lua` | Gear better than what's worn, for a type and slot picked in the auction house's menu; filters by level, source and name; only with an addon that scores gear |
 | Buy Lists | `Modules/BuyLists.lua` | Create, rename, copy and delete buy lists and their items (managing only, no buying); item name suggestions |
 | Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions, and how many were on sale) and recent lookups |
@@ -69,7 +69,8 @@ professions window (`SR.UI:OpenInProfession`, `SR.Game.OpenRecipe`) and closes S
 The recipe right-click menu (`UI/RecipeMenu.lua`), shared by Recipes and Leveling Guide:
 Track in objectives / Stop tracking, Add to / Remove from favorites, Add to a buy list...,
 Add raw materials to a buy list... (only when something can be crafted), Where to farm the
-materials... (a reagent or raw material), Where to get it.
+materials... (a reagent or raw material), Where to get it. The Leveling Guide adds its own
+through `ShowRecipeMenu`'s `extra`: Use another recipe..., Back to the suggested recipe.
 Adding to a buy list adds every reagent; a notice (`Widgets.Notice`) lists the ones a
 merchant was seen selling.
 
@@ -248,6 +249,15 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   Recipes needing a specialization (`recipe.requires`, its spell) only count with that
   specialization (`Recipes:GetSpecialization(skillLine)`: the Guide's choice, else the one
   the character knows; `Recipes:SpecializationAllows`).
+- **Kept routes and swaps:** the Guide page saves them in `SilkRoadCharDB.guideRoutes` (choices
+  only, never prices) and passes them to `Planner:Plan` as `options.fixed` and `options.swaps`; the
+  planner never reads saved data. At each skill point a swap goes first, then a kept step, then the
+  best recipe. Both hold whatever the availability; points where one can't be used are planned
+  again and listed in `plan.changes`. `plan.saving` is what a new route would save of what's left
+  to pay. While a route is kept its `basis` stands in for the settings: read them with
+  `Page:Option`, `Page:Resale` and `Page:Specialization`, never `settings.guide` directly.
+  `Planner:Alternatives` offers the swaps, `Planner:RouteToKeep` makes the list to save, and
+  `Recipes:ForgetDroppedRoutes` clears a profession that was dropped.
 - **Items:** `Util.GetItemDisplay(itemID)` for name, icon and quality (it asks the client
   for uncached items). Only react to `GET_ITEM_INFO_RECEIVED` for items requested through
   `Util.RequestItem`, because the client sends thousands of these.
@@ -257,7 +267,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   (merchant prices = items sold by vendors), `recipes` (live recipes missing from the
   data), `recipeReagents` (materials that differ from the data's), `buyLists`, `favoriteRecipes`,
   `recipeColors`, `recentLookups`. Per character
-  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`, `upgradeProfiles`. Migrations of old saved data go
+  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`, `guideRoutes`, `upgradeProfiles`. Migrations of old saved data go
   in `DB:OnInitialize` (see the tooltip-setting and realm-market examples).
 
 ## Pitfalls (learned the hard way)
@@ -308,6 +318,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `SkillLineAbility` and `SpellEquippedItems` on wago.tools before changing `Data/Forever/GearRules.lua`.
 - **200 locals:** `tests/scenario.lua` is at Lua's limit of local variables for one function; new
   steps go in a `do ... end` block or, when long, in a function of their own.
+- **Settings tables get replaced:** `DB:ResetSettings` makes new sub-tables, so a control that kept
+  `local settings = SR.DB.settings.guide` writes to a dead one until a reload. Look it up inside
+  each function (`Modules/Recipes.lua` still keeps one).
 - **Local tables in tests:** `local market = SR.DB:GetMarket()` captured early goes stale
   after a data wipe replaces the table; fetch it again inside each test step.
 - **Writing Python edit scripts in bash heredocs:** long heredocs with quotes can break the
@@ -325,7 +338,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 1,400 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 2,100 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
@@ -459,6 +472,7 @@ Done (released up to 0.9.5):
   profitable and static (wow-professions.com's order) modes, gathering guides,
   Forever training levels, ranks needing books, quests or specific trainers,
   specialization selector
+- keeping a levelling route and swapping its steps (not released yet)
 - buy lists with auction house buying, item name suggestions, raw-material lists
 - prices panel in Blizzard's professions window
 - full-bags helper (optional)
@@ -473,7 +487,9 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: the few on sale mark (how often it shows on a normal shopping list, whether
+Not yet verified in game: keeping a route and swapping steps (whether the checkbox row and the
+line under it fit at the smallest width, in Spanish too; the menu's labels; a kept route through a
+scan, skill-ups and a reload), the few on sale mark (how often it shows on a normal shopping list, whether
 long prices still fit their columns with it), average prices (how long reading the offers takes, whether it ever gets in
 the way of searching or buying, whether the averages match a count by hand), the sources window's zone map (tiles, overlays and dot positions,
 subzone names of camps), where to farm's node yields, leather and cloth levels and the

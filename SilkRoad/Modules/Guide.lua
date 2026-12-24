@@ -4,6 +4,10 @@
 	and recipe availability, or a static crafting order), with the current
 	step highlighted and a shopping list.
 	The plan is redone whenever skill, prices, known recipes or bags change.
+	"Keep this route" holds its recipes through that (prices, crafts left and
+	the shopping list still update), and a step's menu swaps its recipe for
+	another. Both are saved per character and profession, in
+	SilkRoadCharDB.guideRoutes.
 ]]
 local _, SR = ...
 local L = SR.L
@@ -18,7 +22,7 @@ local Page = SR.UI:RegisterPage({
 	icon = "Interface\\Icons\\INV_Misc_Book_07",
 })
 
-local COLORS = { current = "ff40ff40", done = "ff808080", gap = "ffff4040", link = "ff66bbff", gain = "ff55ff55", train = "ffffd100" }
+local COLORS = { current = "ff40ff40", done = "ff808080", gap = "ffff4040", link = "ff66bbff", gain = "ff55ff55", train = "ffffd100", swap = "ffffa040" }
 local SHOPPING_HEIGHT = 160
 
 local MODE_LABELS = {
@@ -40,6 +44,10 @@ local RESALE_LABELS = {
 }
 local SOURCE_TAGS = { vendor = L["Vendor"], auction = L["AH"] }
 local RANK_NAMES = { Journeyman = L["Journeyman"], Expert = L["Expert"], Artisan = L["Artisan"] }
+
+-- What a kept route was planned with. While a route is kept these stand in for
+-- the settings, which other professions and characters share.
+local BASIS_SETTINGS = { "mode", "availability", "resale" }
 
 local function FormatNetCost(cost)
 	if cost == nil then
@@ -105,12 +113,15 @@ local function ShowStepTooltip(rowFrame, row)
 	GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 	if step.gap then
 		GameTooltip:SetText(L["No recipe for these points"], 1, 0.25, 0.25)
-		GameTooltip:AddLine(SR.DB.settings.guide.mode == "static" and L.GUIDE_STATIC_GAP_HINT or L.GUIDE_GAP_HINT, 1, 0.82, 0, true)
+		GameTooltip:AddLine(Page:Option("mode") == "static" and L.GUIDE_STATIC_GAP_HINT or L.GUIDE_GAP_HINT, 1, 0.82, 0, true)
 		GameTooltip:Show()
 		return
 	end
 	GameTooltip:SetText(step.recipe.name, 1, 1, 1)
 	GameTooltip:AddLine(L["Craft about %d times for skill %d to %d."]:format(step.crafts, step.from, step.to), 1, 0.82, 0)
+	if step.swap then
+		GameTooltip:AddLine(L["You chose this recipe instead of the suggested one."], 1, 0.63, 0.25, true)
+	end
 	for _, intermediate in ipairs(step.intermediates or {}) do
 		GameTooltip:AddLine(L["First craft %d x %s (cheaper than buying)."]:format(intermediate.crafts, intermediate.recipe.name),
 			0.4, 0.75, 1, true)
@@ -137,7 +148,7 @@ local function ShowStepTooltip(rowFrame, row)
 	if SR.Recipes:IsKnown(step.recipe) then
 		GameTooltip:AddLine(L["Shift-click to open it in the professions window."], 0.4, 0.75, 1)
 	end
-	GameTooltip:AddLine(L["Right-click to track it in the objectives."], 0.4, 0.75, 1)
+	GameTooltip:AddLine(L["Right-click to track it, use another recipe and more."], 0.4, 0.75, 1)
 	GameTooltip:Show()
 end
 
@@ -149,8 +160,6 @@ local function AddTitle(dropdown, text)
 end
 
 function Page:OnCreate(frame)
-	local settings = SR.DB.settings.guide
-
 	self.ProfessionDropdown = Widgets.CreateDropdown(frame, 180, function()
 		local options = {}
 		for _, profession in ipairs(SR.Recipes:GetProfessions()) do
@@ -163,6 +172,7 @@ function Page:OnCreate(frame)
 		return self.skillLine
 	end, function(value)
 		self.skillLine = value
+		local settings = SR.DB.settings.guide -- not kept: resetting the settings replaces the table
 		settings.profession = value
 		settings.target = nil
 		self:Refresh()
@@ -175,10 +185,9 @@ function Page:OnCreate(frame)
 		modeOptions[#modeOptions + 1] = { value = mode, label = MODE_LABELS[mode] }
 	end
 	self.ModeDropdown = Widgets.CreateDropdown(frame, 130, modeOptions, function()
-		return settings.mode
+		return self:Option("mode")
 	end, function(value)
-		settings.mode = value
-		self:Refresh()
+		self:ChangeOption("mode", value)
 	end)
 	self.ModeDropdown:SetPoint("LEFT", self.ProfessionDropdown, "RIGHT", 10, 0)
 	Widgets.AttachTooltip(self.ModeDropdown, L["Leveling mode"], L.GUIDE_MODE_TOOLTIP)
@@ -189,10 +198,9 @@ function Page:OnCreate(frame)
 		availabilityOptions[#availabilityOptions + 1] = { value = level, label = AVAILABILITY_LABELS[level] }
 	end
 	self.AvailabilityDropdown = Widgets.CreateDropdown(frame, 185, availabilityOptions, function()
-		return settings.availability
+		return self:Option("availability")
 	end, function(value)
-		settings.availability = value
-		self:Refresh()
+		self:ChangeOption("availability", value)
 	end)
 	self.AvailabilityDropdown:SetPoint("LEFT", self.ModeDropdown, "RIGHT", 10, 0)
 	AddTitle(self.AvailabilityDropdown, L["Recipes to use"])
@@ -204,8 +212,7 @@ function Page:OnCreate(frame)
 	self.ResaleDropdown = Widgets.CreateDropdown(frame, 230, resaleOptions, function()
 		return self:Resale()
 	end, function(value)
-		settings.resale = value
-		self:Refresh()
+		self:ChangeOption("resale", value)
 	end)
 	self.ResaleDropdown:SetPoint("LEFT", self.AvailabilityDropdown, "RIGHT", 10, 0)
 	AddTitle(self.ResaleDropdown, L["Resale"])
@@ -222,11 +229,10 @@ function Page:OnCreate(frame)
 		end
 		return options
 	end, function()
-		local spec = SR.Recipes:GetSpecialization(self.skillLine)
+		local spec = self:Specialization()
 		return spec and spec.key or "none"
 	end, function(value)
-		SR.Recipes:SetSpecialization(self.skillLine, value)
-		self:Refresh()
+		self:ChangeOption("specialization", value)
 	end)
 	-- On the second row: the first is full at the window's smallest width.
 	self.SpecDropdown:SetPoint("TOPRIGHT", 0, -44)
@@ -244,7 +250,7 @@ function Page:OnCreate(frame)
 	self.TargetInput = Widgets.CreateInput(frame, 44, function(text)
 		local value = tonumber(text)
 		if value then
-			settings.target = math.max(2, math.floor(value))
+			SR.DB.settings.guide.target = math.max(2, math.floor(value))
 		end
 		self:Refresh()
 	end)
@@ -258,8 +264,29 @@ function Page:OnCreate(frame)
 	self.Summary:SetJustifyH("LEFT")
 	self.Summary:SetWordWrap(false)
 
+	-- Third row: keeping the route, how it's going, and undoing swaps.
+	self.KeepCheck = Widgets.CreateCheckbox(frame, L["Keep this route"], L.GUIDE_KEEP_TOOLTIP, function()
+		return self:IsKept()
+	end, function(checked)
+		self:SetKept(checked)
+	end)
+	self.KeepCheck:SetPoint("TOPLEFT", self.SkillLabel, "BOTTOMLEFT", -4, -5)
+
+	self.UndoSwapsButton = Widgets.CreateButton(frame, L["Undo all swaps"], 170, function()
+		self:SetSwaps(nil)
+	end)
+	self.UndoSwapsButton:SetPoint("TOPRIGHT", self.SpecDropdown, "BOTTOMRIGHT", 0, -2)
+	Widgets.AttachTooltip(self.UndoSwapsButton, L["Undo all swaps"], L.GUIDE_UNDO_SWAPS_TOOLTIP)
+	self.UndoSwapsButton:Hide()
+
 	self.Status = Widgets.CreateLabel(frame, "", "GameFontHighlightSmall")
-	self.Status:SetPoint("TOPLEFT", self.SkillLabel, "BOTTOMLEFT", 0, -10)
+	self.Status:SetWordWrap(false)
+
+	-- About the kept route and swaps; a row of its own, only when needed.
+	self.RouteNotice = Widgets.CreateLabel(frame, "", "GameFontHighlightSmall")
+	self.RouteNotice:SetPoint("TOPLEFT", self.KeepCheck, "BOTTOMLEFT", 4, -2)
+	self.RouteNotice:SetSpacing(2)
+	self.RouteNotice:Hide()
 
 	-- Shopping list at the bottom.
 	self.Shopping = Widgets.CreateDataTable(frame, {
@@ -335,14 +362,13 @@ function Page:OnCreate(frame)
 				return
 			end
 			if mouseButton == "RightButton" then
-				SR.UI:ShowRecipeMenu(row.step.recipe, rowFrame, row.step.crafts)
+				SR.UI:ShowRecipeMenu(row.step.recipe, rowFrame, row.step.crafts, self:SwapMenuOptions(row.step, rowFrame))
 			elseif IsShiftKeyDown() then
 				SR.UI:OpenInProfession(row.step.recipe)
 			end
 		end,
 	})
-	self.Steps:SetPoint("TOPLEFT", self.Status, "BOTTOMLEFT", -2, -8)
-	self.Steps:SetPoint("BOTTOMRIGHT", self.Shopping, "TOPRIGHT", 0, 12)
+	self:SetRouteNotice("")
 
 	-- Gathering professions: what to gather at each skill, and where.
 	self.GatherSteps = Widgets.CreateDataTable(frame, {
@@ -378,7 +404,7 @@ function Page:OnCreate(frame)
 			end
 		end,
 	})
-	self.GatherSteps:SetPoint("TOPLEFT", self.Status, "BOTTOMLEFT", -2, -8)
+	self.GatherSteps:SetPoint("TOPLEFT", self.SkillLabel, "BOTTOMLEFT", -2, -30)
 	self.GatherSteps:SetPoint("BOTTOMRIGHT")
 	self.GatherSteps:Hide()
 
@@ -397,13 +423,219 @@ function Page:OnCreate(frame)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Kept routes and swaps (SilkRoadCharDB.guideRoutes)
+---------------------------------------------------------------------------
+
+-- What's saved for the profession shown, or nil. create: makes it if missing.
+function Page:SavedRoute(create)
+	local routes = SR.DB.char.guideRoutes
+	if create and self.skillLine and not routes[self.skillLine] then
+		routes[self.skillLine] = {}
+	end
+	return routes[self.skillLine]
+end
+
+function Page:IsKept()
+	local saved = self:SavedRoute()
+	return saved ~= nil and saved.kept ~= nil
+end
+
+-- "mode", "availability" or "resale": the kept route's, else the setting.
+function Page:Option(name)
+	local saved = self:SavedRoute()
+	return saved and saved.kept and saved.basis and saved.basis[name] or SR.DB.settings.guide[name]
+end
+
 -- Where results are sold. The profitable mode needs somewhere to sell them.
 function Page:Resale()
-	local settings = SR.DB.settings.guide
-	if settings.mode == "profitable" and settings.resale == "none" then
+	local resale = self:Option("resale")
+	if resale == "none" and self:Option("mode") == "profitable" then
 		return "best"
 	end
-	return settings.resale
+	return resale
+end
+
+-- The specialization to plan with: the kept route's, else the character's choice.
+function Page:Specialization()
+	local saved = self:SavedRoute()
+	local key = saved and saved.kept and saved.basis and saved.basis.specialization
+	if not key then
+		return SR.Recipes:GetSpecialization(self.skillLine)
+	end
+	for _, spec in ipairs(SR.Recipes:GetSpecializations(self.skillLine)) do
+		if spec.key == key then
+			return spec
+		end
+	end
+end
+
+-- Changes one of the choices a plan is made with. It replaces a kept route, so
+-- that asks first; the new route is kept instead.
+function Page:ChangeOption(name, value)
+	local skillLine = self.skillLine
+	local function Set()
+		if name == "specialization" then
+			SR.Recipes:SetSpecialization(skillLine, value)
+		else
+			SR.DB.settings.guide[name] = value
+		end
+	end
+	if not self:IsKept() then
+		Set()
+		self:Refresh()
+		return
+	end
+	local spec = self:Specialization()
+	local current = name == "specialization" and (spec and spec.key or "none")
+		or name == "resale" and self:Resale() or self:Option(name)
+	if value == current then
+		return
+	end
+	Widgets.Confirm(L.GUIDE_KEEP_CHANGE_CONFIRM, function()
+		if self.skillLine ~= skillLine or not self:IsKept() then
+			return -- another profession is shown by now
+		end
+		-- The other choices stay as they were shown.
+		for _, key in ipairs(BASIS_SETTINGS) do
+			SR.DB.settings.guide[key] = self:Option(key)
+		end
+		local own = SR.Recipes:GetSpecialization(skillLine)
+		if own ~= spec then
+			SR.Recipes:SetSpecialization(skillLine, spec and spec.key or "none")
+		end
+		Set()
+		self:SetKept(false)
+		self:SetKept(true)
+	end)
+	self:Refresh() -- the dropdown shows the choice that still holds
+end
+
+-- Keeps the route shown, or forgets it and plans again.
+function Page:SetKept(keep)
+	local saved = self:SavedRoute(true)
+	if keep and self.plan and self.planOptions then
+		local spec = self:Specialization()
+		local basis = { specialization = spec and spec.key or "none" }
+		for _, key in ipairs(BASIS_SETTINGS) do
+			basis[key] = SR.DB.settings.guide[key]
+		end
+		saved.kept = SR.Planner:RouteToKeep(self.skillLine, self.plan, nil, self.planOptions)
+		saved.basis = basis
+	else
+		saved.kept, saved.basis = nil, nil
+	end
+	self:Refresh()
+end
+
+function Page:SetSwaps(swaps)
+	self:SavedRoute(true).swaps = swaps and #swaps > 0 and swaps or nil
+	self:Refresh()
+end
+
+function Page:UndoSwap(swap)
+	local saved, left = self:SavedRoute(), {}
+	for _, other in ipairs(saved and saved.swaps or {}) do
+		if other.recipeID ~= swap.recipeID or other.from ~= swap.from or other.to ~= swap.to then
+			left[#left + 1] = other
+		end
+	end
+	self:SetSwaps(left)
+end
+
+-- "Linen Belt: 1g 20s (+45s), up to 118"
+local function AlternativeLabel(alternative, step)
+	local cost = alternative.cost
+	local text = cost == nil and L["no price"]
+		or cost < 0 and L["earns %s"]:format(Util.FormatMoney(-cost)) or Util.FormatMoney(cost)
+	local difference = alternative.difference
+	if difference then
+		local dearer = difference >= 0
+		text = ("%s (%s%s)"):format(text, Util.ColorText(dearer and "+" or "-", dearer and COLORS.gap or COLORS.gain),
+			Util.FormatMoney(math.abs(difference)))
+	end
+	text = ("%s: %s"):format(alternative.recipe.name, text)
+	if alternative.to < step.to then
+		text = text .. ", " .. L["up to %d"]:format(alternative.to)
+	end
+	return text
+end
+
+function Page:ShowAlternatives(step, owner)
+	local skillLine = self.skillLine
+	local alternatives = SR.Planner:Alternatives(skillLine, step, self.planOptions, self.plan)
+	if #alternatives == 0 then
+		SR:Print(L["No other recipe you allow gives points at skill %d."]:format(step.from))
+		return
+	end
+	local options = {}
+	for index, alternative in ipairs(alternatives) do
+		options[index] = { label = AlternativeLabel(alternative, step), alternative = alternative }
+	end
+	SR.Game.ShowMenu(owner, L["Use another recipe"], options, function(option)
+		if self.skillLine == skillLine then
+			local saved, chosen = self:SavedRoute(), option.alternative
+			self:SetSwaps(SR.Planner.AddSwap(saved and saved.swaps,
+				{ recipeID = chosen.recipe.id, from = chosen.from, to = chosen.to }))
+		end
+	end)
+end
+
+-- What a step's menu has besides the recipe's own options.
+function Page:SwapMenuOptions(step, owner)
+	local options = { { label = L["Use another recipe..."], onPick = function() self:ShowAlternatives(step, owner) end } }
+	if step.swap then
+		options[2] = { label = L["Back to the suggested recipe"], onPick = function() self:UndoSwap(step.swap) end }
+	end
+	return options
+end
+
+-- The notice under the plan's summary, which pushes the steps down.
+function Page:SetRouteNotice(text)
+	local shown = text ~= ""
+	self.RouteNotice:SetText(text)
+	self.RouteNotice:SetShown(shown)
+	self.Steps:ClearAllPoints()
+	if shown then
+		self.Steps:SetPoint("TOPLEFT", self.RouteNotice, "BOTTOMLEFT", -2, -6)
+	else
+		self.Steps:SetPoint("TOPLEFT", self.KeepCheck, "BOTTOMLEFT", 2, -4)
+	end
+	self.Steps:SetPoint("BOTTOMRIGHT", self.Shopping, "TOPRIGHT", 0, 12)
+end
+
+-- Choices that can't be used any more, and what a new route would save.
+local function RouteNoticeText(plan)
+	local lines = {}
+	for _, change in ipairs(plan.changes) do
+		local recipe = SR.Recipes:GetRecipe(change.recipeID)
+		local name = recipe and recipe.name or SR.Game.GetSpellName(change.recipeID) or ("#" .. change.recipeID)
+		local text = change.swap and L["Your swap to %s can't be used for skill %d to %d: planned again."]
+			or L["Your kept step %s can't be used for skill %d to %d: planned again."]
+		lines[#lines + 1] = Util.ColorText(text:format(name, change.from, change.to), COLORS.gap)
+	end
+	if plan.saving then
+		-- "About": no coppers once it's gold.
+		local saving = plan.saving >= 10000 and math.floor(plan.saving / 100 + 0.5) * 100 or plan.saving
+		lines[#lines + 1] = L["A new route would save about %s."]:format(Util.FormatMoney(saving))
+	end
+	return table.concat(lines, "\n")
+end
+
+-- Keeps the plan's steps for points the kept route doesn't have yet (a higher
+-- target), and shows the state of kept routes and swaps.
+function Page:RefreshRoute(plan)
+	local saved = self:SavedRoute()
+	if saved and saved.kept then
+		saved.kept = SR.Planner:RouteToKeep(self.skillLine, plan, saved.kept, self.planOptions)
+	end
+	local swapped = false
+	for _, swap in ipairs(saved and saved.swaps or {}) do
+		swapped = swapped or (swap.to > plan.from and swap.from < plan.to)
+	end
+	self.UndoSwapsButton:SetShown(swapped)
+	self.KeepCheck:Refresh()
+	self:SetRouteNotice(RouteNoticeText(plan))
 end
 
 function Page:CurrentProfession()
@@ -443,6 +675,9 @@ function Page:BuildStepRows(plan, skill)
 		elseif skill and step.to <= skill then
 			row.skillText = Util.ColorText(row.skillText, COLORS.done)
 			row.nameText = Util.ColorText(row.name, COLORS.done)
+		end
+		if step.swap then
+			row.nameText = row.nameText .. " " .. Util.ColorText(L["(swapped)"], COLORS.swap)
 		end
 		if step.recipe and SR.Recipes:IsTracked(step.recipe) then
 			row.nameText = row.nameText .. " " .. Util.ColorText(L["(tracked)"], COLORS.done)
@@ -572,7 +807,7 @@ end
 -- Crafting and gathering professions show different controls and tables.
 function Page:SetMode(gathering)
 	-- A static route doesn't depend on what recipes may be used.
-	local static = SR.DB.settings.guide.mode == "static"
+	local static = self:Option("mode") == "static"
 	self.ModeDropdown:SetShown(not gathering)
 	self.AvailabilityDropdown:SetShown(not gathering and not static)
 	self.ResaleDropdown:SetShown(not gathering)
@@ -582,6 +817,16 @@ function Page:SetMode(gathering)
 	self.Steps:SetShown(not gathering)
 	self.Shopping:SetShown(not gathering)
 	self.GatherSteps:SetShown(gathering)
+	self.KeepCheck:SetShown(not gathering)
+	self.Status:ClearAllPoints()
+	if gathering then
+		self.UndoSwapsButton:Hide()
+		self.RouteNotice:Hide()
+		self.Status:SetPoint("TOPLEFT", self.SkillLabel, "BOTTOMLEFT", 0, -10)
+	else
+		self.Status:SetPoint("LEFT", self.KeepCheck.Text, "RIGHT", 16, 0)
+		self.Status:SetPoint("RIGHT", self.UndoSwapsButton, "LEFT", -8, 0)
+	end
 end
 
 function Page:RefreshGathering(profession, kind)
@@ -642,6 +887,12 @@ function Page:Refresh()
 	end
 	local settings = SR.DB.settings.guide
 	self.skillLine = profession.id
+	local saved = self:SavedRoute()
+	if saved and saved.skill and not profession.learned then
+		SR.DB.char.guideRoutes[profession.id], saved = nil, nil -- the profession was dropped
+	elseif saved and profession.learned then
+		saved.skill = math.max(saved.skill or 0, profession.rank or 0)
+	end
 
 	local gatheringKind = SR.Gathering:KindOf(profession.id)
 	self:SetMode(gatheringKind ~= nil)
@@ -656,14 +907,17 @@ function Page:Refresh()
 	local target = settings.target or maxSkill
 	target = math.min(math.max(target, from + 1), math.max(maxSkill, from + 1))
 
-	local specialization = SR.Recipes:GetSpecialization(profession.id)
-	local plan = SR.Planner:Plan(profession.id, {
-		from = from, to = target, availability = settings.availability, resale = self:Resale(), mode = settings.mode,
+	local specialization = self:Specialization()
+	self.planOptions = {
+		from = from, to = target, availability = self:Option("availability"), resale = self:Resale(), mode = self:Option("mode"),
 		specialization = specialization and specialization.spell,
-	})
+		fixed = saved and saved.kept, swaps = saved and saved.swaps,
+	}
+	local plan = SR.Planner:Plan(profession.id, self.planOptions)
 	self.plan = plan
 	SR.Planner.current = plan -- its materials are the first whose offers are read (Core/AuctionOffers.lua)
 	self.SpecDropdown:Refresh()
+	self:RefreshRoute(plan)
 
 	local rows, currentIndex = self:BuildStepRows(plan, skill)
 	for _, milestone in ipairs(self:MilestoneRows(profession, from, target, specialization)) do

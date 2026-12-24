@@ -74,7 +74,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Prices.lua           price layer with pluggable auction price providers; vendor prices
 │  ├─ Sources.lua          where recipes come from, trainers, vendors (QuestieDB)
 │  ├─ Recipes.lua          all recipes, known recipes, favorites, recipe colours, costs, raw breakdown
-│  ├─ Planner.lua          levelling planner: cheapest, profitable and static routes, shopping list
+│  ├─ Planner.lua          levelling planner: cheapest, profitable and static routes, kept steps and swaps, shopping list
 │  ├─ Gathering.lua        gathering guides: nodes, creature levels and zones per skill
 │  ├─ Farming.lua          where to farm an item: nodes, skinning, cloth, creatures, vendors, crafts
 │  ├─ Places.lua           spots grouped into camps, and the subzone or direction they're in
@@ -154,7 +154,7 @@ CHANGELOG.md               release notes of the version being released
   (`SR.Game.HookRecipeView`), tooltip post-calls and glows over bag slots.
 - **Saved data.** `SilkRoadDB` (account: settings, auction prices per auction house,
   merchant prices, live recipes, changed materials, buy lists, favorites, recipe colours) and `SilkRoadCharDB`
-  (per character: known recipes). The full schema is documented in `Core/Database.lua`.
+  (per character: known recipes, specializations, kept levelling routes and swaps, upgrade profiles). The full schema is documented in `Core/Database.lua`.
 
 ## Testing
 
@@ -166,7 +166,7 @@ The smoke test compiles the addon with real **Lua 5.1** (the game's version) and
 through `tests/scenario.lua` against a mock game client: every page, the auction scanner and
 buyer, recipes and their right-click menu, raw-material breakdowns, the planner, buy lists,
 tooltips, the professions window panel, the full-bags helper, settings and key binding,
-plus a second pass as a Spanish client (about 650 checks). The mock checks every widget
+plus a second pass as a Spanish client (about 2,100 checks in all). The mock checks every widget
 method, frame template, texture atlas and game function the addon uses against the API lists generated
 from the Forever client, and rejects layout and global-variable mistakes. Mock helpers and
 debugging tips are in [AGENTS.md](AGENTS.md#testing). Visual checks still need a `/reload`
