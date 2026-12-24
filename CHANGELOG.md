@@ -1,19 +1,21 @@
-# SilkRoad 0.9.3
+# SilkRoad 0.9.4
 
-## Fixed
-
-- **Recipe materials are up to date.** Blizzard's December hotfixes changed the materials of 217
-  recipes, almost half of them in Tailoring, and also flasks, elixirs and potions. Their costs,
-  profits, levelling plans and shopping lists are right again.
+**After updating:** restart the game completely; `/reload` isn't enough for this version.
 
 ## New
 
-- **SilkRoad notices changed materials by itself.** When you open a profession, it compares the
-  recipes with the game's and corrects any that Blizzard has changed since the last update.
-- **6 new recipes:** Blessed Moonwell Water, Dark Iron Brazier, Drums of Glory, Moongazer's Lens,
-  Shroud of Stars and Wisplight Lantern.
+- **Average auction prices.** One absurdly low offer no longer has to set an item's price. In
+  Settings, Prices, **Auction price** can be the average of the 5 or 10 cheapest offers instead of
+  the cheapest one. Costs, profits, levelling plans and tooltips all use it.
+- **Ignore extreme offers** leaves out of the average the offers far below or above the rest. It's
+  on by default once you choose an average.
 
 ## Good to know
 
-- Buy lists you already have keep their amounts. If you made one from a recipe that changed, create
-  it again to get the new ones.
+- The cheapest offer is still the default, so nothing changes until you choose an average.
+- After a scan, SilkRoad searches the materials and products of your plan, buy list, favorites and
+  known recipes one by one to read their offers. It waits while you use the auction house, and the
+  SilkRoad tab shows how far it is.
+- Other items, and gear with a random suffix, keep their cheapest offer. The Price Database and
+  recipe tooltips say which price you're seeing.
+- Buying always shows the real offers.
