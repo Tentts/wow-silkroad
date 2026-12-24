@@ -216,7 +216,7 @@ local function ShowSourceTooltip(row, tooltip)
 end
 
 function Page:OnCreate(frame)
-	local settings = SR.DB.settings.recipes
+	-- Settings are looked up each time: resetting them replaces the table.
 	self.search = ""
 
 	self.ProfessionDropdown = Widgets.CreateDropdown(frame, 210, function()
@@ -225,7 +225,7 @@ function Page:OnCreate(frame)
 		return self.skillLine
 	end, function(value)
 		self.skillLine = value
-		settings.profession = value
+		SR.DB.settings.recipes.profession = value
 		self:Refresh()
 	end)
 	self.ProfessionDropdown:SetPoint("TOPLEFT", 0, 0)
@@ -238,10 +238,10 @@ function Page:OnCreate(frame)
 
 	self.KnownOnly = Widgets.CreateCheckbox(frame, L["Known only"], L.KNOWN_ONLY_TOOLTIP,
 		function()
-			return settings.knownOnly
+			return SR.DB.settings.recipes.knownOnly
 		end,
 		function(checked)
-			settings.knownOnly = checked
+			SR.DB.settings.recipes.knownOnly = checked
 			self.Table:Refresh()
 		end)
 	self.KnownOnly:SetPoint("LEFT", self.Search, "RIGHT", 12, 0)

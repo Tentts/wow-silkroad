@@ -4520,5 +4520,33 @@ end)()
 	Show(197)
 end)()
 
+;(function()
+	step("recipes page after resetting the settings")
+	SR.UI:Show()
+	SR.UI:OpenPage("recipes")
+	local page
+	for _, other in ipairs(SR.UI:GetPages()) do
+		if other.id == "recipes" then page = other end
+	end
+	SR.DB:ResetSettings()
+	M.RunTimers()
+	page.skillLine = 197
+	local savedRead = SR.DB.char.scannedProfessions[197]
+	SR.DB.char.scannedProfessions[197] = time() -- the filter needs a profession that was read
+	page:Refresh()
+	check(page.KnownOnly:IsEnabled(), "'Known only' can be used")
+	check(not page.KnownOnly:GetChecked(), "and starts off")
+	M.Click(page.KnownOnly)
+	check(SR.DB.settings.recipes.knownOnly == true, "'Known only' is saved in the settings in use")
+	SR.DB:ResetSettings()
+	page:Refresh()
+	check(not page.KnownOnly:GetChecked(), "another reset unticks it")
+	M.PickDropdown(page.ProfessionDropdown, 2)
+	check(page.skillLine ~= nil and SR.DB.settings.recipes.profession == page.skillLine, "so is the profession picked")
+	SR.DB.char.scannedProfessions[197] = savedRead
+	SR.DB:ResetSettings()
+	M.RunTimers()
+end)()
+
 M.RunTimers()
 return checks

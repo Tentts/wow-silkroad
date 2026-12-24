@@ -320,7 +320,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   steps go in a `do ... end` block or, when long, in a function of their own.
 - **Settings tables get replaced:** `DB:ResetSettings` makes new sub-tables, so a control that kept
   `local settings = SR.DB.settings.guide` writes to a dead one until a reload. Look it up inside
-  each function (`Modules/Recipes.lua` still keeps one).
+  each function.
 - **Local tables in tests:** `local market = SR.DB:GetMarket()` captured early goes stale
   after a data wipe replaces the table; fetch it again inside each test step.
 - **Writing Python edit scripts in bash heredocs:** long heredocs with quotes can break the
