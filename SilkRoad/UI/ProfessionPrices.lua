@@ -47,7 +47,7 @@ function ProfessionPrices:OnEnable()
 		self:UpdateSearchButton()
 	end)
 	SR:RegisterCallback("SETTING_CHANGED", function(_, path)
-		if path == "professionPrices" then
+		if path == "professionPrices" or path == "auctionPrice" or path == "ignoreExtremeOffers" then
 			self:Update()
 		end
 	end)

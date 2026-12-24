@@ -13,6 +13,10 @@
 	                 Auction prices are kept per market (realm) because every
 	                 realm has its own auction house economy. quantity is 0
 	                 for items that were missing from the latest completed scan.
+	                 An item whose offers were read (Core/AuctionOffers.lua) also has
+	                 average5, average10 (mean unit price of its cheapest offers),
+	                 trimmed5, trimmed10 (the same without extreme offers) and
+	                 averageSeen = time().
 	                 An item's price is the lowest of all its variants and its
 	                 quantity their total; variants has each random suffix ("of the
 	                 Bear") of a piece of gear on its own, by its number in
@@ -83,6 +87,8 @@ DB.ACCOUNT_DEFAULTS = {
 		},
 		auctionCutPercent = 5,
 		priceSource = "auto", -- "auto" or a price provider id (see Core/Prices.lua)
+		auctionPrice = "lowest", -- "lowest" | "average5" | "average10" (Core/AuctionOffers.lua)
+		ignoreExtremeOffers = true, -- averages leave out offers far from the middle price
 		autoScan = true,      -- full auction scan when the AH opens (at most every 15 minutes)
 		tooltipMode = "single", -- prices in item tooltips: "off" | "single" | "stack" | "both"
 		tooltipRecipes = "learned", -- recipes using the item in its tooltip: "off" | "favorites" | "learned" | "all"
@@ -313,7 +319,7 @@ end
 
 -- Every setting back to its default. Done in place, so code holding the
 -- settings table keeps working; listeners are told about each setting.
-local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "debug" }
+local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "auctionPrice", "ignoreExtremeOffers", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "debug" }
 
 function DB:ResetSettings()
 	Clear(self.settings)

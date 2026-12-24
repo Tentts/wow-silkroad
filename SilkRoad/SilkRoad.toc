@@ -51,6 +51,7 @@ Core\Merchants.lua
 Core\Bindings.lua
 Core\AuctionScanner.lua
 Core\AuctionBuyer.lua
+Core\AuctionOffers.lua
 Core\BuyLists.lua
 Core\ItemSearch.lua
 Core\BagSpace.lua

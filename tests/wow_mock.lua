@@ -1003,12 +1003,12 @@ define("C_AuctionHouse", {
 		local listing = M.replicate[index + 1]
 		local item = M.items[listing[1]]
 		return item and item.name, item and item.icon, listing[2], 1, true, 10, "PLAYER", 0, 0,
-			listing[3], 0, nil, nil, "Seller", "Seller-Realm", 0, listing[1], item ~= nil
+			listing[3], 0, nil, nil, listing.owner or "Seller", "Seller-Realm", 0, listing[1], item ~= nil
 	end,
 })
 
 -- Searching and buying single items. M.ahListings[itemID] = { { quantity,
--- unitPrice, own = n of them the player's } } for commodities, or
+-- unitPrice, own = n of them the player's, sellers = n } } for commodities, or
 -- { { quantity, buyout } } for items in M.ahNotCommodity. Purchases put the
 -- items in M.bags. M.ahPurchaseFails makes the next purchase fail.
 M.ahListings = {}
@@ -1059,6 +1059,7 @@ C_AuctionHouse.SendSearchQuery = function(itemKey, sorts, separateOwnerItems)
 		"SendSearchQuery: itemKey, sorts, separateOwnerItems expected")
 	assert(not M.ahSearchThrottled, "SendSearchQuery while throttled")
 	table.insert(M.ahSearches, itemKey.itemID)
+	if M.ahSearchSilent then return end
 	M.Schedule(0.2, function()
 		if M.ahNotCommodity[itemKey.itemID] then
 			M.FireEvent("ITEM_SEARCH_RESULTS_UPDATED", ItemKeyFor(itemKey.itemID))
@@ -1145,7 +1146,7 @@ C_AuctionHouse.GetNumCommoditySearchResults = function(itemID) return #ActiveLis
 C_AuctionHouse.GetCommoditySearchResultInfo = function(itemID, index)
 	local listing = ActiveListings(itemID)[index]
 	return listing and { itemID = itemID, quantity = listing[1], unitPrice = listing[2], auctionID = index,
-		numOwnerItems = listing.own or 0, owners = {}, totalNumberOfOwners = 1, containsOwnerItem = (listing.own or 0) > 0,
+		numOwnerItems = listing.own or 0, owners = {}, totalNumberOfOwners = listing.sellers or 1, containsOwnerItem = (listing.own or 0) > 0,
 		containsAccountItem = false }
 end
 C_AuctionHouse.GetNumItemSearchResults = function(itemKey) return #ActiveListings(itemKey.itemID) end
@@ -1229,6 +1230,10 @@ function M.LoadAuctionHouseUI()
 	frame.Tabs = {}
 	for i = 1, 3 do
 		frame.Tabs[i] = CreateFrame("Button", nil, frame, "AuctionHouseFrameDisplayModeTabTemplate")
+	end
+	for _, key in ipairs({ "CommoditiesBuyFrame", "ItemBuyFrame", "CommoditiesSellFrame", "ItemSellFrame" }) do
+		frame[key] = CreateFrame("Frame", nil, frame)
+		frame[key]:Hide()
 	end
 	frame.SetDisplayMode = function(self, displayMode)
 		assert(type(displayMode) == "table", "SetDisplayMode: display mode table expected")
@@ -1442,6 +1447,8 @@ M.build = "71619" -- the client build, a string like the game's
 define("GetBuildInfo", function()
 	return "1.60.1", M.build, "Dec 22 2026", 16001
 end)
+
+define("UnitName", function() return "Tester", nil end)
 
 M.faction = "Horde"
 define("UnitFactionGroup", function(unit)
@@ -1780,6 +1787,14 @@ define("ProfessionsUtil", {
 C_TradeSkillUI.IsRecipeTracked = function(recipeID, isRecraft)
 	assert(type(recipeID) == "number" and type(isRecraft) == "boolean", "IsRecipeTracked: recipeID, isRecraft expected")
 	return M.tracked[recipeID] == true
+end
+C_TradeSkillUI.GetRecipesTracked = function(isRecraft)
+	assert(type(isRecraft) == "boolean", "GetRecipesTracked: isRecraft expected")
+	local list = {}
+	for recipeID, tracked in pairs(M.tracked) do
+		if tracked then list[#list + 1] = recipeID end
+	end
+	return list
 end
 C_TradeSkillUI.SetRecipeTracked = function(recipeID, tracked, isRecraft)
 	assert(type(recipeID) == "number" and type(tracked) == "boolean" and type(isRecraft) == "boolean",

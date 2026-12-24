@@ -212,6 +212,12 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   from `SR.Game.GetMapArt`): `points` (percent) as dots, `x`, `y` as the large waypoint dot.
   The zone is `mapID`, else `Sources:GetMapID` (Questie's zone table for `areaID`). **Set
   waypoint** is the only thing that sets one; `kind = "craft"` shows its recipe's sources.
+- **Average prices:** `settings.auctionPrice` ("lowest", "average5", "average10") and
+  `ignoreExtremeOffers`. `Core/AuctionOffers.lua` reads offers after a summary scan, one search per
+  item (plan and buy list, favorites and tracked, known recipes), and saves all four averages in the
+  item's market entry; other addons' full scans give them for everything but gear. It must never
+  search while the player uses the auction house (`IsPlayerBusy`), and buying never uses averages.
+  `Prices:GetAuctionPrice` applies them, `Prices:DescribeAuctionPrice` says which price it is.
 - **Prices:** always through `SR.Prices` (`GetAuctionPrice`, `GetNetAuctionPrice`,
   `GetVendorBuyPrice`, `GetVendorSellPrice`, `GetAcquireCost`). QuestieDB vendor lists are
   trusted for vendor *prices* only; "sold by vendors" (`Prices:IsSoldByVendor`) needs a
@@ -314,7 +320,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 1,350 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 1,400 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
@@ -436,6 +442,7 @@ Done (released up to 0.9.3):
 
 - recipe index for every profession (Forever recipes only), with sources (trainers, vendors,
   drops, quests), waypoints, Cost and Raw cost
+- average of the 5 or 10 cheapest offers as the auction price, ignoring extreme ones (not released yet)
 - auction scanning per regional auction house (summary scans that can be retried, other
   addons' full scans recorded), a login warning for old data, an Auctionator notice
 - spellbook-known recipes, recipe tracking, favorites shared with the game
@@ -460,7 +467,8 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: the sources window's zone map (tiles, overlays and dot positions,
+Not yet verified in game: average prices (how long reading the offers takes, whether it ever gets in
+the way of searching or buying, whether the averages match a count by hand), the sources window's zone map (tiles, overlays and dot positions,
 subzone names of camps), where to farm's node yields, leather and cloth levels and the
 zones they pick, the rank training requirements (from wow-professions.com's
 Forever guides) and their quest givers, vendors and trainers found in QuestieDB,

@@ -237,6 +237,11 @@ How the planner works:
   straight away. Only completed scans count.
 - **Shares data with other addons.** When Auctionator or another addon runs a full scan,
   SilkRoad records the results too, without a request of its own.
+- **Average prices** (optional, in Settings, Prices): use the average of the 5 or 10 cheapest
+  offers instead of the cheapest one, so a single absurdly low offer doesn't set the price.
+  **Ignore extreme offers** also leaves out the ones far from the rest. After a scan, SilkRoad
+  searches the materials and products of your plan, buy list, favorites and known recipes to
+  read their offers, and waits while you use the auction house. Buying always shows the real offers.
 - A small **SilkRoad tab** in the auction house window shows the last scan and its progress,
   and has a **Scan now** button, the auto-scan toggle and shortcuts into SilkRoad.
 - A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item, and manages them.
@@ -342,7 +347,7 @@ All prices are per item, in copper, shown in gold, silver and copper.
 
 | Price | Where it comes from |
 |---|---|
-| **Auction price** | Lowest buyout from SilkRoad's latest scan of your auction house, or Auctionator's price if it has one and SilkRoad doesn't. You can prefer one source in Settings. |
+| **Auction price** | Lowest buyout from SilkRoad's latest scan of your auction house, or Auctionator's price if it has one and SilkRoad doesn't. You can prefer one source in Settings, or use the average of the 5 or 10 cheapest offers. |
 | **Vendor sell price** (what a vendor pays you) | The game's item data. |
 | **Vendor buy price** (what a merchant charges) | In order: a price SilkRoad recorded at a merchant, one Auctionator recorded, or the game's item data for items vendors are known to sell (via QuestieDB). |
 | **Material cost** | Per reagent, the cheaper of its vendor buy price and auction price. The vendor price only counts when vendors always sell the reagent: a merchant seen selling it with unlimited stock, or at least 3 regular vendors listed in QuestieDB (it can't tell limited-stock offers apart, and event vendors such as the Darkmoon Faire's don't count). Soulbound reagents nobody sells count as 0 (marked with a lock). Left empty when another reagent has no price at all. |

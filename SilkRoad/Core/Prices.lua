@@ -70,11 +70,63 @@ end
 -- Price queries (all prices are copper per single item)
 ---------------------------------------------------------------------------
 
+-- What SilkRoad's scans of this auction house saved for an item, or for one
+-- of its variants: { price, quantity, seen }, or nil.
+local function ScanEntry(itemID, variant)
+	local entry = itemID and SR.DB:GetMarket().auction[itemID]
+	if entry and variant then
+		return entry.variants and variant.suffix and entry.variants[variant.suffix]
+	end
+	return entry
+end
+
+-- settings.auctionPrice: how many of the cheapest offers are averaged.
+local AVERAGED = { average5 = 5, average10 = 10 }
+local TRIMMED = { average5 = "trimmed5", average10 = "trimmed10" }
+local AVERAGE_MAX_AGE = 3 * 60 * 60 -- seconds
+
+function Prices:UsesAverage()
+	return AVERAGED[SR:GetSetting("auctionPrice")] ~= nil
+end
+
+-- The average the settings ask for and when its offers were read. nil with
+-- the cheapest offer chosen, for variants (they rarely have several offers),
+-- without offers read, or when a later scan has a much newer lowest price.
+local function AveragePrice(itemID, variant)
+	local field = SR:GetSetting("auctionPrice")
+	if variant or not AVERAGED[field] then
+		return nil
+	end
+	local entry = ScanEntry(itemID)
+	if not (entry and entry.averageSeen) or (entry.seen or 0) - entry.averageSeen > AVERAGE_MAX_AGE then
+		return nil
+	end
+	if SR:GetSetting("ignoreExtremeOffers") then
+		field = TRIMMED[field]
+	end
+	return entry[field], entry.averageSeen
+end
+
+-- "average of 5" or "cheapest offer": what the auction price from a provider
+-- is. nil while the setting is the cheapest offer: then they all are.
+function Prices:DescribeAuctionPrice(itemID, providerID)
+	local count = AVERAGED[SR:GetSetting("auctionPrice")]
+	if not count then
+		return nil
+	end
+	return providerID == "silkroad" and AveragePrice(itemID) and L["average of %d"]:format(count) or L["cheapest offer"]
+end
+
 -- Auction price from the preferred provider, falling back to the others in
--- priority order. Returns price, providerID.
+-- priority order. Returns price, providerID. A recent average goes before
+-- every provider: the others only have lowest prices.
 function Prices:GetAuctionPrice(itemID, variant)
 	if not itemID then
 		return nil
+	end
+	local average, averageSeen = AveragePrice(itemID, variant)
+	if average and time() - averageSeen <= AVERAGE_MAX_AGE then
+		return average, "silkroad"
 	end
 	local preferredID = SR:GetSetting("priceSource")
 	local price = QueryProvider(providers[preferredID], itemID, variant)
@@ -110,16 +162,6 @@ function Prices:GetAuctionPriceAge(itemID, variant)
 	if provider.GetAgeText then
 		return nil, provider:GetAgeText(itemID, variant)
 	end
-end
-
--- What SilkRoad's scans of this auction house saved for an item, or for one
--- of its variants: { price, quantity, seen }, or nil.
-local function ScanEntry(itemID, variant)
-	local entry = itemID and SR.DB:GetMarket().auction[itemID]
-	if entry and variant then
-		return entry.variants and variant.suffix and entry.variants[variant.suffix]
-	end
-	return entry
 end
 
 -- How many were on sale (units listed) in SilkRoad's own scans of this
@@ -284,16 +326,17 @@ Prices:RegisterProvider({
 	end,
 	GetPrice = function(_, itemID, variant)
 		local entry = ScanEntry(itemID, variant)
-		return entry and entry.price or nil
+		return AveragePrice(itemID, variant) or (entry and entry.price) or nil
 	end,
 	GetSeenTime = function(_, itemID, variant)
 		local entry = ScanEntry(itemID, variant)
-		return entry and entry.seen
+		local _, averageSeen = AveragePrice(itemID, variant)
+		return averageSeen or (entry and entry.seen)
 	end,
-	GetAgeText = function(_, itemID, variant)
-		local entry = ScanEntry(itemID, variant)
-		if entry and entry.seen then
-			return L["seen %s"]:format(Util.TimeAgo(entry.seen))
+	GetAgeText = function(self, itemID, variant)
+		local seen = self:GetSeenTime(itemID, variant)
+		if seen then
+			return L["seen %s"]:format(Util.TimeAgo(seen))
 		end
 	end,
 	GetStatus = function()

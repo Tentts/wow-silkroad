@@ -82,6 +82,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Bindings.lua         key binding helpers
 │  ├─ AuctionScanner.lua   summary scans (retry any time), other addons' full scans; login notices
 │  ├─ AuctionBuyer.lua     searches and buys one item at a time (Buy Lists and Upgrades tabs)
+│  ├─ AuctionOffers.lua    average prices: reads the offers of the items that matter after a scan
 │  ├─ BuyLists.lua         buy lists: items, amounts, recipes, what's left to buy
 │  ├─ ItemSearch.lua       item name search for suggestion lists
 │  ├─ BagSpace.lua         full bags while looting: which bag items are worth less

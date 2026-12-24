@@ -659,6 +659,7 @@ function Page:Refresh()
 		specialization = specialization and specialization.spell,
 	})
 	self.plan = plan
+	SR.Planner.current = plan -- its materials are the first whose offers are read (Core/AuctionOffers.lua)
 	self.SpecDropdown:Refresh()
 
 	local rows, currentIndex = self:BuildStepRows(plan, skill)

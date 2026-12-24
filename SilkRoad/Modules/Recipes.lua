@@ -34,7 +34,13 @@ local function MaterialPrice(entry)
 	if entry.source == "bound" then
 		return SR.Recipes.BOUND_ICON .. " " .. Util.ColorText(L["soulbound"], COLORS.orange)
 	elseif entry.unitCost then
-		return Util.FormatMoney(entry.unitCost * entry.count) .. " |cff808080" .. (SOURCE_TAGS[entry.source] or "") .. "|r"
+		local tag = SOURCE_TAGS[entry.source] or ""
+		if entry.source == "auction" then
+			local _, provider = SR.Prices:GetAuctionPrice(entry.itemID)
+			local basis = SR.Prices:DescribeAuctionPrice(entry.itemID, provider)
+			tag = basis and tag .. ", " .. basis or tag
+		end
+		return Util.FormatMoney(entry.unitCost * entry.count) .. " |cff808080" .. tag .. "|r"
 	end
 	return Util.ColorText(L["no price"], COLORS.red)
 end

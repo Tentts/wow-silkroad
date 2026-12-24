@@ -3727,5 +3727,212 @@ end)()
 	M.tradeSkill, M.schematics = savedWindow, savedSchematics
 end)()
 
+-- Average prices (a function: the main one is out of locals).
+;(function()
+	local Offers, Prices = SR.AuctionOffers, SR.Prices
+	step("average prices: the arithmetic")
+	local function Averages(...)
+		local result = Offers:Compute({ ... })
+		return result and table.concat({ result.average5, result.average10, result.trimmed5, result.trimmed10 }, " ")
+	end
+	check(Averages() == nil, "no offers, no average")
+	check(Averages(1, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000) == "800 900 1000 1000", "one absurdly cheap offer")
+	check(Averages(500000, 10000, 10000) == "173333 173333 10000 10000", "one absurdly dear offer, in any order")
+	check(Averages(10, 100) == "55 55 55 55", "two offers have no middle price: both count")
+	check(Averages(100, 110, 120, 130, 140) == "120 120 120 120", "exactly five")
+	check(Averages(100, 110, 120, 130, 140, 150) == "120 125 120 125", "the five cheapest of six")
+	check(Averages(50, 100, 200) == "117 117 117 117", "exactly half and twice the middle price still count")
+	check(Averages(1, 1, 1000, 1000) == "501 501 1000 1000", "an even number of offers")
+	local kept = {}
+	for price = 40, 1, -1 do Offers:Insert(kept, price) end
+	check(#kept == 20 and kept[1] == 1 and kept[20] == 20, "only the cheapest offers of a full scan are kept, sorted")
+
+	local FLASK = 17635 -- 8846, 13423, 13468, 8925 -> 13510
+	local GROMS, OIL, LOTUS, VIAL, TITANS = 8846, 13423, 13468, 8925, 13510
+	local market = SR.DB:GetMarket()
+	local saved = {
+		known = SR.DB.char.knownRecipes, favorites = SR.DB.global.favoriteRecipes, plan = SR.Planner.current,
+		selected = SR.DB.settings.buyLists.selected, auction = market.auction, lastScan = market.lastScan,
+		listings = M.ahListings, browse = M.browse, autoScan = SR:GetSetting("autoScan"), tracked = SR.Game.GetTrackedRecipes,
+	}
+	SR.DB.char.knownRecipes, SR.DB.global.favoriteRecipes = { [FLASK] = true }, {}
+	SR.Planner.current, SR.DB.settings.buyLists.selected, market.auction = nil, nil, {}
+	SR.Game.GetTrackedRecipes = function() return {} end
+	SR:SetSetting("autoScan", false)
+	for _, id in ipairs({ GROMS, OIL, LOTUS, VIAL, TITANS }) do
+		M.items[id] = M.items[id] or { name = "Item " .. id, icon = 1, quality = 1, sellPrice = 1 }
+	end
+	M.browse = { { GROMS, 1, 100 }, { OIL, 500, 1 }, { LOTUS, 9000, 40 }, { TITANS, 200000, 6 } }
+	M.ahListings = {
+		[GROMS] = { { 200, 1 }, { 1, 1000, sellers = 4 }, { 20, 1000, own = 20 }, { 50, 1000, own = 5, sellers = 6 } },
+		[LOTUS] = { { 40, 9000 } },
+		[TITANS] = { { 1, 200000 }, { 5, 220000 } },
+	}
+	local function Scan()
+		M.ahSearches = {}
+		SR.Scanner:StartScan(false)
+		M.RunTimers()
+	end
+	local function Age(seconds)
+		for _, entry in pairs(market.auction) do entry.averageSeen = entry.averageSeen and entry.averageSeen - seconds end
+	end
+	M.OpenAuctionHouse()
+	LibAHTab:SetSelected("SilkRoad")
+
+	step("average prices: off by default")
+	check(SR:GetSetting("auctionPrice") == "lowest" and SR:GetSetting("ignoreExtremeOffers") == true, "cheapest offer; extremes ignored once averaging")
+	Scan()
+	check(#M.ahSearches == 0 and market.auction[GROMS].average5 == nil, "no extra searches")
+	check(Prices:GetAuctionPrice(GROMS) == 1 and Prices:DescribeAuctionPrice(GROMS, "silkroad") == nil, "the cheapest offer, as always")
+
+	step("average prices: choosing one reads the offers")
+	SR:SetSetting("auctionPrice", "average5")
+	check(Offers.state == "reading" and Offers.total == 3, "right away after a recent scan; one unit for sale needs no search")
+	M.RunTimers()
+	check(Offers.state == "idle" and #M.ahSearches == 3, "a search per item")
+	local groms = market.auction[GROMS]
+	check(groms.price == 1 and groms.average5 == 800 and groms.average10 == 900 and groms.trimmed5 == 1000,
+		"sellers sharing a price count one by one whatever the amount, the player's own don't")
+	check(Prices:GetAuctionPrice(GROMS) == 1000, "extreme offers ignored")
+	SR:SetSetting("ignoreExtremeOffers", false)
+	check(Prices:GetAuctionPrice(GROMS) == 800, "or not, without another scan")
+	SR:SetSetting("auctionPrice", "average10")
+	check(Prices:GetAuctionPrice(GROMS) == 900 and Prices:GetAcquireCost(GROMS) == 900, "average of ten, in costs too")
+	check(Prices:DescribeAuctionPrice(GROMS, "silkroad") == SR.L["average of %d"]:format(10)
+		and Prices:DescribeAuctionPrice(GROMS, "auctionator") == SR.L["cheapest offer"]
+		and Prices:DescribeAuctionPrice(VIAL, "silkroad") == SR.L["cheapest offer"], "and it says which price it is")
+	check(Prices:GetAuctionPrice(OIL) == 500, "a single unit: its price")
+	check(Prices:GetAuctionPrice(TITANS) == 210000, "fewer offers than chosen: the average of those there are")
+	check(Prices:GetAuctionPrice(GROMS, { suffix = 1 }) == nil, "variants have no averages")
+	SR:SetSetting("auctionPrice", "lowest")
+	check(Prices:GetAuctionPrice(GROMS) == 1, "back to the cheapest offer at once")
+	SR:SetSetting("auctionPrice", "average5")
+
+	step("average prices: how long they last")
+	Scan()
+	check(#M.ahSearches == 0 and groms.average5 == 800, "items read in the last 15 minutes are skipped")
+	Age(1000)
+	Scan()
+	check(#M.ahSearches == 3, "then read again")
+	rawset(_G, "Auctionator", { API = { v1 = { GetAuctionPriceByItemID = function() return 30 end } } })
+	SR:SetSetting("priceSource", "auctionator")
+	check(Prices:GetAuctionPrice(GROMS) == 800, "before Auctionator's price")
+	check(Prices:GetAuctionPrice(VIAL) == 30, "which is used without an average")
+	M.now = M.now + 4 * 3600
+	check(Prices:GetAuctionPrice(GROMS) == 30, "and once the average is over 3 hours old")
+	rawset(_G, "Auctionator", nil)
+	SR:SetSetting("priceSource", "auto")
+	check(Prices:GetAuctionPrice(GROMS) == 800, "with no other source, an average as old as the lowest price still counts")
+	groms.seen = time()
+	check(Prices:GetAuctionPrice(GROMS) == 1, "not one much older than it")
+
+	step("average prices: the player goes first")
+	local function StartPass()
+		Offers:Stop()
+		M.Advance(31)
+		Age(100000)
+		M.ahSearches = {}
+		market.lastScan = time()
+		Offers:Start()
+	end
+	StartPass()
+	C_AuctionHouse.SendSearchQuery(C_AuctionHouse.MakeItemKey(2589), {}, false)
+	M.RunTimers()
+	check(Offers.state == "paused" and #M.ahSearches == 2, "waits after the player searches")
+	SR.AuctionHouseTab:Update() -- it does so by itself twice a second
+	check(ahPanel.Progress:IsShown() and ahPanel.Progress.Text:GetText() == SR.L["Average prices: %d of %d (waiting)"]:format(1, 3),
+		"the SilkRoad tab shows how far it is")
+	M.Advance(31)
+	check(Offers.state == "idle" and #M.ahSearches == 4, "then goes on where it was")
+	StartPass()
+	local frame = AuctionHouseFrame.CommoditiesBuyFrame
+	frame:Show()
+	M.Advance(60)
+	check(Offers.state == "paused" and #M.ahSearches == 1, "waits while an item is open in Blizzard's window")
+	frame:Hide()
+	M.RunTimers()
+	check(Offers.state == "idle" and #M.ahSearches == 3, "goes on once it's closed")
+
+	StartPass()
+	M.RunTimers()
+	M.Advance(31)
+	Age(100000)
+	SR.AuctionBuyer:Select(LOTUS)
+	M.RunTimers()
+	M.Advance(31)
+	SR.AuctionBuyer:Buy(2)
+	M.ahSearches = {}
+	Offers:Start()
+	M.Advance(60)
+	check(SR.AuctionBuyer.state == "confirm" and SR.AuctionBuyer.quote.total == 18000 and #M.ahSearches == 0,
+		"never searches during a purchase, and the quote is the real offers'")
+	SR.AuctionBuyer:Cancel()
+	SR.AuctionBuyer:Reset()
+	M.Advance(31)
+	check(Offers.state == "idle" and #M.ahSearches == 3, "goes on after it")
+
+	step("average prices: silence, throttle and closing")
+	StartPass()
+	Offers:Stop()
+	Age(100000)
+	M.ahSearches, M.ahSearchThrottled = {}, true
+	Offers:Start()
+	M.RunTimers()
+	check(#M.ahSearches == 0 and Offers.state == "reading", "waits for the search throttle")
+	M.ahSearchThrottled, M.ahSearchSilent = false, true
+	M.RunTimers()
+	for _ = 1, 4 do M.Advance(10) end
+	check(Offers.state == "idle" and #M.ahSearches == 3, "gives up when nothing answers")
+	M.ahSearchSilent = false
+	StartPass()
+	local updates = 0
+	SR:RegisterCallback("PRICES_UPDATED", function() updates = updates + 1 end)
+	M.ahSearchSilent = true
+	M.RunTimers()
+	M.CloseAuctionHouse()
+	M.ahSearchSilent = false
+	local searches = #M.ahSearches
+	M.Advance(60)
+	check(Offers.state == "idle" and #M.ahSearches == searches, "closing the auction house stops it")
+	SR:SetSetting("autoScan", true)
+	M.OpenAuctionHouse()
+	M.RunTimers()
+	M.Advance(2)
+	check(Offers.state == "idle" and #M.ahSearches == searches + 2 and time() - market.auction[TITANS].averageSeen < 5, "opening it again soon reads the rest, not what it had")
+	check(updates > 0, "prices are refreshed at the end")
+	SR:SetSetting("autoScan", false)
+
+	step("average prices: another addon's full scan has every offer")
+	M.now = M.now + 1000
+	M.replicate = { { GROMS, 10, 10 }, { GROMS, 1, 1000 }, { GROMS, 2, 2000 }, { GROMS, 1, 1, owner = "Tester" }, { 2589, 1, 70 }, { 2589, 20, 1000 } }
+	M.ahSearches = {}
+	C_AuctionHouse.ReplicateItems()
+	M.RunTimers()
+	check(groms.average5 == 667 and groms.trimmed5 == 1000, "averages without the player's own auction")
+	check(market.auction[2589].average5 == 60 and #M.ahSearches == 0, "of every item, with no searches")
+
+	step("average prices: the settings")
+	SR.UI:OpenPage("settings")
+	settingsPage:SelectTab("prices")
+	local dropdown, extremes = settingsPage.controls[11], settingsPage.controls[12]
+	SR:SetSetting("ignoreExtremeOffers", true)
+	settingsPage:Refresh()
+	check(extremes:IsEnabled() and extremes:GetChecked(), "the checkbox works with an average")
+	M.Click(extremes)
+	check(SR:GetSetting("ignoreExtremeOffers") == false, "and changes the setting")
+	M.PickDropdown(dropdown, 1)
+	check(SR:GetSetting("auctionPrice") == "lowest" and not extremes:IsEnabled(), "greyed out with the cheapest offer")
+	M.PickDropdown(dropdown, 3)
+	check(SR:GetSetting("auctionPrice") == "average10" and extremes:IsEnabled(), "available again")
+
+	M.CloseAuctionHouse()
+	SR:SetSetting("auctionPrice", "lowest")
+	SR:SetSetting("ignoreExtremeOffers", true)
+	SR:SetSetting("autoScan", saved.autoScan)
+	SR.DB.char.knownRecipes, SR.DB.global.favoriteRecipes, SR.Planner.current = saved.known, saved.favorites, saved.plan
+	SR.DB.settings.buyLists.selected, market.auction, market.lastScan = saved.selected, saved.auction, saved.lastScan
+	M.ahListings, M.browse, SR.Game.GetTrackedRecipes = saved.listings, saved.browse, saved.tracked
+end)()
+
 M.RunTimers()
 return checks

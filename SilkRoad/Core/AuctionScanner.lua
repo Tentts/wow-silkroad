@@ -49,6 +49,7 @@ local scanID = 0
 local answerID = 0             -- changes with every request, for the answer timeout
 local minPrice, quantity       -- [itemID] = lowest unit buyout / total quantity
 local gearRows                 -- [itemID] = { { itemKey or index, price, quantity }, ... } for gear, to name its variants
+local offerPrices              -- [itemID] = its cheapest unit prices, for averages (replicate scans only)
 local itemCount, listingCount  -- distinct items / listings (replicate scans only)
 local variantCount             -- browse rows kept: items per item level and suffix (summary scans only)
 local nextIndex, totalListings -- replicate indices are 0-based
@@ -64,7 +65,7 @@ end
 
 local function Reset()
 	scanID = scanID + 1
-	minPrice, quantity, gearRows = nil, nil, nil
+	minPrice, quantity, gearRows, offerPrices = nil, nil, nil, nil
 	pendingQuery = nil
 	Scanner.kind = nil
 	SetState("idle")
@@ -203,6 +204,12 @@ local function StartNaming(rowsByItem, auction, seen, isReplicate)
 	end
 end
 
+local gearKeys = {} -- [itemID] = itemKey of gear the last summary scan listed in one variant only
+
+function Scanner:GetGearKey(itemID)
+	return gearKeys[itemID]
+end
+
 local function SaveResults()
 	local market = SR.DB:GetMarket()
 	local now = time()
@@ -228,7 +235,14 @@ local function SaveResults()
 	local seconds = Util.Round(GetTime() - startedAt, 1)
 	market.lastScan = now
 	market.lastScanStats = { items = itemCount, listings = listingCount, variants = variantCount, seconds = seconds }
+	gearKeys = {}
+	for itemID, rows in pairs(gearRows) do
+		gearKeys[itemID] = #rows == 1 and rows[1].itemKey or nil
+	end
 	StartNaming(gearRows, market.auction, now, Scanner.kind == "replicate")
+	if offerPrices then
+		SR.AuctionOffers:SaveScan(offerPrices, market.auction)
+	end
 	return seconds
 end
 
@@ -242,6 +256,7 @@ local function Finish()
 	else
 		SR:Print(L["Auction scan complete: %s items, %s variants (%.1f s)."]:format(
 			Util.FormatNumber(items), Util.FormatNumber(variants), seconds))
+		SR.AuctionOffers:Start() -- a summary scan only has lowest prices
 	end
 	SR:Fire("PRICES_UPDATED")
 end
@@ -381,8 +396,9 @@ local function ProcessBatch(id)
 		return
 	end
 	local lastIndex = math.min(nextIndex + BATCH_SIZE, totalListings) - 1
+	local playerName = UnitName("player")
 	for index = nextIndex, lastIndex do
-		local _, _, count, _, _, _, _, _, _, buyoutPrice, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(index)
+		local _, _, count, _, _, _, _, _, _, buyoutPrice, _, _, _, owner, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(index)
 		-- Skip bid-only auctions (no buyout) and listings with no quantity.
 		if itemID and count and count > 0 and buyoutPrice and buyoutPrice > 0 then
 			local unitPrice = buyoutPrice / count
@@ -402,6 +418,11 @@ local function ProcessBatch(id)
 			end
 			if minPrice[itemID] then
 				AddGearRow(itemID, { index = index, price = unitPrice, quantity = count })
+				-- Gear's variants share the item ID: their offers aren't comparable.
+				if offerPrices and not gearRows[itemID] and owner ~= playerName then
+					offerPrices[itemID] = offerPrices[itemID] or {}
+					SR.AuctionOffers:Insert(offerPrices[itemID], unitPrice)
+				end
 			end
 		end
 	end
@@ -433,6 +454,7 @@ local function OnReplicateListUpdate()
 	scanID = scanID + 1
 	local id = scanID
 	minPrice, quantity, gearRows = {}, {}, {}
+	offerPrices = SR.Prices:UsesAverage() and {} or nil
 	itemCount, listingCount, variantCount = 0, 0, nil
 	nextIndex, totalListings = 0, total
 	SetState("processing", 0)
@@ -498,6 +520,10 @@ local function OnAuctionHouseShow()
 			if Scanner.isAuctionHouseOpen and SR:GetSetting("autoScan") and Scanner:IsAutoScanDue() then
 				Scanner:StartScan(true)
 			end
+		end)
+	elseif SR:GetSetting("autoScan") then
+		C_Timer.After(AUTO_SCAN_DELAY, function()
+			SR.AuctionOffers:Resume() -- what was left when the auction house closed
 		end)
 	end
 end

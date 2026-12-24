@@ -205,8 +205,13 @@ function Page:RefreshResult()
 		if not provider:IsAvailable() then
 			line.Value:SetText("|cff808080" .. (provider.GetStatus and provider:GetStatus() or L["Unavailable"]) .. "|r")
 		else
-			local text = Util.FormatMoney(provider:GetPrice(itemID))
+			local price = provider:GetPrice(itemID)
+			local text = Util.FormatMoney(price)
 			local age = provider.GetAgeText and provider:GetAgeText(itemID)
+			local basis = price and SR.Prices:DescribeAuctionPrice(itemID, provider.id)
+			if basis then
+				age = age and basis .. ", " .. age or basis
+			end
 			if age then
 				text = text .. "  |cff808080(" .. age .. ")|r"
 			end

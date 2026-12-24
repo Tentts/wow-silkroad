@@ -60,6 +60,8 @@ L.SCAN_BROWSE_FAILED = "The auction house couldn't answer the scan. Nothing was 
 L.SCAN_INTERRUPTED = "Auction scan stopped: another auction house search replaced its results. Nothing was saved; scan again when you're done searching."
 L.AH_SCAN_NOTE = "A scan can be retried at any time; only completed scans are saved. Searching in the auction house while a scan runs stops it. Full scans started by other addons, such as Auctionator, are recorded too."
 L.AH_ABOUT = "Auction prices from these scans feed SilkRoad's recipe costs, profits and price lookups."
+L.AUCTION_PRICE_TOOLTIP = "The auction price SilkRoad uses for costs, profits, plans and tooltips. An average keeps one absurdly low offer from setting it.\n\nAfter a scan, SilkRoad searches the materials and products of your plan, buy list, favorites and known recipes one by one to read their offers, and waits while you use the auction house. Other items keep their cheapest offer.\n\nAverages come from SilkRoad's own searches, so they're used before Auctionator's price. Buying always shows the real offers."
+L.IGNORE_EXTREMES_TOOLTIP = "Leaves out of the average the offers under half or over twice the middle price of the cheapest ones. Only with an average as the auction price."
 L.AUTO_SCAN_TOOLTIP = "When the auction house opens, scan it if the last completed scan was at least 15 minutes ago."
 
 L.KEY_BINDING_TOOLTIP = "Click, then press the key (with Shift, Ctrl or Alt if you like) that should open and close SilkRoad. Escape cancels; right-click clears it."

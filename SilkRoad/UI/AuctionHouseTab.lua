@@ -193,13 +193,19 @@ function AuctionHouseTab:Update()
 	end
 
 	local state = scanner.state
-	panel.Progress:SetShown(state ~= "idle")
+	local offers = SR.AuctionOffers
+	panel.Progress:SetShown(state ~= "idle" or offers.state ~= "idle")
 	if state == "waiting" then
 		panel.Progress:SetValue(0)
 		panel.Progress.Text:SetText(L["Waiting for the auction house..."])
 	elseif state == "processing" then
 		panel.Progress:SetValue(scanner.progress)
 		panel.Progress.Text:SetText(L["Reading auctions... %d%%"]:format(math.floor(scanner.progress * 100)))
+	elseif offers.state ~= "idle" then
+		-- After a scan, with average prices: one search per item.
+		panel.Progress:SetValue(offers.total > 0 and offers.done / offers.total or 0)
+		panel.Progress.Text:SetText((offers.state == "paused" and L["Average prices: %d of %d (waiting)"]
+			or L["Average prices: %d of %d"]):format(offers.done, offers.total))
 	end
 
 	-- A scan can be started (or retried) whenever none is running.

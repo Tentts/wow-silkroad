@@ -40,7 +40,7 @@ paste this:
 
 - **Buy Lists:** Turn any recipe into a shopping list and buy it item by item in the Auction House. You confirm every purchase.
 - **Where to Farm:** Find the nodes, beasts, creatures and vendors that give a material, with the best zones and camps on a map.
-- **Auction House Scanner:** A basic automatic scanner (alpha) tracks the lowest buyout prices. If you have Auctionator, its prices are used too.
+- **Auction House Scanner:** A basic automatic scanner (alpha) tracks the lowest buyout prices, or the average of the 5 or 10 cheapest offers. If you have Auctionator, its prices are used too.
 - **Item Tooltips:** See Auction House and vendor prices, and which recipes use an item.
 
 ### ✦ Gear Upgrades

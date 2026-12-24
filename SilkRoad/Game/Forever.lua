@@ -45,6 +45,9 @@
 	SR.Game.AuctionBrowse* / browseEvents  the summary scan: every item, page by page
 	SR.Game.AuctionBrowseGear(query)       a browse search for some kinds of gear
 	SR.Game.HookAuctionBrowse(onQuery)     onQuery() after any browse search (anyone's)
+	SR.Game.HookAuctionUse(onUse)          onUse() after any search, purchase or posting (anyone's)
+	SR.Game.IsAuctionItemShown()           whether Blizzard's window shows an item to buy or sell
+	SR.Game.GetTrackedRecipes()            { recipeID, ... } in the objective tracker
 	SR.Game.GetAuctionHouseKey()           which auction house the character uses ("PvP Horde"), or nil
 	SR.Game.GetRulesetName()               "PvP", "PvE", "RP", "RPPvP" or "HC"
 	SR.Game.HookRecipeView(onShow)         onShow(form, recipeID) whenever the professions window shows a recipe
@@ -251,6 +254,10 @@ end
 -- reagent counts.
 function Game.IsRecipeTracked(recipeID)
 	return C_TradeSkillUI.IsRecipeTracked(recipeID, false) and true or false
+end
+
+function Game.GetTrackedRecipes()
+	return C_TradeSkillUI.GetRecipesTracked(false) or {}
 end
 
 function Game.SetRecipeTracked(recipeID, tracked)
@@ -932,6 +939,34 @@ function Game.HookAuctionBrowse(onQuery)
 	end
 end
 
+-- onUse() runs after anyone searches, buys or posts, SilkRoad included. The
+-- browse searches of SilkRoad's own scan don't count.
+function Game.HookAuctionUse(onUse)
+	for _, name in ipairs({ "SendSearchQuery", "SendSellSearchQuery", "StartCommoditiesPurchase",
+		"ConfirmCommoditiesPurchase", "PlaceBid", "PostItem", "PostCommodity" }) do
+		if C_AuctionHouse and type(C_AuctionHouse[name]) == "function" then
+			hooksecurefunc(C_AuctionHouse, name, onUse)
+		end
+	end
+	Game.HookAuctionBrowse(function()
+		if not (SR.Scanner.kind == "summary" and SR.Scanner.state ~= "idle") then
+			onUse()
+		end
+	end)
+end
+
+-- Whether Blizzard's window is showing one item, to buy or to sell: its offers
+-- come from the last search, so another search could replace them.
+function Game.IsAuctionItemShown()
+	for _, key in ipairs({ "CommoditiesBuyFrame", "ItemBuyFrame", "CommoditiesSellFrame", "ItemSellFrame" }) do
+		local frame = AuctionHouseFrame and AuctionHouseFrame[key]
+		if frame and frame:IsVisible() then
+			return true
+		end
+	end
+	return false
+end
+
 -- Whether stacks of the item are sold by quantity (commodities) rather than
 -- as separate auctions. nil while the game doesn't know yet.
 function Game.AuctionIsCommodity(itemID, itemKey)
@@ -941,8 +976,14 @@ function Game.AuctionIsCommodity(itemID, itemKey)
 	end
 end
 
+-- How many sellers a listing stands for, the player aside.
+local function CountOffers(result, isMine)
+	return math.max(1, (result.totalNumberOfOwners or 1) - (isMine and 1 or 0))
+end
+
 -- Listings of the last search, cheapest first:
--- { { auctionID, quantity, unitPrice, buyout (whole auction, items only) }, ... }
+-- { { auctionID, quantity, unitPrice, buyout (whole auction, items only), offers }, ... }
+-- offers: the game can show several sellers with the same price as one listing.
 -- The character's own auctions are left out: they can't be bought.
 function Game.AuctionReadResults(itemID, itemKey)
 	local listings = {}
@@ -951,7 +992,8 @@ function Game.AuctionReadResults(itemID, itemKey)
 			local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
 			local buyable = result and result.quantity - (result.numOwnerItems or 0) or 0
 			if buyable > 0 then
-				listings[#listings + 1] = { auctionID = result.auctionID, quantity = buyable, unitPrice = result.unitPrice }
+				listings[#listings + 1] = { auctionID = result.auctionID, quantity = buyable, unitPrice = result.unitPrice,
+					offers = CountOffers(result, (result.numOwnerItems or 0) > 0) }
 			end
 		end
 	else
@@ -962,6 +1004,7 @@ function Game.AuctionReadResults(itemID, itemKey)
 				listings[#listings + 1] = {
 					auctionID = result.auctionID, quantity = result.quantity, buyout = result.buyoutAmount,
 					unitPrice = math.floor(result.buyoutAmount / math.max(1, result.quantity)),
+					offers = CountOffers(result),
 				}
 			end
 		end

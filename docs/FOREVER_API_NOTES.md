@@ -111,6 +111,9 @@ items), not the Classic one. `GetAuctionItemInfo`, `QueryAuctionItems` and
   `SendSearchQuery`, `GetCommoditySearchResultInfo`, `GetItemSearchResultInfo`;
   events `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED`, `COMMODITY_SEARCH_RESULTS_UPDATED`,
   `ITEM_SEARCH_RESULTS_UPDATED`
+- A row of either search result can stand for several sellers with the same price
+  (`totalNumberOfOwners`, in Blizzard's API documentation), so rows aren't offers:
+  `AuctionReadResults` gives `offers` per listing. Browse results only have the lowest price.
 - Throttling: `C_AuctionHouse.IsThrottledMessageSystemReady()`
 - Open / close: `AUCTION_HOUSE_SHOW`, `AUCTION_HOUSE_CLOSED`
 

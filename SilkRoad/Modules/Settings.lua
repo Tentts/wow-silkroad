@@ -2,7 +2,7 @@
 	SilkRoad's settings page, pinned to the bottom of the sidebar, split into
 	tabs by purpose:
 	  General  minimap button, window, the open/close key binding
-	  Prices   auction house cut, preferred price source, automatic scans
+	  Prices   auction house cut, preferred price source, cheapest or average price, automatic scans
 	  Upgrades which addon scores gear
 	  Data     wiping market data, resetting settings
 ]]
@@ -327,7 +327,40 @@ function Page:BuildPrices(parent)
 
 	local sourceHelp = Note(parent, L["If the preferred source has no price for an item, the other sources are tried in order."], source)
 
-	local auctionHouse = Section(parent, L["Auction house"], sourceHelp, -24)
+	local priceLabel = Widgets.CreateLabel(parent, L["Auction price"], "GameFontHighlight")
+	priceLabel:SetPoint("TOPLEFT", sourceHelp, "BOTTOMLEFT", 0, -12)
+	local auctionPrice = self:Track(Widgets.CreateDropdown(parent, 220, {
+		{ value = "lowest", label = L["Cheapest offer"] },
+		{ value = "average5", label = L["Average of the 5 cheapest"] },
+		{ value = "average10", label = L["Average of the 10 cheapest"] },
+	}, function()
+		return SR:GetSetting("auctionPrice")
+	end, function(value)
+		SR:SetSetting("auctionPrice", value)
+		self:Refresh() -- the checkbox below goes with it
+	end))
+	auctionPrice:SetPoint("TOPLEFT", priceLabel, "BOTTOMLEFT", 0, -6)
+	Widgets.AttachTooltip(auctionPrice, L["Auction price"], L.AUCTION_PRICE_TOOLTIP)
+
+	local extremes = self:Track(Widgets.CreateCheckbox(parent, L["Ignore extreme offers"], L.IGNORE_EXTREMES_TOOLTIP,
+		function()
+			return SR:GetSetting("ignoreExtremeOffers")
+		end,
+		function(checked)
+			SR:SetSetting("ignoreExtremeOffers", checked)
+		end))
+	extremes:SetPoint("TOPLEFT", auctionPrice, "BOTTOMLEFT", -2, -6)
+	extremes:SetMotionScriptsWhileDisabled(true) -- the tooltip also says why it's greyed out
+	local refreshExtremes = extremes.Refresh
+	function extremes:Refresh()
+		refreshExtremes(self)
+		local enabled = SR.Prices:UsesAverage()
+		self:SetEnabled(enabled)
+		self.Text:SetFontObject(enabled and "GameFontHighlight" or "GameFontDisable")
+	end
+	extremes:Refresh()
+
+	local auctionHouse = Section(parent, L["Auction house"], extremes, -18)
 	local autoScan = self:Track(Widgets.CreateCheckbox(parent, L["Scan automatically when the auction house opens"], L.AUTO_SCAN_TOOLTIP,
 		function()
 			return SR:GetSetting("autoScan")
