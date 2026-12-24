@@ -1,21 +1,19 @@
-# SilkRoad 0.9.2
-
-**After updating:** restart the game completely and scan the auction house once. Until then, gear
-with a random suffix can show "no data" as its price.
+# SilkRoad 0.9.3
 
 ## Fixed
 
-- **Prices of gear with a random suffix.** Item tooltips show the auction price, the number on sale
-  and the price's age of the exact variant ("of Agility", "of the Whale"...) instead of mixing all
-  of them. A variant nobody has seen for sale says "no data" rather than another one's price.
-- **Auction house Upgrades tab: variants show their own tooltip**, stats and score instead of the
-  plain item's.
-- **Upgrades with Poise: weapons show the same percentage as Poise.** It was too high for characters
-  with a weapon in each hand.
-- **Full bags helper:** gear with a random suffix is valued by its own price.
+- **Recipe materials are up to date.** Blizzard's December hotfixes changed the materials of 217
+  recipes, almost half of them in Tailoring, and also flasks, elixirs and potions. Their costs,
+  profits, levelling plans and shopping lists are right again.
 
-## Changed
+## New
 
-- An upgrade's tooltip says when Poise counts on moving your main-hand weapon to the off hand, or on
-  another weapon from your bags.
-- A fuller description of SilkRoad in the game's AddOns list, also in Spanish.
+- **SilkRoad notices changed materials by itself.** When you open a profession, it compares the
+  recipes with the game's and corrects any that Blizzard has changed since the last update.
+- **6 new recipes:** Blessed Moonwell Water, Dark Iron Brazier, Drums of Glory, Moongazer's Lens,
+  Shroud of Stars and Wisplight Lantern.
+
+## Good to know
+
+- Buy lists you already have keep their amounts. If you made one from a recipe that changed, create
+  it again to get the new ones.
