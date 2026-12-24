@@ -1,17 +1,24 @@
-# SilkRoad 0.9.5
+# SilkRoad 0.9.6
 
 ## New
 
-- **Few on sale warnings.** A small mark appears on auction prices you can't count on: none were
-  on sale in the last scan, there are fewer than you still have to buy, or only 5 or fewer are on
-  sale. Hover over the row to see why.
-- You'll find it on the Recipes page (Cost, Raw cost and AH price), the Leveling Guide's shopping
-  list, your buy lists and the Price Database. Item tooltips mark the number on sale too, if you
-  show it.
+- **Keep this route.** Bought the materials for your levelling plan? Tick **Keep this route** in the
+  Leveling Guide and the recipes stay the same when prices move. Prices, crafts left and the
+  shopping list still update, and a line tells you when a new route would save at least 10%.
+- **Use another recipe...** Right-click a step you don't like and pick from up to three other
+  recipes, each with its cost and the difference. Swapped steps are marked, and you can go back to
+  the suggested recipe in one step or in all of them (**Undo all swaps**).
 
 ## Good to know
 
-- The warnings need one of SilkRoad's own auction house scans from the last 3 hours. If you don't
-  see any, open the auction house and let it scan.
-- They only warn: costs, profits and levelling plans don't change.
-- Things you'd buy from a vendor are never marked, and gear isn't marked just for being few.
+- Both work in the Cheapest, Profitable and Static guide modes, and are saved for each character and
+  profession.
+- With a route kept, changing the mode, the recipes to use, resale or the specialization asks first,
+  because it replaces the route.
+- If a recipe you chose can't be used any more, the page says which one and plans those points again.
+- Wiping all market data also clears this character's kept routes and swaps.
+
+## Fixed
+
+- After **Reset settings**, some controls on the Recipes and Leveling Guide pages lost what you
+  chose until you reloaded.
