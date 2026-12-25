@@ -144,7 +144,7 @@ SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Libs/            LibStub, LibAHTab (unmodified)
 tools/             generate_data.py (game data from wago.tools), fetch_guides.py (static
                    levelling routes), locales.py (translation audit)
-tests/             wow_mock.lua (mock client), scenario.lua (the test run), smoke_test.py (runner)
+tests/             wow_mock.lua (mock client), scenario.lua (the test run), gear_text.lua (gear tooltips in every language), smoke_test.py (runner)
 scripts/           link-addon.ps1, test.ps1
 docs/              FOREVER_API_NOTES.md (API research), TRANSLATING.md, PROJECT_DESCRIPTION.md (texts for the CurseForge and GitHub pages)
 media/             artwork and branding (icon.png); not shipped in the addon folder
@@ -333,6 +333,10 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   item, nor in a tooltip made from the item key (`SetItemKey` shows the plain item):
   `SR.Game.ReadGear(itemID, itemKey)` and `SetGearTooltip` use a listing's link
   (`C_AuctionHouse.GetItemKeySampleLink`), as Blizzard does. Never compare gear by ID alone.
+- **Tooltip text isn't English with other words:** order, spaces, commas and class names (one for men,
+  another for women) change with the language: "체력 +7", "+7耐力", "+7 p. de aguante". Build patterns from
+  the client's global strings (`NumberPattern`, `SplitList` in `Game/Forever.lua`), never from what English
+  looks like. `tests/gear_text.lua` runs with Blizzard's strings for all ten languages.
 - **Variant prices:** suffixes share the item ID, so an auction price by ID is the lowest of all
   variants. Pass `SR.Game.GetVariant(itemID, link, title)` to the `SR.Prices` auction functions for
   the exact one (nil when unknown; never show another variant's). Variants are filed by suffix

@@ -202,12 +202,28 @@ return translated
 """
 
 
-def load_runtime(locale, api):
-    """A fresh Lua 5.1 runtime with the mock client (in `locale`) and the addon loaded."""
+# The languages of the game, and the global strings gear is read with.
+GAME_LOCALES = ("enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW")
+GEAR_STRING = re.compile(r"^((?:ITEM_MOD_\w+|RESISTANCE0_NAME|ITEM_CLASSES_ALLOWED|ITEM_SUFFIX_TEMPLATE"
+                         r"|ITEM_SPELL_TRIGGER_ONEQUIP|LIST_DELIMITER|PLAYER_LIST_DELIMITER) = \".*\";)", re.M)
+
+
+def gear_strings(resources, locale):
+    """Blizzard's own strings about gear in one language: { name: text }."""
+    source = (resources / "GlobalStrings" / f"{locale}.lua").read_text(encoding="utf-8")
+    lines = GEAR_STRING.findall(source)
+    strings = lua51.LuaRuntime().execute("local strings = {}\nsetfenv(1, strings)\n" + "\n".join(lines) + "\nreturn strings")
+    return dict(strings.items())
+
+
+def load_runtime(locale, api, strings=None):
+    """A fresh Lua 5.1 runtime with the mock client (in `locale`, with those global strings) and the addon loaded."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute((TESTS_DIR / "wow_mock.lua").read_text(encoding="utf-8"))
     mock = lua.globals().MOCK
     mock.locale = locale
+    for name, text in (strings or {}).items():
+        lua.globals()[name] = text
     toc_fields, toc_files = read_toc()
     mock.tocFields = lua.table_from(toc_fields)
     if api:
@@ -288,6 +304,13 @@ def main():
                 print(f"FAILED: {path.stem} translates more texts than its client loads; is it in the TOC?")
                 return 1
             checks += 1
+
+        # Gear tooltips, with Blizzard's strings for each language of the game.
+        if api:
+            gear_text = (TESTS_DIR / "gear_text.lua").read_text(encoding="utf-8")
+            for locale in GAME_LOCALES:
+                lua, mock, run_chunk, _ = load_runtime(locale, api, gear_strings(pathlib.Path(args.api), locale))
+                checks += run_chunk(gear_text, "@tests/gear_text.lua")
     except LuaError as error:
         print("FAILED:", error)
         print("Last output:")

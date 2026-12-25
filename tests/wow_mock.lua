@@ -1336,7 +1336,13 @@ M.gear, M.equipped, M.suffixes = {}, {}, {}
 M.class = "WARRIOR"
 define("UnitClass", function(unit)
 	assert(type(unit) == "string", "UnitClass: unit token expected")
-	return M.class:sub(1, 1) .. M.class:sub(2):lower(), M.class, 1
+	return M.className or M.class:sub(1, 1) .. M.class:sub(2):lower(), M.class, 1
+end)
+-- M.classNames: { [false] = { WARRIOR = name for men }, [true] = { WARRIOR = name for women } }.
+M.classNames = { [false] = {}, [true] = {} }
+define("LocalizedClassList", function(isFemale)
+	assert(type(isFemale) == "boolean", "LocalizedClassList: isFemale expected")
+	return M.classNames[isFemale]
 end)
 M.canDualWield = true
 define("CanDualWield", function() return M.canDualWield end)
@@ -1346,6 +1352,9 @@ define("GetInventoryItemLink", function(unit, slot)
 	return type(worn) == "number" and ItemLink(worn) or worn
 end)
 define("ITEM_CLASSES_ALLOWED", "Classes: %s")
+define("ITEM_SPELL_TRIGGER_ONEQUIP", "Equip:")
+define("LIST_DELIMITER", ",")
+define("PLAYER_LIST_DELIMITER", ", ")
 for key, label in pairs({
 	CATEGORY_WEAPONS = "Weapons", CATEGORY_ARMOR = "Armor", SUBCATEGORY_ONE_HANDED = "One-Handed", SUBCATEGORY_TWO_HANDED = "Two-Handed",
 	SUBCATEGORY_RANGED = "Ranged", SUBCATEGORY_RELIC = "Relic", SUBCATEGORY_CLOAK = "Cloak", SUBCATEGORY_MISCELLANEOUS = "Miscellaneous",
@@ -1372,7 +1381,7 @@ local function TooltipData(itemID, lines, hyperlink)
 	local gear = M.gear[itemID]
 	local data = { hyperlink = hyperlink, lines = { { leftText = M.items[itemID] and M.items[itemID].name or "" } } }
 	if gear and gear.classes then
-		table.insert(data.lines, { leftText = "Classes: " .. gear.classes })
+		table.insert(data.lines, { leftText = (ITEM_CLASSES_ALLOWED:gsub("%%s", gear.classes)) })
 	end
 	for _, line in ipairs(lines or {}) do
 		table.insert(data.lines, { leftText = line })
@@ -1955,7 +1964,7 @@ C_Item.GetItemNameByID = function(item)
 	local name = plainItemName(tonumber(itemID or item:match("item:(%d+)")))
 	for _, suffix in pairs(M.suffixes) do
 		if name and bonus and suffix.bonus == tonumber(bonus) then
-			return name .. " " .. suffix.name
+			return M.suffixFormat and M.suffixFormat(name, suffix.name) or name .. " " .. suffix.name
 		end
 	end
 	return name

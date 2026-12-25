@@ -125,6 +125,7 @@ tools/
 tests/
 ├─ wow_mock.lua            mock game client (widgets, game APIs, events, timers)
 ├─ scenario.lua            the test run: steps and checks
+├─ gear_text.lua           reading gear tooltips, with Blizzard's strings for every language
 └─ smoke_test.py           runner: Lua 5.1, API validation, translation audit, a pass per language
 scripts/                   link-addon.ps1, test.ps1
 docs/                      FOREVER_API_NOTES.md, TRANSLATING.md, PROJECT_DESCRIPTION.md (texts for CurseForge and GitHub)

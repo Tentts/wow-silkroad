@@ -498,7 +498,7 @@ function Game.GetSuffixFromLink(link)
 end
 
 local NO_SUFFIX = {}
-local suffixesByText = {} -- ["of the Bear"] = { suffix numbers }, in the client's language
+local suffixesByText = {} -- [a name without the item's, "\n of the Bear"] = { suffix numbers }, in the client's language
 
 -- The numbers of the suffix in a variant's full name: usually one, but a
 -- language can use one text for two suffixes (French "de défense"). Empty for
@@ -512,7 +512,9 @@ function Game.GetSuffixesByName(itemID, name)
 	elseif name == base then
 		return NO_SUFFIX
 	end
-	local text = name:sub(1, #base + 1) == base .. " " and name:sub(#base + 2)
+	-- The suffix comes first in Korean and Chinese. "\n" stands for the item's name.
+	local first, last = name:find(base, 1, true)
+	local text = first and name:sub(1, first - 1) .. "\n" .. name:sub(last + 1)
 	if text and suffixesByText[text] then
 		return suffixesByText[text]
 	end
@@ -607,16 +609,20 @@ local STAT_KEYS = {
 	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps", RESISTANCE0_NAME = "armor",
 }
 
+-- Stats with several keys: the one that names them.
+local MAIN_STAT_KEYS = {
+	crit = "ITEM_MOD_CRIT_RATING_SHORT", hit = "ITEM_MOD_HIT_RATING_SHORT",
+	attackPower = "ITEM_MOD_ATTACK_POWER_SHORT", manaRegen = "ITEM_MOD_MANA_REGENERATION_SHORT",
+}
+
 -- A stat's name in the client's language ("Stamina").
 local statLabels
 local function StatLabels()
 	if not statLabels then
 		statLabels = {}
 		for key, stat in pairs(STAT_KEYS) do
-			statLabels[stat] = statLabels[stat] or _G[key]
+			statLabels[stat] = _G[MAIN_STAT_KEYS[stat] or key]
 		end
-		statLabels.crit, statLabels.hit = ITEM_MOD_CRIT_RATING_SHORT, ITEM_MOD_HIT_RATING_SHORT
-		statLabels.attackPower, statLabels.manaRegen = ITEM_MOD_ATTACK_POWER_SHORT, ITEM_MOD_MANA_REGENERATION_SHORT
 	end
 	return statLabels
 end
@@ -636,16 +642,62 @@ local function ReadStats(link)
 	return stats
 end
 
+-- Tooltip text without colours, and with plain spaces (French puts a
+-- no-break space before a colon).
+local function PlainText(text)
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", "")
+		:gsub("\194\160", " "):gsub("\226\128\175", " "))
+end
+
+-- One of the client's strings with a number in it ("%c%s Stamina",
+-- "체력 %c%s", also "%2$s") as a pattern that captures the number.
+local function NumberPattern(template)
+	local pattern = SR.Util.Lower(PlainText(template)):gsub("%%%d%$", "%%"):gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+	pattern = pattern:gsub("%%c%%([sd])", "%%%1"):gsub("%%[sd]", "([+-]?%%d+)")
+	return "^" .. pattern .. "$"
+end
+
+-- Commas of every language. Some take several bytes, so they can't go in a [set].
+local LIST_SEPARATORS = { LIST_DELIMITER, PLAYER_LIST_DELIMITER, ",", "，", "、" }
+
+local function SplitList(text)
+	for _, separator in ipairs(LIST_SEPARATORS) do
+		separator = PlainText(separator):match("^%s*(.-)%s*$")
+		if separator ~= "" then
+			text = text:gsub(separator:gsub("%p", "%%%0"), "\n")
+		end
+	end
+	local list = {}
+	for entry in text:gmatch("[^\n]+") do
+		list[#list + 1] = entry:match("^%s*(.-)%s*$")
+	end
+	return list
+end
+
+-- The names of the character's class: many languages have one for men and
+-- another for women, and a tooltip needn't use the character's.
+local function ClassNames()
+	local name, class = UnitClass("player")
+	local names = { [name] = true }
+	for _, isFemale in ipairs({ false, true }) do
+		local localized = LocalizedClassList(isFemale)[class]
+		if localized then
+			names[localized] = true
+		end
+	end
+	return names
+end
+
 -- "Classes: Mage, Warlock" in a tooltip: whether the character's is one.
 local classesPattern
 local function ClassAllowed(lines)
-	classesPattern = classesPattern or "^" .. ITEM_CLASSES_ALLOWED:gsub("%%s", "(.+)") .. "$"
-	local className = UnitClass("player")
+	classesPattern = classesPattern or "^" .. PlainText(ITEM_CLASSES_ALLOWED):gsub("%%s", "(.+)") .. "$"
 	for _, line in ipairs(lines) do
-		local names = line.leftText and line.leftText:match(classesPattern)
+		local names = line.leftText and PlainText(line.leftText):match(classesPattern)
 		if names then
-			for name in names:gmatch("[^,]+") do
-				if name:match("^%s*(.-)%s*$") == className then
+			local own = ClassNames()
+			for _, name in ipairs(SplitList(names)) do
+				if own[name] then
 					return true
 				end
 			end
@@ -655,18 +707,60 @@ local function ClassAllowed(lines)
 	return true
 end
 
--- What a random suffix ("of the Bear") adds isn't in the item's own stats,
--- only in the tooltip of the variant's link: "+7 Stamina" lines.
-local function ReadSuffixStats(stats, lines)
-	local byName = {}
-	for stat, name in pairs(StatLabels()) do
-		byName[name:lower()] = stat
+-- How the client writes each stat: { { stat, pattern }, ... } from its full
+-- strings (ITEM_MOD_STAMINA), and the stats by name for "+7 Stamina" lines.
+local statPatterns, statsByName
+local function StatTexts()
+	if not statPatterns then
+		statPatterns, statsByName = {}, {}
+		for key, stat in pairs(STAT_KEYS) do
+			local template = rawget(_G, (key:gsub("_SHORT$", ""))) -- not every stat has one
+			if key:find("_SHORT$") and template and (MAIN_STAT_KEYS[stat] or key) == key then
+				statPatterns[#statPatterns + 1] = { stat = stat, pattern = NumberPattern(template) }
+			end
+		end
+		for stat, name in pairs(StatLabels()) do
+			statsByName[SR.Util.Lower(PlainText(name))] = stat
+		end
+		-- German has one name for both.
+		statsByName[SR.Util.Lower(PlainText(StatLabels().block))] = "block"
 	end
+	return statPatterns, statsByName
+end
+
+-- The stat a tooltip line gives, and how much; nil for any other line.
+local function ReadStatLine(text)
+	local patterns, byName = StatTexts()
+	text = SR.Util.Lower(PlainText(text))
+	local equip = SR.Util.Lower(PlainText(ITEM_SPELL_TRIGGER_ONEQUIP))
+	if text:sub(1, #equip) == equip then -- "Equip: Increases attack power by 20."
+		text = text:sub(#equip + 1):match("^%s*(.*)$")
+	end
+	for _, entry in ipairs(patterns) do
+		local value = text:match(entry.pattern)
+		if value then
+			return entry.stat, tonumber(value)
+		end
+	end
+	local value, name = text:match("^%+(%d+)%s*(.+)$")
+	if not value then
+		name, value = text:match("^(.-)%s*%+(%d+)$")
+	end
+	if value and byName[name] then
+		return byName[name], tonumber(value)
+	end
+end
+
+-- What a random suffix ("of the Bear") adds isn't in the item's own stats,
+-- only in the tooltip of the variant's link: "+7 Stamina" lines. A stat's first
+-- line is the item's; enchantments and effects come after it.
+local function ReadSuffixStats(stats, lines)
+	local found = {}
 	for _, line in ipairs(lines) do
-		local value, name = (line.leftText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%+(%d+) (.+)$")
-		local stat = name and byName[name:lower()]
-		if stat then
-			stats[stat] = tonumber(value)
+		local stat, value = ReadStatLine(line.leftText or "")
+		if stat and not found[stat] then
+			found[stat] = true
+			stats[stat] = value
 		end
 	end
 end
