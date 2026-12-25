@@ -297,9 +297,8 @@ function Page:BuildFarming(parent)
 			{ key = "elapsed", title = L["Time"], width = 80, align = "RIGHT", sortDescFirst = true, format = function(value)
 				return Util.FormatDuration(value)
 			end },
-			{ key = "gold", title = L["Gold"], width = 110, align = "RIGHT", kind = "money", sortDescFirst = true },
-			{ key = "items", title = L["Items"], width = 110, align = "RIGHT", kind = "money", sortDescFirst = true },
-			{ key = "total", title = L["Total"], width = 110, align = "RIGHT", kind = "money", sortDescFirst = true },
+			{ key = "gold", title = L["Gold earned"], width = 120, align = "RIGHT", kind = "money", sortDescFirst = true },
+			{ key = "spent", title = L["Spent"], width = 110, align = "RIGHT", kind = "money", sortDescFirst = true },
 			{ key = "perHour", title = L["Per hour"], width = 110, align = "RIGHT", kind = "money", sortDescFirst = true },
 		},
 		sortKey = "started", sortDesc = true,
@@ -317,13 +316,8 @@ function Page:BuildFarming(parent)
 			local session = row.session
 			GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 			GameTooltip:SetText(row.name, 1, 1, 1)
-			for _, key in ipairs({ "loot", "quest", "mail" }) do
-				GameTooltip:AddDoubleLine(SR.Income.SOURCE_LABELS[key], Util.FormatMoney(session[key]), 1, 0.82, 0, 1, 1, 1)
-			end
+			SR.Income.AddSourceLines(GameTooltip, session.sources, "income")
 			GameTooltip:AddDoubleLine(L["Items looted"], tostring(session.itemCount), 1, 0.82, 0, 1, 1, 1)
-			if session.unpriced > 0 then
-				GameTooltip:AddLine(L["Items without a known price, not counted: %d."]:format(session.unpriced), 0.7, 0.7, 0.7, true)
-			end
 			GameTooltip:AddLine(L["Right-click to delete it."], 0.7, 0.7, 0.7)
 			GameTooltip:Show()
 		end,
@@ -335,7 +329,7 @@ end
 function Page:RefreshFarming()
 	local current = self.Current
 	local result = SR.FarmSession:Evaluate()
-	current.Value:SetText(Util.FormatMoney(result.total))
+	current.Value:SetText(Util.FormatMoney(result.gold))
 	local detail = SR.FarmWindow.GetStatusText() .. "   " .. Util.FormatDuration(result.elapsed)
 	if result.perHour then
 		detail = detail .. "   " .. L["Per hour: %s."]:format(Util.FormatMoney(result.perHour))
@@ -345,11 +339,10 @@ function Page:RefreshFarming()
 
 	local rows = {}
 	for index, session in ipairs(SR.DB.char.farmHistory) do
-		local total = session.gold + session.items
 		rows[index] = {
 			session = session, day = session.day, started = session.started, name = session.zone or UNKNOWN, elapsed = session.elapsed,
-			gold = session.gold, items = session.items, total = total,
-			perHour = session.elapsed >= 60 and math.floor(total * 3600 / session.elapsed) or nil,
+			gold = session.gold, spent = session.spent,
+			perHour = session.elapsed >= 60 and math.floor(session.gold * 3600 / session.elapsed) or nil,
 		}
 	end
 	self.Past:SetRows(rows)

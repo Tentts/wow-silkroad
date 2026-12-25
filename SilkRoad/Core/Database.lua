@@ -95,16 +95,15 @@
 	                   resumedAt = server time it runs since | nil while paused,
 	                   pausedBy  = "player" | "afk" | "logout" | nil,
 	                   savedAt   = server time of the last logout or /reload,
-	                   gold      = { loot, quest, mail },
-	                   others    = { [Income.SOURCES key] = { income, spent } }, not farmed,
+	                   sources   = { [Income.SOURCES key] = { income, spent } }, real gold only,
 	                   items     = { ["itemID:suffix:source"] = { itemID, count, source,
-	                     suffix | nil, link | nil (gear with a suffix), value, vendor,
-	                     auction, bound = what one was worth when the session ended | nil } },
-	                   zone, zones = { [zone name] = times something was earned there },
+	                     suffix | nil, link | nil (gear with a suffix), vendor,
+	                     auction, bound = what one sold for when the session ended | nil } },
+	                   zone, zones = { [zone name] = times something was looted or earned there },
 	                   goalReached = true | nil,
 	                   summary   = its entry in farmHistory once it ended | nil }
-	  farmHistory    { { day, started, elapsed, zone, gold, loot, quest, mail, items = their
-	                   value, itemCount, unpriced = kinds of items without a price }, ... }
+	  farmHistory    { { day, started, elapsed, zone, gold = received, spent (nil: not
+	                   recorded then), sources, itemCount }, ... }
 	                 past farming sessions, newest first, at most FarmSession.MAX_HISTORY
 	  farmGoal       copper to earn in a farming session | nil
 	  farmWindowShown true while the farming session window is open, to open it again
@@ -215,6 +214,33 @@ local function Migrate(db, migrations)
 	db.schemaVersion = SCHEMA_VERSION
 end
 
+-- Farming sessions first counted what the items looted were worth, and kept
+-- only looted, quest and mailed gold as earned. Now it's all the real gold.
+local function MigrateFarming(char)
+	local function Sources(gold, others)
+		local sources = others or {}
+		for _, key in ipairs({ "loot", "quest", "mail" }) do
+			if (gold[key] or 0) > 0 then
+				local entry = sources[key] or { income = 0, spent = 0 }
+				entry.income = entry.income + gold[key]
+				sources[key] = entry
+			end
+		end
+		return sources
+	end
+	local farm = char.farm
+	if type(farm) == "table" and farm.gold then
+		farm.sources = Sources(farm.gold, farm.others)
+		farm.gold, farm.others, farm.goalReached = nil, nil, nil
+	end
+	for _, session in ipairs(char.farmHistory or {}) do
+		if not session.sources then
+			session.sources = Sources(session)
+			session.loot, session.quest, session.mail, session.items, session.unpriced = nil, nil, nil, nil, nil
+		end
+	end
+end
+
 function DB:OnInitialize()
 	if type(SilkRoadDB) ~= "table" then
 		SilkRoadDB = {}
@@ -234,6 +260,7 @@ function DB:OnInitialize()
 	-- 15-minute limit); summary scans have no limit.
 	SilkRoadDB.scanner = nil
 	Migrate(SilkRoadCharDB, characterMigrations)
+	MigrateFarming(SilkRoadCharDB)
 	Util.CopyDefaults(SilkRoadDB, self.ACCOUNT_DEFAULTS)
 	Util.CopyDefaults(SilkRoadCharDB, self.CHARACTER_DEFAULTS)
 

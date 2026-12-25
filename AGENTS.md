@@ -111,9 +111,9 @@ nothing explained. Never add a guess: a change made without SilkRoad is `untrack
 server's (`SR.Game.GetServerDay`), never the PC's. A login starts a gaming session, a `/reload` or a
 loading screen doesn't. The footer of the main window shows the session's result.
 
-Farming sessions (`Core/FarmSession.lua`, window in `UI/FarmWindow.lua`, `/silkroad track`): looted, quest
-and non-auction mail gold plus looted items count as farmed; the rest goes to `others`. An item is worth the
-higher of vendor and net auction price (`GetUnitValue`), nil when unknown: shown as "?" and said apart, never 0.
+Farming sessions (`Core/FarmSession.lua`, window in `UI/FarmWindow.lua`, `/silkroad track`): only real gold
+counts: everything received, by source (`farm.sources`), with what was spent beside it, never taken off. Looted
+items never add to it: their prices are only listed (`GetItems`), nil when unknown: shown as "?", never 0.
 The clock is made of server times (`resumedAt`), so it survives a `/reload`; `savedAt` is where a logout stops
 it. Loot is watched (`SetLootWatching`) only while a session runs. The window isn't in `UISpecialFrames`,
 on purpose, and ticks only while shown. Its loot list is hidden until asked for (`farm.showItems`) and shows

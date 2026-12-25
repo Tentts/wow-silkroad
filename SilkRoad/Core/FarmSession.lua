@@ -1,11 +1,12 @@
 --[[ SilkRoad - Core/FarmSession.lua
 	A farming session, started by the player: how long it has run, the gold
-	earned and the items looted, with what they're worth.
+	received and the items looted.
 
-	Counted as farmed: gold looted, from quests and from mail that isn't the
-	auction house's, plus the value of the items looted. Everything else that
-	moves gold meanwhile (auctions, vendors, repairs...) is kept apart in
-	`others`: the items sold may be counted as loot already.
+	Only real gold counts: everything received, whatever it came from (loot,
+	quests, mail, trades, sales...), by source as Core/Income.lua files it.
+	Gold spent is kept beside it, never taken off. Items looted are listed
+	with what they would sell for, but their value is a guess until somebody
+	pays it: it never adds to the session's gold.
 
 	The clock is the server's. It keeps running through a /reload, and pauses
 	at logout or (settings.farm.pauseAFK) while the player is away. Nothing is
@@ -35,9 +36,9 @@ FarmSession.LOOT_LABELS = {
 
 FarmSession.MAX_HISTORY = 50
 
-local FARMED = { loot = true, quest = true, mail = true } -- Income sources that count as farmed
+local ON_THE_SPOT = { loot = true, quest = true } -- Income sources that say where the player farms
 local MIN_RATE_SECONDS = 60       -- gold per hour means nothing before
-local MIN_SAVED_SECONDS = 60      -- shorter sessions without earnings aren't worth keeping
+local MIN_SAVED_SECONDS = 60      -- shorter sessions without gold or loot aren't worth keeping
 local DISENCHANT_CHECK_DELAY = 1.5 -- the item is gone from the bags by then
 
 local Changed = Util.Debounce(0.2, function()
@@ -94,7 +95,7 @@ function FarmSession:Start()
 	local now = SR.Game.GetServerTime()
 	SR.DB.char.farm = {
 		started = now, elapsed = 0, resumedAt = now,
-		gold = { loot = 0, quest = 0, mail = 0 }, others = {}, items = {},
+		sources = {}, items = {},
 		zones = {}, zone = SR.Game.GetZoneName(),
 	}
 	Update(self)
@@ -121,8 +122,8 @@ function FarmSession:Stop()
 	self:Pause("player")
 	local farm = SR.DB.char.farm
 	local result = self:Evaluate()
-	for _, row in ipairs(result.rows) do
-		row.entry.value, row.entry.vendor, row.entry.auction, row.entry.bound = row.unitValue, row.vendor, row.auction, row.bound or nil
+	for _, row in ipairs(self:GetItems()) do
+		row.entry.vendor, row.entry.auction, row.entry.bound = row.vendor, row.auction, row.bound or nil
 	end
 	local zone, most = farm.zone, 0
 	for name, count in pairs(farm.zones) do
@@ -132,8 +133,7 @@ function FarmSession:Stop()
 	end
 	farm.summary = {
 		day = SR.Game.GetServerDay(), started = farm.started, elapsed = farm.elapsed, zone = zone,
-		gold = result.gold, loot = farm.gold.loot, quest = farm.gold.quest, mail = farm.gold.mail,
-		items = result.itemValue, itemCount = result.itemCount, unpriced = result.unpriced,
+		gold = result.gold, spent = result.spent, sources = farm.sources, itemCount = result.itemCount,
 	}
 	if farm.elapsed >= MIN_SAVED_SECONDS or result.gold > 0 or result.itemCount > 0 then
 		local history = SR.DB.char.farmHistory
@@ -166,18 +166,14 @@ function FarmSession:DeletePast(session)
 end
 
 function FarmSession:PrintSummary(result)
-	SR:Print(L["Farming session over: %s in %s."]:format(Util.FormatMoney(result.total), Util.FormatDuration(result.elapsed)))
-	SR:Print(L["Gold: %s. Items: %s."]:format(Util.FormatMoney(result.gold), Util.FormatMoney(result.itemValue)))
+	SR:Print(L["Farming session over: %s in %s."]:format(Util.FormatMoney(result.gold), Util.FormatDuration(result.elapsed)))
 	if result.perHour then
 		SR:Print(L["Per hour: %s."]:format(Util.FormatMoney(result.perHour)))
-	end
-	if result.unpriced > 0 then
-		SR:Print(L["Items without a known price, not counted: %d."]:format(result.unpriced))
 	end
 end
 
 ---------------------------------------------------------------------------
--- What it's worth
+-- What it gave
 ---------------------------------------------------------------------------
 
 -- What one sells for: to a vendor (0 = they don't buy it), at the auction
@@ -206,41 +202,39 @@ function FarmSession.GetUnitValue(itemID, variant)
 	return nil -- no vendor buys it and no auction price is known
 end
 
--- Everything the interface shows about the session: { elapsed, gold,
--- itemValue, itemCount, unpriced (kinds of items), total, perHour | nil,
--- rows = { { entry, itemID, count, source, unitValue, value, vendor, auction (one's
--- prices, see GetUnitPrices), bound, variant }, ... } }.
+-- The session's figures: { elapsed, gold (received), spent, itemCount,
+-- perHour | nil }.
 function FarmSession:Evaluate()
 	local farm = SR.DB.char.farm
-	local result = { elapsed = self:GetElapsed(), gold = 0, itemValue = 0, itemCount = 0, unpriced = 0, rows = {} }
-	for _, amount in pairs(farm.gold or {}) do
-		result.gold = result.gold + amount
-	end
+	local sum = SR.Income.Sum(farm.sources)
+	local result = { elapsed = self:GetElapsed(), gold = sum.income, spent = sum.spent, itemCount = 0 }
 	for _, entry in pairs(farm.items or {}) do
-		local unit, vendor, auction, bound
-		local variant = entry.suffix and { suffix = entry.suffix, link = entry.link }
-		if farm.summary then
-			unit, vendor, auction, bound = entry.value, entry.vendor, entry.auction, entry.bound
-		else
-			unit = self.GetUnitValue(entry.itemID, variant)
-			vendor, auction, bound = self.GetUnitPrices(entry.itemID, variant)
-		end
-		local value = unit and unit * entry.count
 		result.itemCount = result.itemCount + entry.count
-		result.itemValue = result.itemValue + (value or 0)
-		if not value then
-			result.unpriced = result.unpriced + 1
-		end
-		result.rows[#result.rows + 1] = {
-			entry = entry, itemID = entry.itemID, link = entry.link, count = entry.count, source = entry.source,
-			unitValue = unit, value = value, vendor = vendor, auction = auction, bound = bound, variant = variant,
-		}
 	end
-	result.total = result.gold + result.itemValue
 	if result.elapsed >= MIN_RATE_SECONDS then
-		result.perHour = math.floor(result.total * 3600 / result.elapsed)
+		result.perHour = math.floor(result.gold * 3600 / result.elapsed)
 	end
 	return result
+end
+
+-- The items looted: { { entry, itemID, link, count, source, vendor, auction
+-- (one's prices, see GetUnitPrices), bound, variant }, ... }. Once the session
+-- ended, the prices are those of that moment.
+function FarmSession:GetItems()
+	local farm = SR.DB.char.farm
+	local rows = {}
+	for _, entry in pairs(farm.items or {}) do
+		local vendor, auction, bound = entry.vendor, entry.auction, entry.bound
+		local variant = entry.suffix and { suffix = entry.suffix, link = entry.link }
+		if not farm.summary then
+			vendor, auction, bound = self.GetUnitPrices(entry.itemID, variant)
+		end
+		rows[#rows + 1] = {
+			entry = entry, itemID = entry.itemID, link = entry.link, count = entry.count, source = entry.source,
+			vendor = vendor, auction = auction, bound = bound, variant = variant,
+		}
+	end
+	return rows
 end
 
 ---------------------------------------------------------------------------
@@ -266,14 +260,14 @@ function FarmSession:GetProgress(result)
 	if not goal then
 		return nil
 	end
-	local left = goal - result.total
+	local left = goal - result.gold
 	local seconds = left <= 0 and 0 or result.perHour and result.perHour > 0 and left * 3600 / result.perHour or nil
-	return Util.Clamp(result.total / goal, 0, 1), seconds
+	return Util.Clamp(result.gold / goal, 0, 1), seconds
 end
 
 function FarmSession:CheckGoal()
 	local farm, goal = SR.DB.char.farm, self:GetGoal()
-	if goal and not farm.goalReached and self:GetStatus() == "running" and self:Evaluate().total >= goal then
+	if goal and not farm.goalReached and self:GetStatus() == "running" and self:Evaluate().gold >= goal then
 		farm.goalReached = true
 		SR:Print(L["Farming goal reached: %s."]:format(Util.FormatMoney(goal)))
 		SR.Widgets.PlaySoundKit("UI_WORLDQUEST_COMPLETE")
@@ -296,17 +290,9 @@ function FarmSession:OnIncome(source, amount)
 		return
 	end
 	local farm = SR.DB.char.farm
-	if FARMED[source] and amount > 0 then
-		farm.gold[source] = farm.gold[source] + amount
+	SR.Income.Add(farm.sources, source, amount)
+	if ON_THE_SPOT[source] and amount > 0 then
 		CountZone(farm)
-	else
-		local entry = farm.others[source] or { income = 0, spent = 0 }
-		farm.others[source] = entry
-		if amount > 0 then
-			entry.income = entry.income + amount
-		else
-			entry.spent = entry.spent - amount
-		end
 	end
 	self.goalDirty = true
 	Changed()
@@ -330,7 +316,6 @@ function FarmSession:OnLoot(item)
 		self:DropDisenchanted()
 	end
 	self:CheckAlert(item)
-	self.goalDirty = true
 	Changed()
 end
 
@@ -348,7 +333,7 @@ function FarmSession:CheckAlert(item)
 	end
 end
 
--- An item looted and then disenchanted is worth its materials now. The game
+-- An item looted and then disenchanted leaves the list for its materials. The game
 -- doesn't tell addons which one it was, so the bags are counted before and
 -- after: whichever of the session's items has fewer left.
 function FarmSession:OnDisenchant()

@@ -46,7 +46,7 @@ paste this:
 ### ✦ Gold and Farming
 
 - **Income Tracking:** See your gold over time in a chart, what you earned and spent each day, and where it came from, for one character or all of them.
-- **Farming Sessions:** A small window times your farming and adds up gold, quest rewards and the value of what you loot, with your gold per hour, a goal, and past sessions to compare places.
+- **Farming Sessions:** A small window times your farming and adds up the real gold you receive, and lists what you loot with its prices, with your gold per hour, a goal, and past sessions to compare places.
 
 ### ✦ Gear Upgrades
 

@@ -5051,14 +5051,39 @@ end)()
 	M.FireEvent("MERCHANT_CLOSED")
 	M.Advance(30)
 	local farm = SR.DB.char.farm
-	check(Farm:Evaluate().gold == 500, "looted and mailed gold is farmed; auction money and sales aren't")
-	check(farm.others.auction.income == 9000 and farm.others.vendor.income == 1000, "those are kept apart")
+	check(Farm:Evaluate().gold == 10500, "all the gold received counts: loot, mail, auctions and sales")
+	check(farm.sources.auction.income == 9000 and farm.sources.vendor.income == 1000 and farm.sources.loot.income == 200, "by source")
+	M.FireEvent("TRADE_SHOW")
+	Change(700)
+	M.RunTimers()
+	M.FireEvent("TRADE_CLOSED")
+	M.Advance(30)
+	Change(40)
+	M.FireEvent("QUEST_TURNED_IN", 5, 10, 40)
+	M.RunTimers()
+	M.Advance(30)
+	Change(5)
+	M.RunTimers()
+	check(Farm:Evaluate().gold == 11245 and farm.sources.trade.income == 700 and farm.sources.quest.income == 40
+		and farm.sources.other.income == 5, "trades, quests, and gold nothing explains")
+	M.Advance(30)
+	M.FireEvent("MERCHANT_SHOW")
+	Change(-300)
+	M.RunTimers()
+	M.FireEvent("MERCHANT_CLOSED")
+	M.Advance(30)
+	check(Farm:Evaluate().gold == 11245 and Farm:Evaluate().spent == 300, "gold spent is shown apart, not taken off")
+	local lines = SR.FarmWindow.lines
+	check(lines.gold.Value:GetText() == Util.FormatMoney(11245) and lines.spent.Value:GetText() == Util.FormatMoney(300), "both in the window")
+	M.RunScript(lines.gold, "OnEnter")
+	M.RunScript(lines.spent, "OnEnter")
+	check(GameTooltip:IsShown(), "with their sources")
 	Farm:Pause()
 	Change(5000)
 	M.FireEvent("CHAT_MSG_MONEY", "You loot 50 Silver")
 	Loot(creature, { { 2589, 50 } })
 	Farm:Resume()
-	check(Farm:Evaluate().gold == 500 and Count(2589, "creature") == 9, "nothing counts while paused")
+	check(Farm:Evaluate().gold == 11245 and Count(2589, "creature") == 9, "nothing counts while paused")
 	M.Advance(30)
 
 	---------------------------------------------------------------------------
@@ -5090,12 +5115,14 @@ end)()
 	Farm:Start()
 	Loot(creature, { { 4306, 10 }, { 999001, 2 } })
 	local result = Farm:Evaluate()
-	check(result.itemValue == 9500 and result.unpriced == 1, "unknown prices are left out of the total, and said")
+	check(result.gold == 0 and result.itemCount == 12, "items looted are counted, but add no gold")
+	Change(9500)
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 95 Silver")
+	M.RunTimers()
 	M.Advance(30)
 	check(Farm:Evaluate().perHour == nil, "no rate in the first minute")
 	M.Advance(1770)
 	check(Farm:Evaluate().perHour == 19000, "gold per hour")
-	check(window.lines == nil and SR.FarmWindow.lines.items.Value:GetText():find("1 without a price", 1, true), "the window says it")
 	M.Click(window.ItemsButton)
 	check(#window.Items.rows == 2, "opened later, the list has everything looted")
 	local unknownRow
@@ -5153,29 +5180,35 @@ end)()
 	check(Farm:GetGoal() == 10000000, "a goal in gold")
 	local share, left = Farm:GetProgress(Farm:Evaluate())
 	check(share > 0 and share < 1 and left > 0, "how far, and how long left")
-	check(not OutputContains("Farming goal reached"), "not yet")
 	Loot(creature, { { 4306, 20000 } })
-	Loot(creature, { { 4306 } })
+	check(Farm:GetProgress(Farm:Evaluate()) == share and not OutputContains("Farming goal reached"), "items don't bring it closer")
+	Change(10000000)
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 1000 Gold")
+	M.RunTimers()
+	Change(1)
+	M.RunTimers()
 	check(CountOutput("Farming goal reached") == 1, "told once when reached")
 	Farm:SetGoal(nil)
 
 	M.zone = "Westfall"
-	local total = Farm:Evaluate().total
+	local total = Farm:Evaluate().gold
 	M.Click(window.StopButton)
 	check(Farm:GetStatus() == "finished" and #SR.DB.char.farmHistory == 1, "stopping files the session")
 	check(CountOutput("Farming session over") == 1, "and says what it gave")
 	local past = SR.DB.char.farmHistory[1]
-	check(past.gold + past.items == total and past.zone == "Westfall" and past.unpriced == 1, "with its totals and zone")
+	check(past.gold == total and past.spent == 0 and past.sources.loot.income >= 10009500 and past.zone == "Westfall", "with its gold and zone")
 	SR.DB:GetMarket().auction[4306].price = 99999
 	SR:Fire("PRICES_UPDATED")
-	check(Farm:Evaluate().total == total, "later prices don't change it")
 	SR.FarmWindow:Refresh()
-	check(SilkRow().row.auction == 950, "nor the ones in the list")
+	check(SilkRow().row.auction == 950, "later prices don't change the ones in the list")
 	SR.DB:GetMarket().auction[4306].price = 1000
 	M.now = M.now + 100
 	check(Farm:GetElapsed() == past.elapsed, "and its clock stopped")
+	local looted = Farm:Evaluate().itemCount
 	Loot(creature, { { 4306 } })
-	check(Farm:Evaluate().total == total, "nothing counts after the end")
+	Change(50)
+	M.RunTimers()
+	check(Farm:Evaluate().gold == total and Farm:Evaluate().itemCount == looted, "nothing counts after the end")
 
 	SR:SetSetting("farm.chatSummary", false)
 	for _ = 1, 55 do
@@ -5203,6 +5236,27 @@ end)()
 	check(Farm:GetStatus() == "running", "a reset asks first")
 	M.AcceptPopup()
 	check(Farm:GetStatus() == "none" and Farm:GetElapsed() == 0 and #SR.DB.char.farmHistory == 49, "then forgets it")
+
+	---------------------------------------------------------------------------
+	step("farming session: saved before only real gold counted")
+	do
+		local farmHistory = SR.DB.char.farmHistory
+		SR.DB.char.farm = { started = M.now, elapsed = 100, goalReached = true, items = {}, zones = {},
+			gold = { loot = 200, quest = 0, mail = 300 }, others = { vendor = { income = 1000, spent = 50 }, mail = { income = 0, spent = 30 } } }
+		SR.DB.char.farmHistory = { { day = 1, started = 1, elapsed = 3600, zone = "Westfall", gold = 500, loot = 200, quest = 0, mail = 300,
+			items = 90000, itemCount = 4, unpriced = 1 } }
+		SR.DB:OnInitialize()
+		SR.DB:OnInitialize()
+		local farm, old = SR.DB.char.farm, SR.DB.char.farmHistory[1]
+		local now = Farm:Evaluate()
+		check(now.gold == 1500 and now.spent == 80 and farm.gold == nil and farm.others == nil and not farm.goalReached, "the one running keeps all its gold")
+		check(old.gold == 500 and old.items == nil and old.sources.loot.income == 200 and old.sources.mail.income == 300
+			and not old.sources.quest and old.spent == nil, "past ones lose the items' value")
+		page:Refresh()
+		check(#page.Past.rows == 1 and page.Past.rows[1].perHour == 500, "and their gold per hour is real")
+		M.RunScript(page.Past.ScrollBox.__active[1], "OnEnter")
+		SR.DB.char.farm, SR.DB.char.farmHistory = {}, farmHistory
+	end
 
 	---------------------------------------------------------------------------
 	step("farming window")

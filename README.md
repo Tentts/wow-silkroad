@@ -276,13 +276,12 @@ How the planner works:
 - The bottom of the window always shows this gaming session's result, green or red. It starts over
   when you log in, not when you reload the interface.
 - **Farming sessions**: start one from the Income page and a small window times it and adds up the
-  gold you loot, get from quests and receive by mail, plus the **value of the items you loot** (the
-  higher of the vendor price and the auction price after the cut) and your **gold per hour**.
+  **real gold you receive**: loot, quests, mail, trades, sales and anything else, with your **gold per
+  hour**. Hover the gold to see where it came from. What you spend is shown apart, not taken off.
   **Show loot** opens the list of what you looted, where each item came from and
   what it sells for, **to a vendor** and at the **auction house** (after the cut). A mark warns when
-  very few are on sale, because one seller's price says little. Money from auctions, sales and repairs is shown apart, not counted as farmed.
-- Items nobody's price is known for show `?` and are left out of the total, and the window says how
-  many there are.
+  very few are on sale, because one seller's price says little.
+  These values are only a guide: items don't count as gold until you sell them.
 - **Pause**, **stop** or **reset** it any time. It goes on through a `/reload`, waits for you after
   a logout, and pauses by itself while you're away (you can turn that off).
 - Set a **gold goal** to see how far you are and how long is left, be told about **valuable loot**

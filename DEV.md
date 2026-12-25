@@ -91,7 +91,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Upgrades.lua         finds gear better than what's worn: categories, rating, the search through the index
 │  ├─ AuctionUpgrades.lua  browse searches for gear (Upgrades tab)
 │  ├─ Income.lua           the gold: what each change is about, history per day, gaming session
-│  └─ FarmSession.lua      farming sessions: clock, loot and its value, goal, past sessions
+│  └─ FarmSession.lua      farming sessions: clock, gold received, items looted, goal, past sessions
 ├─ Game/Forever.lua        SR.Game: every Forever-specific API call (see its header)
 ├─ Game/ForeverIncome.lua  SR.Game's gold, mail, loot, server clock and away functions
 ├─ Data/Forever/           Recipes, MapOverlays, Gear and GuideRoutes (generated), Gathering, Content and GearRules (hand-kept)

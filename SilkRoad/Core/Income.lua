@@ -85,7 +85,8 @@ local function Today(character)
 	return day
 end
 
-local function Add(sources, source, amount)
+-- Files an amount (negative: spent) in a table of sources.
+function Income.Add(sources, source, amount)
 	local entry = sources[source]
 	if not entry then
 		entry = { income = 0, spent = 0 }
@@ -97,6 +98,7 @@ local function Add(sources, source, amount)
 		entry.spent = entry.spent - amount
 	end
 end
+local Add = Income.Add
 
 -- { income, spent, net } of a table of sources.
 function Income.Sum(sources)
@@ -371,11 +373,16 @@ function Income:GetSources(key, days)
 	return total
 end
 
--- A tooltip line per source with anything in it.
-function Income.AddSourceLines(tooltip, sources)
+-- A tooltip line per source with anything in it: its result, or only what
+-- it gave ("income") or took ("spent").
+function Income.AddSourceLines(tooltip, sources, only)
 	for _, source in ipairs(Income.SOURCES) do
 		local entry = sources and sources[source.key]
-		if entry then
+		if entry and only then
+			if entry[only] > 0 then
+				tooltip:AddDoubleLine(source.label, SR.Util.FormatMoney(entry[only]), 1, 0.82, 0, 1, 1, 1)
+			end
+		elseif entry then
 			tooltip:AddDoubleLine(source.label, SR.Util.FormatProfit(entry.income - entry.spent), 1, 0.82, 0, 1, 1, 1)
 		end
 	end

@@ -1,5 +1,5 @@
 --[[ SilkRoad - UI/FarmWindow.lua
-	The farming session's own small window: its clock, what it earned, the
+	The farming session's own small window: its clock, the gold it gave, the
 	items looted (hidden until asked for) and the buttons to run it. Opened from the Income page or
 	with /silkroad track; it can stay open while playing.
 
@@ -19,7 +19,7 @@ local FRAME_NAME = "SilkRoadFarmFrame"
 local WIDTH, LIST_WIDTH = 420, 540 -- wider with the loot list open
 local LINE_HEIGHT = 17
 local BAR_HEIGHT = 14
-local TOTALS_HEIGHT = 42 + 5 * LINE_HEIGHT + BAR_HEIGHT + 18
+local TOTALS_HEIGHT = 42 + 3 * LINE_HEIGHT + BAR_HEIGHT + 18
 local COMPACT_HEIGHT = 26 + TOTALS_HEIGHT + 34 -- title, totals, buttons
 local LIST_HEIGHT = 240                        -- more with the loot list open
 
@@ -131,22 +131,20 @@ function FarmWindow:CreateLine(key, label, tooltip)
 	self.lines[key] = line
 end
 
--- Gold that moved without being farmed, by source.
-local function ShowOthers(line)
+-- Where the gold came from, and where it went.
+local function ShowGold(line)
 	GameTooltip:SetOwner(line, "ANCHOR_RIGHT")
-	GameTooltip:SetText(L["Not counted"], 1, 1, 1)
-	GameTooltip:AddLine(L.FARM_OTHERS_TOOLTIP, 1, 0.82, 0, true)
-	SR.Income.AddSourceLines(GameTooltip, SR.DB.char.farm.others)
+	GameTooltip:SetText(L["Gold earned"], 1, 1, 1)
+	GameTooltip:AddLine(L.FARM_GOLD_TOOLTIP, 1, 0.82, 0, true)
+	SR.Income.AddSourceLines(GameTooltip, SR.DB.char.farm.sources, "income")
 	GameTooltip:Show()
 end
 
-local function ShowGold(line)
-	local gold = SR.DB.char.farm.gold or {}
+local function ShowSpent(line)
 	GameTooltip:SetOwner(line, "ANCHOR_RIGHT")
-	GameTooltip:SetText(L["Gold"], 1, 1, 1)
-	for _, key in ipairs({ "loot", "quest", "mail" }) do
-		GameTooltip:AddDoubleLine(SR.Income.SOURCE_LABELS[key], Util.FormatMoney(gold[key] or 0), 1, 0.82, 0, 1, 1, 1)
-	end
+	GameTooltip:SetText(L["Spent"], 1, 1, 1)
+	GameTooltip:AddLine(L.FARM_SPENT_TOOLTIP, 1, 0.82, 0, true)
+	SR.Income.AddSourceLines(GameTooltip, SR.DB.char.farm.sources, "spent")
 	GameTooltip:Show()
 end
 
@@ -178,7 +176,6 @@ local function ShowItem(rowFrame, row)
 	GameTooltip:AddDoubleLine(L["Vendor, each"], FormatVendor(row.vendor), 1, 0.82, 0, 1, 1, 1)
 	GameTooltip:AddDoubleLine(L["Auction house, each, after the cut"], FormatAuction(row.auction, row), 1, 0.82, 0, 1, 1, 1)
 	SR.Prices:AddSupplyLine(GameTooltip, row.supplyWarning)
-	GameTooltip:AddLine(L["The higher one counts in the total."], 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
 
@@ -217,11 +214,9 @@ function FarmWindow:Create()
 	frame.Status:SetPoint("TOPRIGHT", -12, -15)
 
 	self.lines = {}
-	self:CreateLine("gold", L["Gold (loot, quests, mail)"], ShowGold)
-	self:CreateLine("items", L["Value of the items"])
-	self:CreateLine("total", L["Total"])
+	self:CreateLine("gold", L["Gold earned"], ShowGold)
 	self:CreateLine("perHour", L["Per hour"])
-	self:CreateLine("others", L["Not counted"], ShowOthers)
+	self:CreateLine("spent", L["Spent"], ShowSpent)
 
 	-- The goal: a bar, with the figures written over it.
 	local goal = CreateFrame("Button", nil, totals)
@@ -307,14 +302,8 @@ function FarmWindow:Refresh()
 	frame.Timer:SetText(Util.FormatClock(result.elapsed))
 	frame.Status:SetText(self.GetStatusText())
 	lines.gold.Value:SetText(Util.FormatMoney(result.gold))
-	local items = Util.FormatMoney(result.itemValue)
-	if result.unpriced > 0 then
-		items = ("|cff808080%s|r  %s"):format(L["%d without a price"]:format(result.unpriced), items)
-	end
-	lines.items.Value:SetText(items)
-	lines.total.Value:SetText(Util.FormatMoney(result.total))
 	lines.perHour.Value:SetText(Util.FormatMoney(result.perHour))
-	lines.others.Value:SetText(Util.FormatProfit(SR.Income.Sum(SR.DB.char.farm.others).net))
+	lines.spent.Value:SetText(Util.FormatMoney(result.spent))
 	self:RefreshGoal(result)
 	self.UpdateButtons(frame.StartButton, frame.StopButton, frame.ResetButton)
 
@@ -323,7 +312,7 @@ function FarmWindow:Refresh()
 	end
 	local finished = SR.FarmSession:GetStatus() == "finished" -- its prices are those of the end
 	local rows = {}
-	for index, row in ipairs(result.rows) do
+	for index, row in ipairs(SR.FarmSession:GetItems()) do
 		local display = Util.GetItemDisplay(row.itemID)
 		local suffixed = row.link and row.link:match("%[(.-)%]") -- "of the Bear"
 		rows[index] = {
