@@ -335,8 +335,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   (`C_AuctionHouse.GetItemKeySampleLink`), as Blizzard does. Never compare gear by ID alone.
 - **Tooltip text isn't English with other words:** order, spaces, commas and class names (one for men,
   another for women) change with the language: "체력 +7", "+7耐力", "+7 p. de aguante". Build patterns from
-  the client's global strings (`NumberPattern`, `SplitList` in `Game/Forever.lua`), never from what English
-  looks like. `tests/gear_text.lua` runs with Blizzard's strings for all ten languages.
+  the client's global strings (`ClassAllowed` in `Game/Forever.lua`), never from what English looks like,
+  and read no text when the game gives the number: `C_Item.GetItemStats` of a variant's link has its suffix's stats. `tests/gear_text.lua` runs with Blizzard's strings for all ten languages.
 - **Variant prices:** suffixes share the item ID, so an auction price by ID is the lowest of all
   variants. Pass `SR.Game.GetVariant(itemID, link, title)` to the `SR.Prices` auction functions for
   the exact one (nil when unknown; never show another variant's). Variants are filed by suffix
@@ -542,5 +542,5 @@ prices box, the Raw cost
 numbers for multi-step recipes, and the planner's colour corrections over a long levelling
 session, the Leveling Guide's mode dropdown and second-row layout, and all of gear upgrades: the
 category menu's look and both layouts, the stats `C_Item.GetItemStats` gives (ratings, dps, armour),
-suffix stats and links from item key tooltips, the scores Poise, Pawn and Zygor answer with, how
+links from auction house item keys, the scores Poise, Pawn and Zygor answer with, how
 many filters a browse search takes ("All gear").

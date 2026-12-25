@@ -3473,7 +3473,7 @@ M.Advance(3)
 
 step("upgrades: the auction house tab")
 M.browse = { { 12640, 5000000, 1, 61 }, { 13404, 0, 1, 62 }, { 16731, 20000, 1, 60, 5 }, { 11815, 100, 1, 58 }, { 16731, 10000, 1, 60 } }
-M.suffixes[5] = { name = "of the Bear", lines = { "+40 Strength" }, bonus = 12949 }
+M.suffixes[5] = { name = "of the Bear", lines = { "+40 Strength" }, stats = { ITEM_MOD_STRENGTH_SHORT = 30 }, bonus = 12949 }
 for _, itemID in ipairs({ 12640, 13404, 16731 }) do M.ahNotCommodity[itemID] = true end
 SR:SetSetting("autoScan", false)
 M.OpenAuctionHouse()

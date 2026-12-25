@@ -1331,7 +1331,8 @@ end
 
 -- Gear: M.gear[itemID] = { slot = inventory type, classID, subclassID, level =
 -- required, itemLevel, stats = { [stat key] = value }, classes = "Mage, Priest" }.
--- M.equipped[equipment slot] = itemID. M.suffixes[n] = { name, lines = { "+5 Stamina" } }.
+-- M.equipped[equipment slot] = itemID. M.suffixes[n] = { name, bonus,
+-- lines = { "+5 Stamina" }, stats = { [stat key] = value } }.
 M.gear, M.equipped, M.suffixes = {}, {}, {}
 M.class = "WARRIOR"
 define("UnitClass", function(unit)
@@ -1448,7 +1449,19 @@ define("C_Item", {
 	GetItemStats = function(link)
 		assert(type(link) == "string", "GetItemStats: link expected")
 		local gear = M.gear[ResolveItem(link)]
-		return gear and gear.stats
+		local stats = {}
+		for key, value in pairs(gear and gear.stats or {}) do
+			stats[key] = value
+		end
+		-- Seen in game: a variant's link gives its suffix's stats too.
+		for _, suffix in pairs(M.suffixes) do
+			if suffix.bonus and link:find(":1:" .. suffix.bonus .. ":", 1, true) then
+				for key, value in pairs(suffix.stats or {}) do
+					stats[key] = (stats[key] or 0) + value
+				end
+			end
+		end
+		return gear and stats
 	end,
 	GetItemInventorySlotInfo = function(slot)
 		assert(type(slot) == "number", "GetItemInventorySlotInfo: inventory type expected")

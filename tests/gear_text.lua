@@ -12,65 +12,34 @@ end
 M.FireEvent("ADDON_LOADED", "SilkRoad")
 M.FireEvent("PLAYER_LOGIN")
 
--- What each language writes: a stamina and an attack power line, the warrior
--- and mage classes (men, women), and an item's name with a suffix.
+-- What each language writes: a stamina line, the warrior and mage classes (men,
+-- women), and an item's name with a suffix.
 local TEXTS = {
-	enUS = { "+7 Stamina", "Equip: Increases attack power by 20.", { "Warrior", "Warrior" }, { "Mage", "Mage" }, "Blade of Test" },
-	deDE = { "+7 Ausdauer", "Anlegen: Erhöht die Angriffskraft um 20.", { "Krieger", "Kriegerin" }, { "Magier", "Magierin" }, "Blade of Test" },
-	esES = { "+7 p. de aguante", nil, { "Guerrero", "Guerrera" }, { "Mago", "Maga" }, "Blade of Test" },
-	esMX = { "+7 p. de aguante", nil, { "Guerrero", "Guerrera" }, { "Mago", "Maga" }, "Blade of Test" },
-	frFR = { "+7 Endurance", nil, { "Guerrier", "Guerrière" }, { "Mage", "Mage" }, "Blade of Test" },
-	koKR = { "체력 +7", "착용 효과: 전투력이 20만큼 증가합니다.", { "전사", "전사" }, { "마법사", "마법사" }, "of Test Blade" },
-	ptBR = { "+7 de Vigor", nil, { "Guerreiro", "Guerreira" }, { "Mago", "Maga" }, "Blade of Test" },
-	ruRU = { "+7 к выносливости", nil, { "Воин", "Воин" }, { "Маг", "Маг" }, "Blade of Test" },
-	zhCN = { "+7 耐力", nil, { "战士", "战士" }, { "法师", "法师" }, "of TestBlade" },
-	zhTW = { "+7耐力", nil, { "戰士", "戰士" }, { "法師", "法師" }, "of TestBlade" },
+	enUS = { "+7 Stamina", { "Warrior", "Warrior" }, { "Mage", "Mage" }, "Blade of Test" },
+	deDE = { "+7 Ausdauer", { "Krieger", "Kriegerin" }, { "Magier", "Magierin" }, "Blade of Test" },
+	esES = { "+7 p. de aguante", { "Guerrero", "Guerrera" }, { "Mago", "Maga" }, "Blade of Test" },
+	esMX = { "+7 p. de aguante", { "Guerrero", "Guerrera" }, { "Mago", "Maga" }, "Blade of Test" },
+	frFR = { "+7 Endurance", { "Guerrier", "Guerrière" }, { "Mage", "Mage" }, "Blade of Test" },
+	koKR = { "체력 +7", { "전사", "전사" }, { "마법사", "마법사" }, "of Test Blade" },
+	ptBR = { "+7 de Vigor", { "Guerreiro", "Guerreira" }, { "Mago", "Maga" }, "Blade of Test" },
+	ruRU = { "+7 к выносливости", { "Воин", "Воин" }, { "Маг", "Маг" }, "Blade of Test" },
+	zhCN = { "+7 耐力", { "战士", "战士" }, { "法师", "法师" }, "of TestBlade" },
+	zhTW = { "+7耐力", { "戰士", "戰士" }, { "法師", "法師" }, "of TestBlade" },
 }
-local STATS = {
-	STRENGTH = "strength", AGILITY = "agility", STAMINA = "stamina", INTELLECT = "intellect", SPIRIT = "spirit",
-	ATTACK_POWER = "attackPower", RANGED_ATTACK_POWER = "rangedAttackPower", FERAL_ATTACK_POWER = "feralAttackPower",
-	CRIT_RATING = "crit", CRIT_RANGED_RATING = "rangedCrit", CRIT_SPELL_RATING = "spellCrit",
-	HIT_RATING = "hit", HIT_RANGED_RATING = "rangedHit", HIT_SPELL_RATING = "spellHit", HASTE_RATING = "haste",
-	SPELL_POWER = "spellPower", SPELL_DAMAGE_DONE = "spellDamage", SPELL_HEALING_DONE = "healing",
-	ARCANE_DAMAGE_DONE = "arcaneDamage", FIRE_DAMAGE_DONE = "fireDamage", FROST_DAMAGE_DONE = "frostDamage",
-	NATURE_DAMAGE_DONE = "natureDamage", SHADOW_DAMAGE_DONE = "shadowDamage", HOLY_DAMAGE_DONE = "holyDamage",
-	MANA_REGENERATION = "manaRegen", DEFENSE_SKILL_RATING = "defense", DODGE_RATING = "dodge", PARRY_RATING = "parry",
-	BLOCK_RATING = "block", BLOCK_VALUE = "blockValue", EXTRA_ARMOR = "bonusArmor",
-}
-local stamina, attackPower, warrior, mage, fullName = unpack(TEXTS[M.locale], 1, 5)
+local stamina, warrior, mage, fullName = unpack(TEXTS[M.locale])
 
--- Suffix stats.
+-- Suffix stats: the game's numbers, whatever the tooltip says.
 local SWORD, BONUS = 15259, 12728
 M.items[SWORD] = { name = "Blade", icon = 1, quality = 2, sellPrice = 1 }
 M.localizedItemNames[SWORD] = "Blade"
 M.itemClasses[SWORD] = 2
-M.gear[SWORD] = { slot = 13, classID = 2, subclassID = 7, level = 1, itemLevel = 10, stats = {} }
-M.suffixes[1] = { name = "of Test", lines = {}, bonus = BONUS }
-local function Read(...)
-	M.suffixes[1].lines = { ... }
-	return SR.Game.ReadGearLink(M.VariantLink(SWORD, 1)).stats
-end
-check(Read(stamina).stamina == 7, "stamina, as written in the game")
-check(Read("|cff1eff00" .. stamina .. "|r").stamina == 7, "a coloured line")
-check(Read((stamina:gsub("%+", "-"))).stamina == -7, "a stat taken away")
-check(Read(stamina, (stamina:gsub("7", "3"))).stamina == 7, "an enchantment's line doesn't replace the item's")
-check(next(Read(stamina .. " x", "x " .. stamina)) == nil, "a longer sentence isn't a stat")
-if attackPower then
-	check(Read(attackPower).attackPower == 20, "attack power, as written in the game")
-end
-local lines, value = {}, 0
-for key, stat in pairs(STATS) do
-	value = value + 1
-	local text = _G["ITEM_MOD_" .. key]:gsub("%%c", "+"):gsub("%%s", value)
-	lines[value] = value % 2 == 0 and ITEM_SPELL_TRIGGER_ONEQUIP .. " " .. text or text
-	STATS[key] = { stat = stat, value = value }
-	check(Read("+9 " .. _G["ITEM_MOD_" .. key .. "_SHORT"])[stat] == 9 or M.locale == "deDE" and stat == "blockValue",
-		key .. " by its short name")
-end
-local stats = Read(unpack(lines))
-for key, expected in pairs(STATS) do
-	check(stats[expected.stat] == expected.value, key .. " from Blizzard's string: " .. tostring(stats[expected.stat]))
-end
+M.gear[SWORD] = { slot = 13, classID = 2, subclassID = 7, level = 1, itemLevel = 10,
+	stats = { ITEM_MOD_STAMINA_SHORT = 2 } }
+M.suffixes[1] = { name = "of Test", lines = { stamina }, bonus = BONUS,
+	stats = { ITEM_MOD_STAMINA_SHORT = 5, ITEM_MOD_ATTACK_POWER_SHORT = 32 } }
+local stats = SR.Game.ReadGearLink(M.VariantLink(SWORD, 1)).stats
+check(stats.stamina == 7 and stats.attackPower == 32, "a variant's own stats")
+check(SR.Game.ReadGear(SWORD).stats.stamina == 2, "the plain item's, without the suffix")
 
 -- Class lists.
 local function Allowed(...)

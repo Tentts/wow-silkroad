@@ -609,20 +609,16 @@ local STAT_KEYS = {
 	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps", RESISTANCE0_NAME = "armor",
 }
 
--- Stats with several keys: the one that names them.
-local MAIN_STAT_KEYS = {
-	crit = "ITEM_MOD_CRIT_RATING_SHORT", hit = "ITEM_MOD_HIT_RATING_SHORT",
-	attackPower = "ITEM_MOD_ATTACK_POWER_SHORT", manaRegen = "ITEM_MOD_MANA_REGENERATION_SHORT",
-}
-
 -- A stat's name in the client's language ("Stamina").
 local statLabels
 local function StatLabels()
 	if not statLabels then
 		statLabels = {}
 		for key, stat in pairs(STAT_KEYS) do
-			statLabels[stat] = _G[MAIN_STAT_KEYS[stat] or key]
+			statLabels[stat] = statLabels[stat] or _G[key]
 		end
+		statLabels.crit, statLabels.hit = ITEM_MOD_CRIT_RATING_SHORT, ITEM_MOD_HIT_RATING_SHORT
+		statLabels.attackPower, statLabels.manaRegen = ITEM_MOD_ATTACK_POWER_SHORT, ITEM_MOD_MANA_REGENERATION_SHORT
 	end
 	return statLabels
 end
@@ -631,6 +627,7 @@ function Game.GetStatName(stat)
 	return StatLabels()[stat] or stat
 end
 
+-- A variant's own link gives its suffix's stats too ("of Power": attack power).
 local function ReadStats(link)
 	local stats = {}
 	for key, value in pairs(C_Item.GetItemStats(link) or {}) do
@@ -647,14 +644,6 @@ end
 local function PlainText(text)
 	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", "")
 		:gsub("\194\160", " "):gsub("\226\128\175", " "))
-end
-
--- One of the client's strings with a number in it ("%c%s Stamina",
--- "체력 %c%s", also "%2$s") as a pattern that captures the number.
-local function NumberPattern(template)
-	local pattern = SR.Util.Lower(PlainText(template)):gsub("%%%d%$", "%%"):gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
-	pattern = pattern:gsub("%%c%%([sd])", "%%%1"):gsub("%%[sd]", "([+-]?%%d+)")
-	return "^" .. pattern .. "$"
 end
 
 -- Commas of every language. Some take several bytes, so they can't go in a [set].
@@ -707,64 +696,6 @@ local function ClassAllowed(lines)
 	return true
 end
 
--- How the client writes each stat: { { stat, pattern }, ... } from its full
--- strings (ITEM_MOD_STAMINA), and the stats by name for "+7 Stamina" lines.
-local statPatterns, statsByName
-local function StatTexts()
-	if not statPatterns then
-		statPatterns, statsByName = {}, {}
-		for key, stat in pairs(STAT_KEYS) do
-			local template = rawget(_G, (key:gsub("_SHORT$", ""))) -- not every stat has one
-			if key:find("_SHORT$") and template and (MAIN_STAT_KEYS[stat] or key) == key then
-				statPatterns[#statPatterns + 1] = { stat = stat, pattern = NumberPattern(template) }
-			end
-		end
-		for stat, name in pairs(StatLabels()) do
-			statsByName[SR.Util.Lower(PlainText(name))] = stat
-		end
-		-- German has one name for both.
-		statsByName[SR.Util.Lower(PlainText(StatLabels().block))] = "block"
-	end
-	return statPatterns, statsByName
-end
-
--- The stat a tooltip line gives, and how much; nil for any other line.
-local function ReadStatLine(text)
-	local patterns, byName = StatTexts()
-	text = SR.Util.Lower(PlainText(text))
-	local equip = SR.Util.Lower(PlainText(ITEM_SPELL_TRIGGER_ONEQUIP))
-	if text:sub(1, #equip) == equip then -- "Equip: Increases attack power by 20."
-		text = text:sub(#equip + 1):match("^%s*(.*)$")
-	end
-	for _, entry in ipairs(patterns) do
-		local value = text:match(entry.pattern)
-		if value then
-			return entry.stat, tonumber(value)
-		end
-	end
-	local value, name = text:match("^%+(%d+)%s*(.+)$")
-	if not value then
-		name, value = text:match("^(.-)%s*%+(%d+)$")
-	end
-	if value and byName[name] then
-		return byName[name], tonumber(value)
-	end
-end
-
--- What a random suffix ("of the Bear") adds isn't in the item's own stats,
--- only in the tooltip of the variant's link: "+7 Stamina" lines. A stat's first
--- line is the item's; enchantments and effects come after it.
-local function ReadSuffixStats(stats, lines)
-	local found = {}
-	for _, line in ipairs(lines) do
-		local stat, value = ReadStatLine(line.leftText or "")
-		if stat and not found[stat] then
-			found[stat] = true
-			stats[stat] = value
-		end
-	end
-end
-
 local function TooltipLines(data)
 	return data and data.lines or {}
 end
@@ -782,7 +713,7 @@ local function BuildGear(item, itemID)
 	return {
 		itemID = itemID, name = name, link = link, quality = quality, itemLevel = itemLevel or 0, minLevel = minLevel or 0,
 		classID = classID, subclassID = subclassID, slot = C_Item.GetItemInventoryTypeByID(itemID), icon = icon,
-		bound = BIND_ON_PICKUP[bindType] == true, stats = ReadStats(link),
+		bound = BIND_ON_PICKUP[bindType] == true, stats = ReadStats(type(item) == "string" and item or link),
 	}
 end
 
@@ -829,9 +760,6 @@ function Game.ReadGearLink(link)
 	if gear then
 		gear.link = link
 		gear.suffix = Game.GetSuffixFromLink(link)
-		if gear.suffix then
-			ReadSuffixStats(gear.stats, TooltipLines(C_TooltipInfo.GetHyperlink(link)))
-		end
 	end
 	return gear
 end
