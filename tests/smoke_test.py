@@ -183,6 +183,24 @@ return 11
 """
 
 
+# Every other translation: it's in the TOC, loads on its client and every page opens with it.
+OTHER_LOCALE_SCENARIO = """
+local M, SR = MOCK, SilkRoad
+M.FireEvent("ADDON_LOADED", "SilkRoad")
+M.FireEvent("PLAYER_LOGIN")
+for _, page in ipairs(SR.UI:GetPages()) do
+    SR.UI:OpenPage(page.id)
+end
+SR.FarmWindow:Show()
+local translated = 0
+for key, text in pairs(SR.L) do
+    assert(type(text) == "string" and text ~= "", "empty translation: " .. tostring(key))
+    translated = translated + 1
+end
+return translated
+"""
+
+
 def load_runtime(locale, api):
     """A fresh Lua 5.1 runtime with the mock client (in `locale`) and the addon loaded."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
@@ -254,6 +272,17 @@ def main():
         # The same addon on a Spanish client.
         lua, mock, run_chunk, _ = load_runtime("esES", api)
         checks += run_chunk(LOCALE_SCENARIO, "@locale-scenario")
+
+        # And on a client of each other language.
+        for path in sorted((ADDON_DIR / "Locales").glob("*.lua")):
+            if path.stem in ("enUS", "esES"):
+                continue
+            lua, mock, run_chunk, _ = load_runtime(path.stem, api)
+            texts = run_chunk(OTHER_LOCALE_SCENARIO, f"@locale-{path.stem}")
+            if texts < len(locales.defined_keys(path)):
+                print(f"FAILED: {path.stem} translates more texts than its client loads; is it in the TOC?")
+                return 1
+            checks += 1
     except LuaError as error:
         print("FAILED:", error)
         print("Last output:")

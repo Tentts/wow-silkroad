@@ -3,6 +3,10 @@
 ## Notes: Crafting, trading and gear companion: recipe profits, leveling guides, buy lists, farming spots and gear upgrades.
 ## Notes-esES: Compañero de fabricación, comercio y equipo: beneficios de recetas, guías de subida, listas de compra, dónde farmear y mejoras de equipo.
 ## Notes-esMX: Compañero de fabricación, comercio y equipo: beneficios de recetas, guías de subida, listas de compra, dónde farmear y mejoras de equipo.
+## Notes-deDE: Begleiter für Handwerk, Handel und Ausrüstung: Rezeptgewinne, Levelguides, Einkaufslisten, Farmgebiete und Ausrüstungsverbesserungen.
+## Notes-frFR: Compagnon d'artisanat, de commerce et d'équipement : profits des recettes, guides de progression, listes d'achats, zones de farm et améliorations d'équipement.
+## Notes-itIT: Assistente per artigianato, commercio ed equipaggiamento: profitti delle ricette, guide di livellamento, liste della spesa, zone di farming e miglioramenti dell'equipaggiamento.
+## Notes-ruRU: Помощник по ремеслу, торговле и экипировке: прибыль рецептов, руководства по прокачке, списки покупок, места добычи и улучшения экипировки.
 ## Author: Tentts
 ## Version: 0.9.7
 ## Category: Professions
@@ -21,7 +25,11 @@ Libs\LibAHTab\LibAHTab.lua
 
 # Localization: English base first, then translations (each applies only on its own client language)
 Locales\enUS.lua
+Locales\deDE.lua
 Locales\esES.lua
+Locales\frFR.lua
+Locales\itIT.lua
+Locales\ruRU.lua
 
 # Core: namespace, game-version ("flavor") detection, events, slash commands
 Core\Init.lua

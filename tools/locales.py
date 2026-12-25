@@ -11,8 +11,9 @@ How SilkRoad's strings work (see SilkRoad/Locales/enUS.lua):
   * Locales/<locale>.lua files only take effect on a client with that
     language (GetLocale()) and override what they translate.
 
-Exit status 1 when the code uses a symbolic key that enUS.lua doesn't define,
-or a locale file translates a key the code no longer uses.
+Exit status 1 when the code uses a symbolic key that enUS.lua doesn't define, or a
+locale file translates a key the code no longer uses, translates one twice, or doesn't
+keep the English text's placeholders (in their order) and colour codes.
 """
 import argparse
 import pathlib
@@ -84,7 +85,20 @@ def translations(path):
 
 
 def placeholders(text):
-    return sorted(PLACEHOLDER.findall(text))
+    """In order: string.format fills them in by position."""
+    return PLACEHOLDER.findall(text)
+
+
+COLOUR = re.compile(r"\|c[0-9a-fA-F]{8}|\|r")
+
+
+def colours(text):
+    return sorted(COLOUR.findall(text))
+
+
+def repeated_keys(path):
+    keys = [symbol or text for symbol, text in DEFINITION.findall(path.read_text(encoding="utf-8"))]
+    return sorted({key for key in keys if keys.count(key) > 1})
 
 
 def report():
@@ -109,11 +123,17 @@ def report():
         for key in unused:
             print(f"  UNUSED   {key!r} is translated but no longer used")
         problems += len(unused)
+        for key in repeated_keys(path):
+            print(f"  REPEATED {key!r} is translated more than once")
+            problems += 1
         english_text = translations(LOCALES / "enUS.lua")
         for key, value in translations(path).items():
             original = english_text.get(key, key)
             if placeholders(original) != placeholders(value):
                 print(f"  FORMAT   {key!r}: placeholders {placeholders(value)} don't match the English {placeholders(original)}")
+                problems += 1
+            if colours(original) != colours(value):
+                print(f"  COLOUR   {key!r}: colour codes {colours(value)} don't match the English {colours(original)}")
                 problems += 1
     return 1 if problems else 0
 
@@ -147,7 +167,7 @@ def template(locale):
         "",
     ]
     for key in sorted(symbols):
-        lines.append(f"-- L.{key} = {english.get(key, '?')}")
+        lines += [f"-- {line}" for line in f"L.{key} = {english.get(key, '?')}".split("\n")]
     lines.append("")
     for key in sorted(text):
         lines.append(f"-- L[{lua_quote(key)}] = {lua_quote(key)}")
