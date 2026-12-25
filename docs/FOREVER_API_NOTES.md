@@ -334,6 +334,9 @@ From Blizzard's API documentation for Forever, not yet checked in game:
 - `CHAT_MSG_LOOT` and `CHAT_MSG_MONEY` can carry secret text: check `issecretvalue` before
   reading it. Their texts are the global strings `LOOT_ITEM_SELF`, `YOU_LOOT_MONEY`,
   `LOOT_MONEY_SPLIT`... in the client's language.
+- Gold from containers and some quests comes with a system message instead
+  (`CHAT_MSG_SYSTEM`, `ERR_QUEST_REWARD_MONEY_S`: "Received %s."). In a first real session most
+  looted gold had no usable `CHAT_MSG_MONEY` in time, so coins in the loot window count as a sign too.
 - `UNIT_SPELLCAST_SUCCEEDED` can hide its spell and `UnitIsAFK` can return a secret value while
   chat is locked down.
 - `PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)` is the only way to tell a login from a

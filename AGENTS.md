@@ -106,7 +106,8 @@ never stored on the buttons.
 Gold (`Core/Income.lua`): `PLAYER_MONEY` says the gold changed, not why. `SR.Game.WatchMoney`
 (`Game/ForeverIncome.lua`) gives hints (source, exact amount or nil) and `GetMoneyContext` the window
 open; `Income` matches them half a second later (`Settle`), exact amounts first, and files the rest as
-"other". Never add a guess: a change made without SilkRoad is `untracked`, not income. Days are the
+"other", after `GetGainSource` (coins in a loot window, "Received..." messages). `/silkroad debug` prints what
+nothing explained. Never add a guess: a change made without SilkRoad is `untracked`, not income. Days are the
 server's (`SR.Game.GetServerDay`), never the PC's. A login starts a gaming session, a `/reload` or a
 loading screen doesn't. The footer of the main window shows the session's result.
 

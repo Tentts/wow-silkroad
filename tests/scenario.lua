@@ -4619,6 +4619,43 @@ end)()
 	Change(100)
 	Only("quest", 100, "the exact amount goes first")
 
+	-- Without a message that explains it
+	M.loot = { { money = true } }
+	M.FireEvent("LOOT_READY")
+	M.FireEvent("LOOT_OPENED")
+	Change(32)
+	M.FireEvent("LOOT_CLOSED")
+	M.loot = {}
+	Only("loot", 32, "coins seen in the loot window")
+	M.loot = { { money = true } }
+	M.FireEvent("LOOT_READY")
+	M.FireEvent("LOOT_CLOSED")
+	M.loot = {}
+	Change(33)
+	Only("loot", 33, "also just after it closes")
+	M.loot = { { 2589 } }
+	M.FireEvent("LOOT_READY")
+	Change(34)
+	M.FireEvent("LOOT_CLOSED")
+	M.loot = {}
+	Only("other", 34, "a window without coins explains nothing")
+	M.loot = { { money = true } }
+	M.FireEvent("LOOT_READY")
+	Change(-35)
+	M.FireEvent("LOOT_CLOSED")
+	M.loot = {}
+	Only("other", -35, "nor do coins explain gold spent")
+	Change(36)
+	M.FireEvent("CHAT_MSG_SYSTEM", "Received 36 Copper.")
+	Only("loot", 36, "a container's gold, with its message after the change")
+	M.FireEvent("QUEST_TURNED_IN", 100, 500, 0)
+	M.FireEvent("CHAT_MSG_SYSTEM", "Received 37 Copper.")
+	Change(37)
+	Only("quest", 37, "a quest's, when only its message says there's gold")
+	M.FireEvent("CHAT_MSG_SYSTEM", "Received a warning.")
+	Change(38)
+	Only("other", 38, "other system messages explain nothing")
+
 	-- Mail
 	M.mail = {
 		{ "Auction successful: Linen Cloth", 950, invoice = "seller" },

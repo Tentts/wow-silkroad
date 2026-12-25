@@ -1810,6 +1810,7 @@ define("RepairAllItems", function() end)
 
 -- The client's messages, in its language (GlobalStrings).
 local SPANISH_MESSAGES = {
+	ERR_QUEST_REWARD_MONEY_S = "Recibido %s.",
 	YOU_LOOT_MONEY = "Despojas %s", YOU_LOOT_MONEY_GUILD = "Obtienes %s (%s depositado en el banco de hermandad)", YOU_LOOT_MONEY_MOD = "Despojas %s (+%s)",
 	LOOT_MONEY_SPLIT = "Tu parte del botín es %s.", LOOT_MONEY_SPLIT_GUILD = "Tu parte del botín es %s. (%s depositado en el banco de hermandad)",
 	LOOT_MONEY_SPLIT_MOD = "Tu parte del botín es %s (+%s).",
@@ -1821,6 +1822,7 @@ local SPANISH_MESSAGES = {
 	AUCTION_REMOVED_MAIL_SUBJECT = "Subasta cancelada: %s", AUCTION_EXPIRED_MAIL_SUBJECT = "Subasta terminada: %s",
 }
 local MESSAGES = {
+	ERR_QUEST_REWARD_MONEY_S = "Received %s.",
 	YOU_LOOT_MONEY = "You loot %s", YOU_LOOT_MONEY_GUILD = "You loot %s (%s deposited to guild bank)", YOU_LOOT_MONEY_MOD = "You loot %s (+%s)",
 	LOOT_MONEY_SPLIT = "Your share of the loot is %s.", LOOT_MONEY_SPLIT_GUILD = "Your share of the loot is %s. (%s deposited to guild bank)",
 	LOOT_MONEY_SPLIT_MOD = "Your share of the loot is %s (+%s)",

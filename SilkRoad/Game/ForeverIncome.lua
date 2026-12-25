@@ -16,6 +16,8 @@
 	                                       sign, seconds) says what a change is about: amount (signed)
 	                                       when known, else only its sign; good for that many seconds
 	SR.Game.GetMoneyContext(amount)        what a change is about from the windows open, or nil
+	SR.Game.GetGainSource()                what gold just gained is about, from signs seen before or
+	                                       after it (coins in a loot window, system messages), or nil
 	SR.Game.WatchLoot(handlers)            handlers.OnLoot({ itemID, count, source, variant }) for each
 	                                       item looted, handlers.OnDisenchant() as one starts
 	SR.Game.SetLootWatching(enabled)       the loot events are only listened to while enabled
@@ -131,6 +133,7 @@ end
 local MESSAGE_SECONDS = 2  -- a message and the gold it's about arrive together
 local ACTION_SECONDS = 10  -- the player's action, then the server's answer
 local WINDOW_GRACE = 2     -- the gold can change just after the window closes
+local EVIDENCE_SECONDS = 3 -- coins seen in a loot window, then the gold
 local MAIL_MEMORY = 20     -- mails taken lately, for addons that empty the mailbox
 
 -- What a change of gold is about while a window is open. gains = false: such
@@ -241,6 +244,34 @@ function Game.GetMoneyContext(amount)
 	return recent and recent.source or nil
 end
 
+-- Signs of gold gained that no exact hint explained: coins in a loot window,
+-- or "Received %s.", the system message for containers and some quests. They
+-- can come after the gold does, so ask once the change has settled.
+local lootMoney = {} -- open: a loot window with coins is; at: when one was last seen
+local receivedAt, questTurnedInAt
+
+local function Recent(at)
+	return at and GetTime() - at <= EVIDENCE_SECONDS
+end
+
+function Game.GetGainSource()
+	if lootMoney.open or Recent(lootMoney.at) then
+		return "loot"
+	elseif Recent(receivedAt) then
+		return Recent(questTurnedInAt) and "quest" or "loot"
+	end
+	return nil
+end
+
+local function ReadLootMoney()
+	for slot = 1, GetNumLootItems() do
+		if GetLootSlotType(slot) == Enum.LootSlotType.Money then
+			lootMoney.open, lootMoney.at = true, GetTime()
+			return
+		end
+	end
+end
+
 function Game.WatchMoney(onChange, onHint)
 	local repairCost = 0
 	local merchant = WINDOWS[2]
@@ -258,6 +289,7 @@ function Game.WatchMoney(onChange, onHint)
 
 	-- No window outlives a loading screen, even if its closing went unseen.
 	SR:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+		lootMoney.open = false
 		for _, window in ipairs(WINDOWS) do
 			window.open, window.closedAt = false, nil
 		end
@@ -272,9 +304,28 @@ function Game.WatchMoney(onChange, onHint)
 
 	-- Quests give the exact amount.
 	SR:RegisterEvent("QUEST_TURNED_IN", function(_, _, _, money)
+		questTurnedInAt = GetTime()
 		money = Readable(money)
 		if money and money > 0 then
 			onHint("quest", money, 1, MESSAGE_SECONDS)
+		end
+	end)
+
+	-- What the messages below don't say, or not in time.
+	SR:RegisterEvent("LOOT_READY", ReadLootMoney)
+	SR:RegisterEvent("LOOT_OPENED", ReadLootMoney)
+	SR:RegisterEvent("LOOT_CLOSED", function()
+		if lootMoney.open then
+			lootMoney.open, lootMoney.at = false, GetTime()
+		end
+	end)
+	local receivedPattern
+	SR:RegisterEvent("CHAT_MSG_SYSTEM", function(_, text)
+		text = Readable(text)
+		receivedPattern = receivedPattern or MessagePattern(ERR_QUEST_REWARD_MONEY_S)
+		local amount = text and text:match(receivedPattern)
+		if amount and ParseMoney(amount) then
+			receivedAt = GetTime()
 		end
 	end)
 

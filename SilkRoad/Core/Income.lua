@@ -4,8 +4,8 @@
 
 	The game only says that the gold changed. SilkRoad compares it with what
 	it was and looks for what explains the difference (SR.Game.WatchMoney's
-	hints, then the window that was open). What nothing explains is "other":
-	never guessed.
+	hints, then the window that was open, then the coins seen in a loot window).
+	What nothing explains is "other": never guessed.
 
 	A gaming session starts at login; a /reload goes on with it. Days are the
 	server's. The history of every character is account-wide (SilkRoadDB.income),
@@ -156,7 +156,11 @@ function Income:Explain(change)
 			return
 		end
 	end
-	self:Record(change.context or "other", left)
+	local source = change.context or left > 0 and SR.Game.GetGainSource() or nil
+	if not source then
+		SR:Debug(("income: nothing explains %d copper (%d hints waiting)"):format(left, #hints))
+	end
+	self:Record(source or "other", left)
 end
 
 -- Explains every change still waiting. Runs on its own a moment after the
