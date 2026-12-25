@@ -150,6 +150,40 @@ function Util.TimeAgo(timestamp, detailed)
 	return L["%d days ago"]:format(math.floor(seconds / 86400))
 end
 
+-- Capital -> small letter, for text string.lower can't handle (it only knows A-Z).
+-- Built from UTF-8 bytes: the blocks keep both cases a fixed distance apart.
+local LOWER = {
+	["\197\146"] = "\197\147", -- OE ligature (French)
+	["\197\184"] = "\195\191", -- Y with diaeresis (French)
+	["\225\186\158"] = "\195\159", -- sharp s (German)
+}
+for byte = 65, 90 do -- A to Z
+	LOWER[string.char(byte)] = string.char(byte + 32)
+end
+for byte = 128, 158 do -- accented Latin letters, U+00C0 to U+00DE
+	if byte ~= 151 then -- the multiplication sign
+		LOWER["\195" .. string.char(byte)] = "\195" .. string.char(byte + 32)
+	end
+end
+for byte = 128, 143 do -- Cyrillic U+0400 to U+040F, Yo among them
+	LOWER["\208" .. string.char(byte)] = "\209" .. string.char(byte + 16)
+end
+for byte = 144, 159 do -- Cyrillic A to Pe
+	LOWER["\208" .. string.char(byte)] = "\208" .. string.char(byte + 32)
+end
+for byte = 160, 175 do -- Cyrillic Er to Ya
+	LOWER["\208" .. string.char(byte)] = "\209" .. string.char(byte - 32)
+end
+
+-- Lower case in every language SilkRoad speaks. Use it instead of string.lower for
+-- names and anything the player types (the client has no UTF-8 lower-case function).
+function Util.Lower(text)
+	if not text:find("[\128-\255]") then
+		return text:lower() -- plain ASCII, by far the most common
+	end
+	return (text:gsub("[A-Z\195\197\208\225][\128-\191]*", LOWER))
+end
+
 function Util.ColorText(text, hex)
 	return "|c" .. hex .. text .. "|r"
 end

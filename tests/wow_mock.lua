@@ -916,6 +916,10 @@ define("WrapTextInColorCode", function(text, hex)
 	return "|c" .. hex .. text .. "|r"
 end)
 
+define("strlenutf8", function(text)
+	assert(type(text) == "string", "strlenutf8: string expected")
+	return select(2, text:gsub("[^\128-\191]", ""))
+end)
 define("GetMoneyString", function(copper, separateThousands)
 	assert(type(copper) == "number" and copper >= 0 and copper == math.floor(copper),
 		"GetMoneyString: non-negative whole copper expected, got " .. tostring(copper))

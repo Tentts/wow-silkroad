@@ -281,6 +281,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `Page:Option`, `Page:Resale` and `Page:Specialization`, never `settings.guide` directly.
   `Planner:Alternatives` offers the swaps, `Planner:RouteToKeep` makes the list to save, and
   `Recipes:ForgetDroppedRoutes` clears a profession that was dropped.
+- **Comparing text:** `Util.Lower(text)` for names and anything typed; `string.lower` only knows A-Z,
+  so keep it for text that is always English (slash commands, keys). `strlenutf8` counts characters.
 - **Items:** `Util.GetItemDisplay(itemID)` for name, icon and quality (it asks the client
   for uncached items). Only react to `GET_ITEM_INFO_RECEIVED` for items requested through
   `Util.RequestItem`, because the client sends thousands of these.

@@ -14,6 +14,7 @@ addon touches is checked against the real Forever client API. Without it the
 mock is permissive and only the addon's own logic is exercised.
 """
 import argparse
+import locale as c_locale
 import os
 import pathlib
 import re
@@ -255,6 +256,10 @@ def main():
     else:
         print("API check off (pass --api to validate names against the Forever client API)")
 
+    # As in the game, Lua's lower() and character classes must only know ASCII; Windows'
+    # own code page would change single bytes of UTF-8 letters.
+    c_locale.setlocale(c_locale.LC_CTYPE, "C")
+    sys.stdout.reconfigure(errors="backslashreplace")
     mock = None
     try:
         lua, mock, run_chunk, file_count = load_runtime("enUS", api)

@@ -23,6 +23,7 @@
 ]]
 local _, SR = ...
 local L = SR.L
+local Util = SR.Util
 
 local Upgrades = SR:NewComponent("Upgrades")
 
@@ -702,7 +703,7 @@ local SCORES_PER_PASS = 60
 -- (fully) rated yet: worth building the rows again a moment later.
 function Upgrades:BuildRows(entries, filter)
 	local profile = self:GetProfile()
-	local text = filter.text and filter.text ~= "" and filter.text:lower()
+	local text = filter.text and filter.text ~= "" and Util.Lower(filter.text)
 	local rows, unrated = {}, 0
 	if not profile then
 		return rows, #entries -- the addon that scores gear isn't ready
@@ -710,7 +711,7 @@ function Upgrades:BuildRows(entries, filter)
 	SR.Scores:SetBudget(SCORES_PER_PASS)
 	for _, entry in ipairs(entries) do
 		local gear = entry.gear
-		if not text or gear.name:lower():find(text, 1, true) then
+		if not text or Util.Lower(gear.name):find(text, 1, true) then
 			local rating, final = self:Rate(gear, profile)
 			if not final then
 				unrated = unrated + 1

@@ -49,7 +49,7 @@ function BuyLists:GetLists()
 		lists[#lists + 1] = list
 	end
 	table.sort(lists, function(a, b)
-		return a.name:lower() < b.name:lower()
+		return Util.Lower(a.name) < Util.Lower(b.name)
 	end)
 	return lists
 end
@@ -62,8 +62,9 @@ function BuyLists:GetList(id)
 end
 
 function BuyLists:FindByName(name)
+	name = Util.Lower(name)
 	for _, list in pairs(self.store.lists) do
-		if list.name:lower() == name:lower() then
+		if Util.Lower(list.name) == name then
 			return list
 		end
 	end

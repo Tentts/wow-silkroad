@@ -5260,6 +5260,94 @@ end)()
 	settingsPage:SelectTab("general")
 	SR.DB:ResetSettings()
 	check(SR:GetSetting("farm.alertGold") == 0 and SR:GetSetting("farm.pauseAFK"), "settings go back to their defaults")
+	step("searches ignore case in every language")
+	local db = SR.DB.global
+	local savedLookups = db.recentLookups
+	local names = {
+		[990001] = "Ёлочная игрушка", [990002] = "Рулон ЛЬНЯНОЙ ткани", [990003] = "Übungsschwert",
+		[990004] = "Épée ŒUVRÉE", [990005] = "ÑANDÚ ÁGIL", [990006] = "Эскиз: «Ярость»",
+		[990007] = "Muster: „Zauberstoff“", [990008] = "Plan \"Quillon\"", [990009] = "Xylo«\194\160Qorvex\194\160»",
+	}
+	db.recentLookups = {}
+	for itemID, name in pairs(names) do
+		M.items[itemID] = { name = name, quality = 1, icon = 132889, sellPrice = 1 }
+		table.insert(db.recentLookups, itemID)
+	end
+	SR.ItemSearch:Reset()
+	local function Finds(text, itemID)
+		check(SR.ItemSearch:Find(text, 5)[1] == itemID, ("item search: %s finds %s"):format(text, names[itemID]))
+	end
+	Finds("ёлоч", 990001)
+	Finds("ЁЛОЧ", 990001)
+	Finds("рулон льняной", 990002)
+	Finds("übung", 990003)
+	Finds("ÉPÉE œuvrée", 990004)
+	Finds("ñandú ágil", 990005)
+	check(SR.ItemSearch:FindByName("рУЛОН льняной ТКАНИ") == 990002, "a full name in another case")
+	check(SR.ItemSearch:FindByName("éPÉE œuvrée") == 990004, "with accents too")
+	check(#SR.ItemSearch:Find("я", 5) == 0 and #SR.ItemSearch:Find("É", 5) == 0, "one letter of two bytes is still one letter")
+	check(#SR.ItemSearch:Find("яр", 5) > 0, "two are enough")
+
+	-- A shorter name with the text inside a word comes after a quoted word.
+	local function QuoteFirst(text, itemID)
+		M.items[990010] = { name = "x" .. text, quality = 1, icon = 132889, sellPrice = 1 }
+		db.recentLookups[10] = 990010
+		SR.ItemSearch:Reset()
+		check(SR.ItemSearch:Find(text, 5)[1] == itemID, "a word starts after a quote mark: " .. names[itemID])
+	end
+	QuoteFirst("ярость", 990006)
+	QuoteFirst("zauberstoff", 990007)
+	QuoteFirst("quillon", 990008)
+	QuoteFirst("qorvex", 990009)
+	db.recentLookups = savedLookups
+	for itemID = 990001, 990010 do M.items[itemID] = nil end
+	SR.ItemSearch:Reset()
+
+	local first, second = SR.BuyLists:Create("яблоко"), SR.BuyLists:Create("Ягода")
+	local upper = SR.BuyLists:Create("ЯБЛОКО")
+	check(upper.name == "ЯБЛОКО (2)", "buy lists: the same name in capitals is taken")
+	local order = {}
+	for i, list in ipairs(SR.BuyLists:GetLists()) do order[list.id] = i end
+	check(order[first.id] < order[second.id], "buy lists are sorted whatever the case")
+	for _, list in ipairs({ first, second, upper }) do SR.BuyLists:Delete(list.id) end
+
+	local page
+	for _, other in ipairs(SR.UI:GetPages()) do
+		if other.id == "recipes" then page = other end
+	end
+	SR.UI:Show()
+	SR.UI:OpenPage("recipes")
+	M.PickDropdown(page.ProfessionDropdown, 2)
+	page:Refresh()
+	local recipe = page.Table.rows[1].recipe
+	local savedName = recipe.name
+	recipe.name = "Чародейский Ёж"
+	page:Refresh()
+	page.Search:SetText("чародейский ёж")
+	local shown = page.Table.ScrollBox.__active[1]
+	check(page.Count:GetText():find("^1 of ") and shown and shown.row.recipe == recipe, "the Recipes page's search")
+	page.Search:SetText("")
+	recipe.name = savedName
+	page:Refresh()
+
+	local Upgrades = SR.Upgrades
+	local getProfile, rate = Upgrades.GetProfile, Upgrades.Rate
+	Upgrades.GetProfile = function() return {} end
+	Upgrades.Rate = function() return { gain = 1, slotID = "head" }, true end
+	local rows = Upgrades:BuildRows({ { gear = { itemID = 1, name = "Ärmel der ÖDNIS" } }, { gear = { itemID = 2, name = "Helm" } } },
+		{ text = "ärmel der Ödnis" })
+	Upgrades.GetProfile, Upgrades.Rate = getProfile, rate
+	check(#rows == 1 and rows[1].itemID == 1, "the upgrades' name filter")
+
+	local tbl = SR.Widgets.CreateDataTable(UIParent, { columns = { { key = "name", title = "Name", width = 100 } }, sortKey = "name" })
+	tbl:SetRows({ { name = "Ягода" }, { name = "яблоко" }, { name = "Zebra" }, { name = "apple" } })
+	local sorted = {}
+	for _, row in ipairs(tbl.rows) do sorted[row._index] = row.name end
+	check(table.concat(sorted, " ") == "apple Zebra яблоко Ягода", "tables sort text whatever the case")
+
+	check(SR.Util.Lower("ABC xyz 12") == "abc xyz 12", "plain text")
+	check(SR.Util.Lower("ЂАПРЯЁ ÀÞ× ŒŸẞ") == "ђапряё àþ× œÿß", "the first and last letter of each block, and the multiplication sign")
+	check(SR.Util.Lower("ђапряё àþ÷ œÿß 布") == "ђапряё àþ÷ œÿß 布", "small letters and other scripts stay as they are")
 	M.RunTimers()
 end)()
 

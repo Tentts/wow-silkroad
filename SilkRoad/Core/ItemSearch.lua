@@ -17,7 +17,18 @@ local Util = SR.Util
 
 local ItemSearch = SR:NewComponent("ItemSearch")
 
-local MIN_LENGTH = 2
+local MIN_LENGTH = 2 -- characters, not bytes
+
+-- Characters a word can start after.
+local WORD_BREAKS = {
+	[" "] = true, ["-"] = true, ["("] = true, ["'"] = true, ['"'] = true,
+	["\194\160"] = true, ["\226\128\175"] = true, -- no-break spaces (French puts them inside quotes)
+	["\194\171"] = true, ["\194\187"] = true, -- double angle quotes
+	["\226\128\185"] = true, ["\226\128\186"] = true, -- single angle quotes
+	["\226\128\152"] = true, ["\226\128\153"] = true, ["\226\128\154"] = true, -- curly single quotes
+	["\226\128\156"] = true, ["\226\128\157"] = true, ["\226\128\158"] = true, -- curly double quotes
+}
+
 local index -- { { itemID, name (lower case) }, ... }
 
 -- Called when the list may be stale (new buy list items, localized names
@@ -33,7 +44,7 @@ local function Build()
 			local display = Util.GetItemDisplay(itemID)
 			if display.name and not display.loading then
 				seen[itemID] = true
-				list[#list + 1] = { itemID = itemID, name = display.name:lower() }
+				list[#list + 1] = { itemID = itemID, name = Util.Lower(display.name) }
 			end
 		end
 	end
@@ -61,15 +72,15 @@ local function Rank(name, text)
 		return nil
 	elseif position == 1 then
 		return 1 -- "light" -> "Light Leather"
-	elseif name:sub(position - 1, position - 1):find("[%s%-%(']") then
+	elseif WORD_BREAKS[name:sub(1, position - 1):match("[^\128-\191][\128-\191]*$")] then
 		return 2 -- "leather" -> "Light Leather"
 	end
 	return 3 -- "eath" -> "Light Leather"
 end
 
 function ItemSearch:Find(text, limit)
-	text = (text or ""):match("^%s*(.-)%s*$"):lower()
-	if #text < MIN_LENGTH then
+	text = Util.Lower((text or ""):match("^%s*(.-)%s*$"))
+	if strlenutf8(text) < MIN_LENGTH then
 		return {}
 	end
 	index = index or Build()
@@ -97,9 +108,9 @@ end
 
 -- A name typed in full, without picking it from the suggestions.
 function ItemSearch:FindByName(text)
-	text = (text or ""):match("^%s*(.-)%s*$"):lower()
+	text = Util.Lower((text or ""):match("^%s*(.-)%s*$"))
 	local best = self:Find(text, 1)[1]
-	if best and (Util.GetItemDisplay(best).name or ""):lower() == text then
+	if best and Util.Lower(Util.GetItemDisplay(best).name or "") == text then
 		return best
 	end
 end

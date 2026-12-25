@@ -106,7 +106,7 @@ function Page:BuildRow(recipe, profession)
 	return {
 		recipe = recipe, evaluation = evaluation, known = known,
 		itemID = recipe.product, icon = RecipeIcon(recipe, profession),
-		quality = display and display.quality, name = name, searchText = name:lower(),
+		quality = display and display.quality, name = name, searchText = Util.Lower(name),
 		learn = recipe.learn or 0,
 		levelText = color and Util.ColorText(levelText, color) or levelText,
 		source = SR.Sources:Summarize(recipe),
@@ -231,7 +231,7 @@ function Page:OnCreate(frame)
 	self.ProfessionDropdown:SetPoint("TOPLEFT", 0, 0)
 
 	self.Search = Widgets.CreateSearchBox(frame, 200, function(text)
-		self.search = text:lower()
+		self.search = Util.Lower(text)
 		self.Table:Refresh()
 	end)
 	self.Search:SetPoint("LEFT", self.ProfessionDropdown, "RIGHT", 16, 0)

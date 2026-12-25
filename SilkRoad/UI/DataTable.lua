@@ -405,6 +405,12 @@ end
 
 -- Missing values always sort to the bottom, whichever direction is active.
 local function MakeComparator(key, descending)
+	-- A sort compares each text many times: lower it once.
+	local lowered = setmetatable({}, { __index = function(cache, text)
+		local lower = Util.Lower(text)
+		cache[text] = lower
+		return lower
+	end })
 	return function(a, b)
 		local va, vb = a[key], b[key]
 		if va == vb then
@@ -415,7 +421,7 @@ local function MakeComparator(key, descending)
 			return true
 		end
 		if type(va) == "string" and type(vb) == "string" then
-			va, vb = va:lower(), vb:lower()
+			va, vb = lowered[va], lowered[vb]
 			if va == vb then
 				return false
 			end
