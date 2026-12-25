@@ -2863,6 +2863,7 @@ M.RunTimers()
 local advice = SilkRoadAdviceFrame
 check(advice and advice:IsShown() and advice.Text:GetText() == SR.L.SCANNER_ALPHA_NOTICE,
 	"shown once the world appears after login or /reload (the mock has no Auctionator)")
+check(SR.TranslationNotice:Show() == nil, "English is tested: no translation notice")
 check(advice:IsMovable() and advice.__scripts.OnDragStart and advice.__scripts.OnDragStop, "the window can be dragged")
 M.RunScript(advice, "OnDragStart", "LeftButton")
 M.RunScript(advice, "OnDragStop")

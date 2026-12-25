@@ -64,6 +64,7 @@ Core\Places.lua
 Core\Farming.lua
 Core\Merchants.lua
 Core\Bindings.lua
+Core\TranslationNotice.lua
 Core\AuctionScanner.lua
 Core\AuctionBuyer.lua
 Core\AuctionOffers.lua

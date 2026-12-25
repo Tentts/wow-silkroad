@@ -594,7 +594,12 @@ local ADVICE_DELAY = 1 -- seconds
 local function OnEnteringWorld()
 	SR:UnregisterEvent("PLAYER_ENTERING_WORLD", OnEnteringWorld)
 	C_Timer.After(ADVICE_DELAY, function()
-		Scanner:AdviseAuctionator()
+		local function Advise()
+			Scanner:AdviseAuctionator()
+		end
+		if not SR.TranslationNotice:Show(Advise) then -- one at a time
+			Advise()
+		end
 	end)
 end
 

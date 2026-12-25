@@ -162,6 +162,7 @@ for _, profession in ipairs(SR.Recipes:GetProfessions()) do
 end
 assert(names[197] == "Sastrería", "learned profession names in the client's language")
 assert(names[171] == "Alquimia", "unlearned profession names from the game too")
+assert(SR.L.TRANSLATION_NOTICE:find("|cffffd100" .. SR.L["About"] .. "|r", 1, true), "the notice names the About page")
 -- Gold and loot are read from the client's own messages.
 M.UseSpanishMessages()
 M.FireEvent("PLAYER_ENTERING_WORLD", true, false)
@@ -180,7 +181,8 @@ assert(result.itemCount == 3, "Spanish loot messages are read, other players' ig
 assert(result.gold == 320, "Spanish money messages are read")
 SR.FarmWindow:Show()
 assert(SilkRoadFarmFrame.StartButton:GetText() == "Pausar", "the farming window is translated")
-return 11
+assert(SilkRoadAdviceFrame.Text:GetText() == SR.L.TRANSLATION_NOTICE, "the notice of untested languages")
+return 13
 """
 
 
@@ -192,6 +194,21 @@ M.FireEvent("PLAYER_LOGIN")
 for _, page in ipairs(SR.UI:GetPages()) do
     SR.UI:OpenPage(page.id)
 end
+-- The login notice: only tested in English. The Auctionator one waits for it to close.
+M.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+M.RunTimers()
+local advice = SilkRoadAdviceFrame
+assert(advice:IsShown() and advice.Text:GetText() == SR.L.TRANSLATION_NOTICE, "the translation notice is shown")
+assert(not SR.L.TRANSLATION_NOTICE:find("only been tested in English", 1, true), "in the client's language")
+assert(SR.L.TRANSLATION_NOTICE:find("|cffffd100" .. SR.L["About"] .. "|r", 1, true), "with the About page's name")
+M.Click(advice.Okay)
+M.RunTimers()
+assert(advice:IsShown() and advice.Text:GetText() == SR.L.SCANNER_ALPHA_NOTICE, "then the Auctionator one")
+M.Click(advice.Okay)
+SR.TranslationNotice:Show()
+M.Click(advice.DontShow)
+M.Click(advice.Okay)
+assert(SR.TranslationNotice:Show() == nil and not advice:IsShown(), "turned off for the account")
 SR.FarmWindow:Show()
 local translated = 0
 for key, text in pairs(SR.L) do

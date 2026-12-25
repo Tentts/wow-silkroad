@@ -46,6 +46,7 @@ L.LOOKUP_NOT_FOUND = "SilkRoad ne reconnaît pas cet objet. Les noms ne fonction
 L.NO_AUCTION_SOURCE = "aucun pour l’instant"
 
 L.SCANNER_ALPHA_NOTICE = "Le scanner de prix de l’hôtel des ventes de SilkRoad est en alpha : il peut se tromper sur certains prix ou manquer des objets. Pour de meilleurs scans, il est conseillé d’installer Auctionator ; SilkRoad utilise ses prix quand il est présent."
+L.TRANSLATION_NOTICE = "SilkRoad n’a été testé qu’en anglais. Dans les autres langues, ni l’addon ni sa traduction n’ont été testés : il peut y avoir des erreurs ou des dysfonctionnements. Tout retour permettant de les corriger ou de les améliorer est le bienvenu : la page |cffffd100À propos|r indique où l’envoyer."
 L.SCAN_NO_RESPONSE ="L’hôtel des ventes a cessé de répondre au scan. Rien n’a été enregistré ; relancez un scan pour réessayer."
 L.SCAN_BROWSE_FAILED = "L’hôtel des ventes n’a pas pu répondre au scan. Rien n’a été enregistré ; relancez un scan dans un instant pour réessayer."
 L.SCAN_INTERRUPTED = "Scan arrêté : une autre recherche à l’hôtel des ventes a remplacé ses résultats. Rien n’a été enregistré ; relancez un scan quand vous aurez fini vos recherches."

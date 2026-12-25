@@ -66,6 +66,8 @@
 	  auctionatorNoticeHidden true once "Don't show this again" was ticked on the
 	                 "scanner in alpha, Auctionator advised" login notice
 	                 (Scanner:AdviseAuctionator)
+	  translationNoticeHidden the same for the "only tested in English" login
+	                 notice of other languages (Core/TranslationNotice.lua)
 
 	SilkRoadCharDB (per character)
 	  schemaVersion  number

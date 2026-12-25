@@ -44,6 +44,7 @@ L.LOOKUP_NOT_FOUND = "SilkRoad no reconoce ese objeto. Los nombres solo funciona
 L.NO_AUCTION_SOURCE = "ninguno todavía"
 
 L.SCANNER_ALPHA_NOTICE = "El escáner de precios de subasta de SilkRoad está en fase alfa: puede equivocarse en algunos precios o no encontrar algunos objetos. Para escaneos mejores, se recomienda instalar Auctionator; SilkRoad usa sus precios cuando está instalado."
+L.TRANSLATION_NOTICE = "SilkRoad solo se ha probado en inglés. En los demás idiomas, ni el addon ni su traducción se han probado, así que algo puede estar mal o no funcionar. Se agradece mucho cualquier comentario que ayude a corregirlos o mejorarlos: en la página |cffffd100Acerca de|r verás dónde enviarlo."
 L.SCAN_NO_RESPONSE ="La casa de subastas dejó de responder al escaneo. No se guardó nada; vuelve a escanear para reintentarlo."
 L.SCAN_BROWSE_FAILED = "La casa de subastas no pudo responder al escaneo. No se guardó nada; vuelve a escanear en un momento para reintentarlo."
 L.SCAN_INTERRUPTED = "Escaneo detenido: otra búsqueda en la casa de subastas reemplazó sus resultados. No se guardó nada; vuelve a escanear cuando termines de buscar."

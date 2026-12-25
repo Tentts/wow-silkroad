@@ -80,6 +80,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ Places.lua           spots grouped into camps, and the subzone or direction they're in
 │  ├─ Merchants.lua        records merchant prices
 │  ├─ Bindings.lua         key binding helpers
+│  ├─ TranslationNotice.lua  login notice in other languages: only tested in English
 │  ├─ AuctionScanner.lua   summary scans (retry any time), other addons' full scans; login notices
 │  ├─ AuctionBuyer.lua     searches and buys one item at a time (Buy Lists and Upgrades tabs)
 │  ├─ AuctionOffers.lua    average prices: reads the offers of the items that matter after a scan

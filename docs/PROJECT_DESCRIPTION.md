@@ -60,6 +60,8 @@ paste this:
 - **Optional:** Auctionator, TomTom, GatherMate2 (with GatherMate2_Data), Dungeon Journal and EllesmereUI.
 - **Languages:** English, Brazilian Portuguese, Chinese (simplified and traditional), French, German, Korean, Russian and Spanish.
 
+> ⚠ **SilkRoad has only been tested in English.** In any other language, both the addon and its translation are untested, so something may be wrong or not work. Any feedback that helps fix or improve them is very much appreciated: [open an issue on GitHub](https://github.com/Tentts/wow-silkroad/issues).
+
 ---
 
 **Craft smarter. Trade better. Level cheaper. Gear up.**

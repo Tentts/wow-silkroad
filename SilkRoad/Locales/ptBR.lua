@@ -44,6 +44,7 @@ L.LOOKUP_NOT_FOUND = "O SilkRoad não reconhece esse item. Nomes só funcionam c
 L.NO_AUCTION_SOURCE = "nenhuma ainda"
 
 L.SCANNER_ALPHA_NOTICE = "O escaneador de preços de leilão do SilkRoad está em fase alfa: pode errar alguns preços ou não encontrar alguns itens. Para escaneamentos melhores, recomendamos instalar o Auctionator; o SilkRoad usa os preços dele quando está instalado."
+L.TRANSLATION_NOTICE = "O SilkRoad só foi testado em inglês. Nos outros idiomas, nem o addon nem a tradução foram testados, então algo pode estar errado ou não funcionar. Qualquer comentário que ajude a corrigi-los ou melhorá-los é muito bem-vindo: a página |cffffd100Sobre|r mostra para onde enviá-lo."
 L.SCAN_NO_RESPONSE ="A casa de leilões parou de responder ao escaneamento. Nada foi salvo; escaneie de novo para tentar outra vez."
 L.SCAN_BROWSE_FAILED = "A casa de leilões não conseguiu responder ao escaneamento. Nada foi salvo; escaneie de novo daqui a pouco para tentar outra vez."
 L.SCAN_INTERRUPTED = "Escaneamento interrompido: outra busca na casa de leilões substituiu os resultados. Nada foi salvo; escaneie de novo quando terminar de procurar."

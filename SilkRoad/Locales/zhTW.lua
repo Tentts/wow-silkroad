@@ -45,6 +45,7 @@ L.LOOKUP_NOT_FOUND = "SilkRoad無法辨識該物品。名稱只適用於你的�
 L.NO_AUCTION_SOURCE = "尚無"
 
 L.SCANNER_ALPHA_NOTICE = "SilkRoad的拍賣價掃描功能仍在alpha測試階段：部分價格可能有誤，也可能遺漏部分物品。建議安裝Auctionator以獲得更好的掃描結果；安裝後SilkRoad就會使用它的價格。"
+L.TRANSLATION_NOTICE = "SilkRoad只在英文環境下測試過。在其他語言中，插件本身和翻譯都未經測試，可能會有錯誤或無法正常運作的地方。非常感謝任何有助於修正或改進插件及其翻譯的意見：回報方式請見|cffffd100關於|r頁面。"
 L.SCAN_NO_RESPONSE = "拍賣場停止回應掃描。沒有儲存任何資料；請重新掃描。"
 L.SCAN_BROWSE_FAILED = "拍賣場無法回應掃描。沒有儲存任何資料；請稍後重新掃描。"
 L.SCAN_INTERRUPTED = "拍賣掃描已停止：另一次拍賣場搜尋取代了掃描結果。沒有儲存任何資料；請在搜尋完畢後重新掃描。"

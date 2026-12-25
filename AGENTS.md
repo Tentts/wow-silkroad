@@ -129,6 +129,8 @@ On login (`Core/AuctionScanner.lua`, `Scanner:ReportDataAge`): a chat warning wh
 auction house's prices are more than 3 hours old, or when it has none but others do. Logins
 without Auctionator (`Scanner:AdviseAuctionator`) show a notice (`Widgets.Advice`): SilkRoad's
 scanner is in alpha and Auctionator is advised; "Don't show this again" turns it off.
+Clients in any other language than English first get `Core/TranslationNotice.lua`'s: only English has
+been tested, feedback is welcome. One notice at a time: the second opens when the first is closed.
 
 ## Layout
 

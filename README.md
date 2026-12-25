@@ -425,6 +425,12 @@ SilkRoad follows the game's language. **English**, **Brazilian Portuguese**, **C
 (esES/esMX) are included; anything untranslated falls back to English. Recipe, item, profession and zone
 names always come from the game in its own language.
 
+> [!WARNING]
+> **SilkRoad has only been tested in English.** In any other language, both the addon and its
+> translation are untested, so something may be wrong or not work. Any feedback that helps fix or
+> improve them is very much appreciated:
+> [open an issue](https://github.com/Tentts/wow-silkroad/issues).
+
 Something reads wrong in your language? See **[docs/TRANSLATING.md](docs/TRANSLATING.md)** for
 how to correct it.
 

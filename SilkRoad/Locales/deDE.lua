@@ -44,6 +44,7 @@ L.LOOKUP_NOT_FOUND = "SilkRoad erkennt diesen Gegenstand nicht. Namen funktionie
 L.NO_AUCTION_SOURCE = "noch keine"
 
 L.SCANNER_ALPHA_NOTICE = "Der Auktionspreis-Scanner von SilkRoad ist in der Alphaphase: Manche Preise können falsch sein, manche Gegenstände fehlen. Für bessere Scans empfehlen wir, Auctionator zu installieren; SilkRoad verwendet dann dessen Preise."
+L.TRANSLATION_NOTICE = "SilkRoad wurde bisher nur auf Englisch getestet. In allen anderen Sprachen sind das Addon und seine Übersetzung ungetestet, es kann also etwas falsch sein oder nicht funktionieren. Jede Rückmeldung, die hilft, sie zu korrigieren oder zu verbessern, ist sehr willkommen: Wohin du sie schicken kannst, steht auf der Seite |cffffd100Info|r."
 L.SCAN_NO_RESPONSE = "Das Auktionshaus antwortet nicht mehr auf den Scan. Es wurde nichts gespeichert; starte den Scan erneut."
 L.SCAN_BROWSE_FAILED = "Das Auktionshaus konnte den Scan nicht beantworten. Es wurde nichts gespeichert; versuche es gleich noch einmal."
 L.SCAN_INTERRUPTED = "Auktionsscan abgebrochen: Eine andere Suche im Auktionshaus hat seine Ergebnisse ersetzt. Es wurde nichts gespeichert; scanne erneut, wenn du mit der Suche fertig bist."
