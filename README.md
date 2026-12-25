@@ -10,7 +10,7 @@ Find out which recipes make gold, where to sell what you craft, where to get the
 
 ![Game](https://img.shields.io/badge/WoW-Forever-c79c6e)
 ![Version](https://img.shields.io/badge/version-0.9.7-informational)
-![Languages](https://img.shields.io/badge/languages-English%20%7C%20Espa%C3%B1ol-lightgrey)
+![Languages](https://img.shields.io/badge/languages-English%20%7C%20Deutsch%20%7C%20Espa%C3%B1ol%20%7C%20Fran%C3%A7ais%20%7C%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 </div>
@@ -420,8 +420,8 @@ All prices are per item, in copper, shown in gold, silver and copper.
 
 ## Languages
 
-SilkRoad follows the game's language. **English** and **Spanish** (esES/esMX) are
-included; anything untranslated falls back to English. Recipe, item, profession and zone
+SilkRoad follows the game's language. **English**, **French**, **German**, **Russian** and
+**Spanish** (esES/esMX) are included; anything untranslated falls back to English. Recipe, item, profession and zone
 names always come from the game in its own language.
 
 Want SilkRoad in your language? See **[docs/TRANSLATING.md](docs/TRANSLATING.md)**: one

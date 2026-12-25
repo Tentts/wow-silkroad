@@ -39,7 +39,12 @@ python tools/locales.py --template frFR
 This writes `SilkRoad/Locales/frFR.lua` with every string commented out, the
 English text next to each one. Uncomment and translate what you can, then list
 the file in `SilkRoad.toc` after `Locales\enUS.lua`. Client locales: deDE,
-esES/esMX (one file: `esES.lua`), frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW.
+esES/esMX (one file: `esES.lua`), frFR, koKR, ptBR, ruRU, zhCN, zhTW. Forever has no
+Italian version (its itIT game texts are in English), so SilkRoad has none either.
+
+Use the game's own terms: `tests/.api/Resources/GlobalStrings/<locale>.lua` holds Blizzard's
+texts in each language, with the same keys as `enUS.lua` beside it. Keep buttons, tabs and
+column headers about as long as the English.
 
 ## Checking
 
@@ -51,10 +56,12 @@ This reports, per language, how much is translated, and flags:
 
 - symbolic keys used in the code but not defined in `enUS.lua` (a typo);
 - translations of strings the code no longer uses;
-- translations whose placeholders don't match the English.
+- translations whose placeholders (and their order) or colour codes don't match the English;
+- texts translated twice.
 
 The smoke test (`scripts/test.ps1`) runs this check, and also loads SilkRoad as
-a Spanish client to make sure translations and game names show up.
+a Spanish client to make sure translations and game names show up, and opens every page on a
+client of each other language.
 
 ## Writing code
 

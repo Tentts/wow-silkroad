@@ -116,7 +116,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ UpgradeViews.lua     what the Upgrades page and tab share: category menu, level range, tooltips
 │  └─ AuctionHouseUpgrades.lua  Upgrades tab in the auction house
 ├─ Modules/                one file per page: Overview, Recipes, Guide, Upgrades, BuyLists, Income, PriceDatabase, Settings, About
-├─ Locales/                enUS (base) and esES
+├─ Locales/                enUS (base), deDE, esES, frFR and ruRU
 └─ Libs/                   LibStub, LibAHTab
 tools/
 ├─ generate_data.py        builds Data/<Version>/Recipes.lua, MapOverlays.lua, Gear.lua and Suffixes.lua from Blizzard's client tables
@@ -125,7 +125,7 @@ tools/
 tests/
 ├─ wow_mock.lua            mock game client (widgets, game APIs, events, timers)
 ├─ scenario.lua            the test run: steps and checks
-└─ smoke_test.py           runner: Lua 5.1, API validation, translation audit, Spanish pass
+└─ smoke_test.py           runner: Lua 5.1, API validation, translation audit, a pass per language
 scripts/                   link-addon.ps1, test.ps1
 docs/                      FOREVER_API_NOTES.md, TRANSLATING.md, PROJECT_DESCRIPTION.md (texts for CurseForge and GitHub)
 media/                     artwork (icon); not part of the addon
@@ -175,7 +175,7 @@ The smoke test compiles the addon with real **Lua 5.1** (the game's version) and
 through `tests/scenario.lua` against a mock game client: every page, the auction scanner and
 buyer, recipes and their right-click menu, raw-material breakdowns, the planner, buy lists,
 tooltips, the professions window panel, the full-bags helper, settings and key binding,
-plus a second pass as a Spanish client (about 2,500 checks in all). The mock checks every widget
+plus a second pass as a Spanish client and a short one per other language (about 2,500 checks in all). The mock checks every widget
 method, frame template, texture atlas and game function the addon uses against the API lists generated
 from the Forever client, and rejects layout and global-variable mistakes. Mock helpers and
 debugging tips are in [AGENTS.md](AGENTS.md#testing). Visual checks still need a `/reload`

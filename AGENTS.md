@@ -140,7 +140,7 @@ SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Data/Forever/    Recipes.lua, MapOverlays.lua, Gear.lua, Suffixes.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth), Content.lua and GearRules.lua (hand-kept)
   UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
-  Locales/         enUS.lua (base) and esES.lua
+  Locales/         enUS.lua (base), deDE.lua, esES.lua, frFR.lua and ruRU.lua
   Libs/            LibStub, LibAHTab (unmodified)
 tools/             generate_data.py (game data from wago.tools), fetch_guides.py (static
                    levelling routes), locales.py (translation audit)
@@ -167,9 +167,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
    don't add more of that.)
 2. **Every visible string goes through `L`.** Short text uses its English text as the
    key (`L["Buy Lists"]`). Long text uses a symbolic key defined in `Locales/enUS.lua`
-   (`L.BUYLISTS_DESC`). Add the **Spanish** translation to `Locales/esES.lua` in the same
-   change; the test fails on undefined symbolic keys, unused translations and
-   mismatched placeholders. Use `L[...]` with a literal key so `tools/locales.py` can see
+   (`L.BUYLISTS_DESC`). Add the translation to **every** file in `Locales/` (German, Spanish,
+   French, Russian) in the same change; the test fails on undefined symbolic keys, unused or
+   repeated translations and mismatched placeholders or colour codes, and reports missing ones. Use `L[...]` with a literal key so `tools/locales.py` can see
    it (for a table of labels, look them up when building it: `{ x = L["..."] }`). Game
    names (recipes, items, zones) come from the game and are never translated.
 3. **Purchases only from clicks.** Buying (`StartCommoditiesPurchase`, `PlaceBid`) is
@@ -362,7 +362,8 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 2,500 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 2,500 checks), first as an English client and then as a Spanish one,
+then opens every page on a client of each other language.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
@@ -492,7 +493,7 @@ Done (released up to 0.9.6):
 - spellbook-known recipes, recipe tracking, favorites shared with the game
 - tooltips (price modes, stack prices, recipes using the item, price age, number on sale), key binding, settings,
   separate data wipes, About page
-- translations (English, Spanish)
+- translations (English, German, Spanish, French, Russian)
 - dynamic levelling planner following the game's recipe colours, with cheapest,
   profitable and static (wow-professions.com's order) modes, gathering guides,
   Forever training levels, ranks needing books, quests or specific trainers,
@@ -513,7 +514,8 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: all of income and farming sessions (whether gold and its cause always arrive
+Not yet verified in game: the German, French and Russian texts (whether buttons, tabs and column
+headers fit), all of income and farming sessions (whether gold and its cause always arrive
 within half a second of each other, `GetMoney` at login, mail read just after the hooked calls, also with
 Auctionator or a mail addon, the gathering spells' IDs and loot GUIDs, disenchanting, whether being away
 can be read, the server's midnight, the chart's lines and labels, the farming window, the footer and the
