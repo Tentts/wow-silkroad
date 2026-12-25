@@ -46,7 +46,7 @@ MOCK = {
 	},
 	allowedNewGlobals = {
 		LibStub = true,
-		BINDING_HEADER_SILKROAD = true, BINDING_NAME_SILKROAD_TOGGLE = true,
+		BINDING_HEADER_SILKROAD = true, BINDING_NAME_SILKROAD_TOGGLE = true, BINDING_NAME_SILKROAD_TRACK = true,
 		SilkRoad = true, SilkRoadDB = true, SilkRoadCharDB = true,
 		SLASH_SILKROAD1 = true, SLASH_SILKROAD2 = true,
 		SilkRoad_OnAddonCompartmentClick = true,
@@ -194,7 +194,7 @@ function Widget:GetParent() return self.__parent end
 function Widget:GetName() return self.__name end
 function Widget:GetObjectType() return self.__type end
 
-local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true }
+local REGION_TYPES = { Texture = true, Line = true, FontString = true, MaskTexture = true }
 function Widget:IsObjectType(objectType)
 	return objectType == self.__type or (objectType == "Frame" and not REGION_TYPES[self.__type])
 end
@@ -252,6 +252,11 @@ function Widget:RegisterEvent(event)
 	self.__events[event] = true
 end
 
+function Widget:RegisterUnitEvent(event, unit)
+	assert(type(unit) == "string", "RegisterUnitEvent: unit token expected")
+	self.__events[event] = true
+end
+
 function Widget:UnregisterEvent(event)
 	self.__events[event] = nil
 end
@@ -290,6 +295,8 @@ end
 function Widget:GetWidth() return self.__width > 0 and self.__width or 700 end
 function Widget:GetHeight() return self.__height > 0 and self.__height or 400 end
 function Widget:GetCenter() return 1000, 700 end
+function Widget:GetLeft() return 0 end
+function Widget:GetTop() return 900 end
 function Widget:GetEffectiveScale() return 1 end
 function Widget:GetFrameLevel() return self.__frameLevel or 1 end
 function Widget:SetFrameLevel(level)
@@ -385,6 +392,19 @@ function Widget:CreateTexture(name, layer, inherits, sublevel)
 	assert(sublevel == nil or (type(sublevel) == "number" and sublevel >= -8 and sublevel <= 7), "CreateTexture: sublevel -8..7")
 	return NewWidget("Texture", name, self)
 end
+
+-- Lines: a texture between two points of a frame.
+function Widget:CreateLine(name, layer)
+	return NewWidget("Line", name, self)
+end
+local function CheckLinePoint(point, relativeTo, x, y)
+	assert(VALID_POINTS[point] and type(relativeTo) == "table" and type(x) == "number" and type(y) == "number",
+		"SetStartPoint / SetEndPoint: point, frame, x and y expected")
+	return { x, y }
+end
+function Widget:SetStartPoint(...) self.__start = CheckLinePoint(...) end
+function Widget:SetEndPoint(...) self.__end = CheckLinePoint(...) end
+function Widget:SetThickness(thickness) assert(type(thickness) == "number", "SetThickness: number expected") end
 
 function Widget:CreateMaskTexture(name, layer)
 	return NewWidget("MaskTexture", name, self)
@@ -779,6 +799,8 @@ define("SOUNDKIT", {
 	IG_MAINMENU_OPTION_CHECKBOX_OFF = 857,
 	IG_CHARACTER_INFO_OPEN = 839,
 	IG_CHARACTER_INFO_CLOSE = 840,
+	UI_WORLDQUEST_COMPLETE = 73277,
+	UI_EPICLOOT_TOAST = 31578,
 })
 
 define("MinimalSliderWithSteppersMixin", {
@@ -1523,6 +1545,9 @@ define("C_MerchantFrame", {
 M.npcID = nil
 define("UnitGUID", function(unit)
 	assert(type(unit) == "string", "UnitGUID: unit token expected")
+	if unit == "player" then
+		return M.playerGUID
+	end
 	if unit == "npc" and M.npcID then
 		return ("Creature-0-5251-0-12-%d-00004F8A2B"):format(M.npcID)
 	end
@@ -1714,6 +1739,106 @@ define("GetLootSlotInfo", function(slot)
 	local entry = M.loot[slot]
 	return 134400, "Item", entry and (entry[2] or 1) or 0
 end)
+-- Where a slot's loot comes from: M.lootFrom (a GUID), or the entry's own `from`.
+M.lootFrom = nil
+M.fishing = false
+define("GetLootSourceInfo", function(slot)
+	assert(type(slot) == "number", "GetLootSourceInfo: slot expected")
+	local entry = M.loot[slot]
+	return entry and (entry.from or M.lootFrom) or nil, entry and 1 or nil
+end)
+define("IsFishingLoot", function() return M.fishing end)
+
+---------------------------------------------------------------------------
+-- Gold, mail, repairs, the server's clock
+---------------------------------------------------------------------------
+
+M.money = 100000
+M.playerGUID = "Player-5210-0A000001"
+M.zone = "Westfall"
+M.afk = false
+M.serverOffset = 0 -- the server's time zone, in seconds from UTC
+M.secret = {}      -- values the game hides from addons: [value] = true
+M.repairMode, M.repairCost = false, 0
+define("GetMoney", function() return M.money end)
+define("issecretvalue", function(value) return value ~= nil and M.secret[value] == true end)
+define("GetServerTime", function() return M.now end)
+define("C_DateAndTime", { GetServerTimeLocal = function() return M.now + M.serverOffset end })
+define("date", function(format, seconds)
+	assert(format == "!*t" and type(seconds) == "number", "date: only the server's days are formatted")
+	-- Civil date of a day number (Howard Hinnant's algorithm).
+	local z = math.floor(seconds / 86400) + 719468
+	local era = math.floor(z / 146097)
+	local doe = z - era * 146097
+	local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
+	local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
+	local mp = math.floor((5 * doy + 2) / 153)
+	local month = mp < 10 and mp + 3 or mp - 9
+	return { day = doy - math.floor((153 * mp + 2) / 5) + 1, month = month, year = yoe + era * 400 + (month <= 2 and 1 or 0) }
+end)
+define("FormatShortDate", function(day, month, year)
+	assert(type(day) == "number" and type(month) == "number" and type(year) == "number", "FormatShortDate: day, month, year")
+	return ("%d/%02d/%02d"):format(month, day, year % 100)
+end)
+define("GetRealZoneText", function() return M.zone end)
+define("UnitIsAFK", function(unit)
+	assert(unit == "player", "UnitIsAFK: unit expected")
+	return M.afk
+end)
+
+-- M.mail = { { subject, money, cod = copper, invoice = "seller", canReply = true }, ... }
+M.mail = {}
+define("GetInboxNumItems", function() return #M.mail, #M.mail end)
+define("GetInboxHeaderInfo", function(index)
+	local mail = M.mail[index]
+	if mail then
+		return 134400, 134400, "Sender", mail[1], mail[2], mail.cod or 0, 30, nil, false, false, false, mail.canReply or false
+	end
+end)
+define("GetInboxInvoiceInfo", function(index)
+	local mail = M.mail[index]
+	if mail and mail.invoice then
+		return mail.invoice, "Item", nil, mail[2], mail[2], 0, 0
+	end
+end)
+define("TakeInboxMoney", function(index) assert(type(index) == "number", "TakeInboxMoney: index expected") end)
+define("TakeInboxItem", function(index, attachment) assert(type(index) == "number", "TakeInboxItem: index expected") end)
+define("AutoLootMailItem", function(index) assert(type(index) == "number", "AutoLootMailItem: index expected") end)
+define("InRepairMode", function() return M.repairMode end)
+define("GetRepairAllCost", function() return M.repairCost, M.repairCost > 0 end)
+define("RepairAllItems", function() end)
+
+-- The client's messages, in its language (GlobalStrings).
+local SPANISH_MESSAGES = {
+	YOU_LOOT_MONEY = "Despojas %s", YOU_LOOT_MONEY_GUILD = "Obtienes %s (%s depositado en el banco de hermandad)", YOU_LOOT_MONEY_MOD = "Despojas %s (+%s)",
+	LOOT_MONEY_SPLIT = "Tu parte del botín es %s.", LOOT_MONEY_SPLIT_GUILD = "Tu parte del botín es %s. (%s depositado en el banco de hermandad)",
+	LOOT_MONEY_SPLIT_MOD = "Tu parte del botín es %s (+%s).",
+	GOLD_AMOUNT = "%d Oro", SILVER_AMOUNT = "%d Plata", COPPER_AMOUNT = "%d Cobre",
+	LOOT_ITEM_SELF = "Recibes botín: %s", LOOT_ITEM_SELF_MULTIPLE = "Recibes botín: %s x%d",
+	LOOT_ITEM_BONUS_ROLL_SELF = "Recibes bonus de botín: %s", LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE = "Recibes bonus de botín: %s x%d",
+	LOOT_ITEM_PUSHED_SELF = "Recibes: %s", LOOT_ITEM_PUSHED_SELF_MULTIPLE = "Recibes: %s x%d",
+	AUCTION_SOLD_MAIL_SUBJECT = "Subasta lograda: %s", AUCTION_OUTBID_MAIL_SUBJECT = "Pujar por %s",
+	AUCTION_REMOVED_MAIL_SUBJECT = "Subasta cancelada: %s", AUCTION_EXPIRED_MAIL_SUBJECT = "Subasta terminada: %s",
+}
+local MESSAGES = {
+	YOU_LOOT_MONEY = "You loot %s", YOU_LOOT_MONEY_GUILD = "You loot %s (%s deposited to guild bank)", YOU_LOOT_MONEY_MOD = "You loot %s (+%s)",
+	LOOT_MONEY_SPLIT = "Your share of the loot is %s.", LOOT_MONEY_SPLIT_GUILD = "Your share of the loot is %s. (%s deposited to guild bank)",
+	LOOT_MONEY_SPLIT_MOD = "Your share of the loot is %s (+%s)",
+	GOLD_AMOUNT = "%d Gold", SILVER_AMOUNT = "%d Silver", COPPER_AMOUNT = "%d Copper",
+	LOOT_ITEM_SELF = "You receive loot: %s", LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d",
+	LOOT_ITEM_BONUS_ROLL_SELF = "You receive bonus loot: %s", LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE = "You receive bonus loot: %sx%d",
+	LOOT_ITEM_PUSHED_SELF = "You receive item: %s", LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %sx%d",
+	AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s", AUCTION_OUTBID_MAIL_SUBJECT = "Outbid on %s",
+	AUCTION_REMOVED_MAIL_SUBJECT = "Auction canceled: %s", AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s",
+}
+for name, text in pairs(MESSAGES) do
+	define(name, text)
+end
+function M.UseSpanishMessages()
+	for name, text in pairs(SPANISH_MESSAGES) do
+		rawset(_G, name, text)
+	end
+end
 define("ERR_INV_FULL", "Inventory is full.")
 
 -- Bag slot buttons on screen: a bag UI's item buttons answer GetBagID and GetID.

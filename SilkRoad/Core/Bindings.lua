@@ -1,31 +1,34 @@
 --[[ SilkRoad - Core/Bindings.lua
-	The "open / close SilkRoad" key binding. Bindings.xml registers the action
-	(so it also appears under Options > Keybindings > AddOns); this lets the
-	Settings page show, set and clear its key directly.
+	The key bindings: open / close SilkRoad, and show / hide the farming window.
+	Bindings.xml registers the actions (so they also appear under Options >
+	Keybindings > AddOns); this lets the Settings page show, set and clear their
+	keys directly.
 ]]
 local _, SR = ...
 local L = SR.L
 
 local Bindings = SR:NewComponent("Bindings")
 
-Bindings.ACTION = "SILKROAD_TOGGLE"
+Bindings.TOGGLE = "SILKROAD_TOGGLE"
+Bindings.TRACK = "SILKROAD_TRACK"
 
 -- Names shown in Blizzard's key binding window.
 BINDING_HEADER_SILKROAD = SR.title
 BINDING_NAME_SILKROAD_TOGGLE = L["Open / close SilkRoad"]
+BINDING_NAME_SILKROAD_TRACK = L["Show / hide the farming session"]
 
 local MODIFIER_KEYS = {
 	LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
 	LMETA = true, RMETA = true,
 }
 
-function Bindings:GetKeys()
-	return { GetBindingKey(self.ACTION) }
+function Bindings:GetKeys(action)
+	return { GetBindingKey(action) }
 end
 
 -- "Ctrl-S", or "Not Bound".
-function Bindings:GetKeyText()
-	local key = GetBindingKey(self.ACTION)
+function Bindings:GetKeyText(action)
+	local key = GetBindingKey(action)
 	return key and GetBindingText(key) or NOT_BOUND
 end
 
@@ -42,31 +45,31 @@ function Bindings:ComboFor(key)
 	return prefix .. key
 end
 
--- Binds the combination to SilkRoad (replacing SilkRoad's previous key).
--- Returns ok, and the action the key was taken from (if any) or an error.
-function Bindings:SetKey(combo)
+-- Binds the combination to an action (replacing the action's previous key).
+-- Returns ok, and what the key was taken from (if anything) or an error.
+function Bindings:SetKey(action, combo)
 	if InCombatLockdown() then
 		return false, L["Key bindings can't be changed in combat."]
 	end
 	local previous = GetBindingAction(combo)
-	for _, key in ipairs(self:GetKeys()) do
+	for _, key in ipairs(self:GetKeys(action)) do
 		SetBinding(key)
 	end
-	if not SetBinding(combo, self.ACTION) then
+	if not SetBinding(combo, action) then
 		return false, L["The game refused that key."]
 	end
 	SaveBindings(GetCurrentBindingSet())
-	if previous and previous ~= "" and previous ~= self.ACTION then
-		return true, previous
+	if previous and previous ~= "" and previous ~= action then
+		return true, rawget(_G, "BINDING_NAME_" .. previous) or previous
 	end
 	return true
 end
 
-function Bindings:ClearKeys()
+function Bindings:ClearKeys(action)
 	if InCombatLockdown() then
 		return false, L["Key bindings can't be changed in combat."]
 	end
-	for _, key in ipairs(self:GetKeys()) do
+	for _, key in ipairs(self:GetKeys(action)) do
 		SetBinding(key)
 	end
 	SaveBindings(GetCurrentBindingSet())

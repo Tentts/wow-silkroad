@@ -118,6 +118,15 @@ function Util.FormatDuration(seconds)
 	return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
+-- A running clock: 65 -> "1:05", 4505 -> "1:15:05".
+function Util.FormatClock(seconds)
+	seconds = math.max(0, math.floor(seconds))
+	if seconds >= 3600 then
+		return ("%d:%02d:%02d"):format(math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60)
+	end
+	return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
+end
+
 -- 18442 -> "18,442" (separator follows the client's locale)
 function Util.FormatNumber(value)
 	return BreakUpLargeNumbers(value or 0)

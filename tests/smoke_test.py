@@ -161,7 +161,25 @@ for _, profession in ipairs(SR.Recipes:GetProfessions()) do
 end
 assert(names[197] == "Sastrería", "learned profession names in the client's language")
 assert(names[171] == "Alquimia", "unlearned profession names from the game too")
-return 8
+-- Gold and loot are read from the client's own messages.
+M.UseSpanishMessages()
+M.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+SR.FarmSession:Start()
+M.lootFrom = "Creature-0-5251-0-12-1-0"
+M.loot = { { 2589, 3 } }
+M.FireEvent("LOOT_READY")
+M.FireEvent("CHAT_MSG_LOOT", "Recibes botín: |cffffffff|Hitem:2589::::::::60:::::|h[Tela de lino]|h|r x3")
+M.FireEvent("CHAT_MSG_LOOT", "Otro recibe el botín: |cffffffff|Hitem:2589::::::::60:::::|h[Tela de lino]|h|rx5.")
+M.money = M.money + 320
+M.FireEvent("PLAYER_MONEY")
+M.FireEvent("CHAT_MSG_MONEY", "Despojas 3 Plata, 20 Cobre")
+M.RunTimers()
+local result = SR.FarmSession:Evaluate()
+assert(result.itemCount == 3, "Spanish loot messages are read, other players' ignored")
+assert(result.gold == 320, "Spanish money messages are read")
+SR.FarmWindow:Show()
+assert(SilkRoadFarmFrame.StartButton:GetText() == "Pausar", "the farming window is translated")
+return 11
 """
 
 

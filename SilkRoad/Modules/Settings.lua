@@ -1,10 +1,12 @@
 --[[ SilkRoad - Modules/Settings.lua
 	SilkRoad's settings page, pinned to the bottom of the sidebar, split into
 	tabs by purpose:
-	  General  minimap button, window, the open/close key binding
+	  General  minimap button, window
 	  Prices   auction house cut, preferred price source, cheapest or average price, automatic scans
 	  Upgrades which addon scores gear
-	  Data     wiping market data, resetting settings
+	  Income   farming sessions: pausing, chat summary, valuable loot
+	  Keys     every key binding, grouped by purpose
+	  Data     wiping market data and the gold history, resetting settings
 ]]
 local _, SR = ...
 local L = SR.L
@@ -28,6 +30,8 @@ local TABS = {
 	{ id = "general", label = L["General"] },
 	{ id = "prices", label = L["Prices"] },
 	{ id = "upgrades", label = L["Upgrades"] },
+	{ id = "income", label = L["Income"] },
+	{ id = "keys", label = L["Key bindings"] },
 	{ id = "data", label = L["Data"] },
 }
 
@@ -52,6 +56,7 @@ end
 
 function Page:OnCreate(frame)
 	self.controls = {}
+	self.keyButtons = {}
 	self.tabs = {}
 
 	self.TabBar = Widgets.CreateTabBar(frame, TABS, function(id)
@@ -71,6 +76,8 @@ function Page:OnCreate(frame)
 	self:BuildGeneral(self.tabs.general)
 	self:BuildPrices(self.tabs.prices)
 	self:BuildUpgrades(self.tabs.upgrades)
+	self:BuildIncome(self.tabs.income)
+	self:BuildKeys(self.tabs.keys)
 	self:BuildData(self.tabs.data)
 	self:SelectTab(SR.DB.settings.settingsTab or "general")
 end
@@ -199,95 +206,6 @@ function Page:BuildGeneral(parent)
 		self:Refresh()
 	end)
 	reset:SetPoint("TOPLEFT", scale, "BOTTOMLEFT", 0, -8)
-
-	-- Key binding
-	local binding = Section(parent, L["Key binding"], reset, -24)
-	local bindingLabel = Widgets.CreateLabel(parent, L["Open / close SilkRoad"], "GameFontHighlight")
-	bindingLabel:SetPoint("TOPLEFT", binding, "BOTTOMLEFT", 0, -12)
-
-	local keyButton = Widgets.CreateButton(parent, "", 160)
-	keyButton:SetPoint("LEFT", bindingLabel, "RIGHT", 16, 0)
-	keyButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	keyButton:SetScript("OnClick", function(_, mouseButton)
-		if mouseButton == "RightButton" then
-			self:ClearKey()
-		else
-			self:StartKeyCapture()
-		end
-	end)
-	keyButton:SetScript("OnKeyDown", function(_, key)
-		self:OnCapturedKey(key)
-	end)
-	-- Setting an OnKeyDown script turns keyboard input on; the button must
-	-- only take keys while it waits for one, or Escape (and every other key)
-	-- stops reaching the game whenever the Settings page is open.
-	keyButton:EnableKeyboard(false)
-	keyButton:HookScript("OnHide", function()
-		if self.capturingKey then
-			self:StopKeyCapture() -- page or window closed while waiting for a key
-		end
-	end)
-	Widgets.AttachTooltip(keyButton, L["Open / close SilkRoad"], L.KEY_BINDING_TOOLTIP)
-	self.KeyButton = keyButton
-
-	local clearKey = Widgets.CreateButton(parent, L["Clear"], 80, function()
-		self:ClearKey()
-	end)
-	clearKey:SetPoint("LEFT", keyButton, "RIGHT", 6, 0)
-
-	local bindingNote = Note(parent, L.KEY_BINDING_NOTE, bindingLabel)
-	bindingNote:SetPoint("TOPLEFT", bindingLabel, "BOTTOMLEFT", 0, -14)
-end
-
-function Page:UpdateKeyButton()
-	if self.capturingKey then
-		self.KeyButton:SetText(L["Press a key..."])
-	else
-		self.KeyButton:SetText(SR.Bindings:GetKeyText())
-	end
-end
-
-function Page:StartKeyCapture()
-	self.capturingKey = true
-	self.KeyButton:EnableKeyboard(true) -- keys stop at the button until one is pressed
-	self:UpdateKeyButton()
-end
-
-function Page:StopKeyCapture()
-	self.capturingKey = false
-	self.KeyButton:EnableKeyboard(false)
-	self:UpdateKeyButton()
-end
-
-function Page:OnCapturedKey(key)
-	if not self.capturingKey then
-		return
-	end
-	if key == "ESCAPE" then
-		self:StopKeyCapture()
-		return
-	end
-	local combo = SR.Bindings:ComboFor(key)
-	if not combo then
-		return -- a modifier on its own: keep waiting for the actual key
-	end
-	local ok, detail = SR.Bindings:SetKey(combo)
-	self:StopKeyCapture()
-	if not ok then
-		SR:Print(detail)
-	elseif detail then
-		SR:Print(L["%s now opens SilkRoad (it was bound to %s)."]:format(GetBindingText(combo), detail))
-	else
-		SR:Print(L["%s now opens SilkRoad."]:format(GetBindingText(combo)))
-	end
-end
-
-function Page:ClearKey()
-	local ok, problem = SR.Bindings:ClearKeys()
-	if not ok then
-		SR:Print(problem)
-	end
-	self:StopKeyCapture()
 end
 
 ---------------------------------------------------------------------------
@@ -402,6 +320,179 @@ function Page:BuildUpgrades(parent)
 end
 
 ---------------------------------------------------------------------------
+-- Income
+---------------------------------------------------------------------------
+
+function Page:BuildIncome(parent)
+	local farming = Section(parent, L["Farming sessions"])
+
+	local pause = self:Track(Widgets.CreateCheckbox(parent, L["Pause while you're away"], L.FARM_PAUSE_TOOLTIP,
+		function()
+			return SR:GetSetting("farm.pauseAFK")
+		end,
+		function(checked)
+			SR:SetSetting("farm.pauseAFK", checked)
+		end))
+	pause:SetPoint("TOPLEFT", farming, "BOTTOMLEFT", -2, -8)
+
+	local summary = self:Track(Widgets.CreateCheckbox(parent, L["Chat summary when a session ends"], nil,
+		function()
+			return SR:GetSetting("farm.chatSummary")
+		end,
+		function(checked)
+			SR:SetSetting("farm.chatSummary", checked)
+		end))
+	summary:SetPoint("TOPLEFT", pause, "BOTTOMLEFT", 0, -2)
+
+	local alertLabel = Widgets.CreateLabel(parent, L["Tell me about loot worth at least (gold):"], "GameFontHighlight")
+	alertLabel:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 6, -10)
+	local alert = self:Track(Widgets.CreateInput(parent, 70, function(text)
+		SR:SetSetting("farm.alertGold", tonumber(text) or 0)
+		self:Refresh()
+	end))
+	alert:SetNumeric(true)
+	alert:SetPoint("LEFT", alertLabel, "RIGHT", 14, 0)
+	-- Leaving the box counts too; Escape puts the old amount back first.
+	alert:SetScript("OnEscapePressed", function(box)
+		box:Refresh()
+		box:ClearFocus()
+	end)
+	alert:HookScript("OnEditFocusLost", function(box)
+		SR:SetSetting("farm.alertGold", tonumber(box:GetText()) or 0)
+	end)
+	function alert:Refresh()
+		self:SetText(tostring(SR:GetSetting("farm.alertGold")))
+	end
+	self.AlertInput = alert
+	local note = Note(parent, L.FARM_ALERT_NOTE, alertLabel)
+	note:SetPoint("TOPLEFT", alertLabel, "BOTTOMLEFT", 0, -12)
+end
+
+---------------------------------------------------------------------------
+-- Key bindings
+---------------------------------------------------------------------------
+
+-- Every key binding of SilkRoad, grouped by what it's for. field: where the
+-- page keeps its button.
+local KEY_GROUPS = {
+	{ title = L["General"], keys = {
+		{ field = "KeyButton", action = SR.Bindings.TOGGLE, label = L["Open / close SilkRoad"], tooltip = L.KEY_BINDING_TOOLTIP,
+			boundText = L["%s now opens SilkRoad."] },
+	} },
+	{ title = L["Farming sessions"], keys = {
+		{ field = "TrackKeyButton", action = SR.Bindings.TRACK, label = L["Show / hide the farming session"], tooltip = L.TRACK_BINDING_TOOLTIP,
+			boundText = L["%s now shows and hides the farming session."] },
+	} },
+}
+local KEY_BUTTON_X = 300 -- the buttons line up, whatever their labels' width
+
+function Page:BuildKeys(parent)
+	local previous
+	for _, group in ipairs(KEY_GROUPS) do
+		previous = Section(parent, group.title, previous, -24)
+		for index, key in ipairs(group.keys) do
+			local label = Widgets.CreateLabel(parent, key.label, "GameFontHighlight")
+			label:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, index == 1 and -12 or -18)
+			local button = self:CreateKeyButton(parent, key.action, key.label, key.tooltip, key.boundText)
+			button:SetPoint("LEFT", label, "LEFT", KEY_BUTTON_X, 0)
+			self[key.field] = button
+			previous = label
+		end
+	end
+	local note = Note(parent, L.KEY_BINDING_NOTE, previous)
+	note:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -24)
+end
+
+-- A button that shows an action's key and, once clicked, waits for another;
+-- with a Clear button beside it. boundText: said when a key is set, "%s now...".
+function Page:CreateKeyButton(parent, action, title, tooltip, boundText)
+	local keyButton = Widgets.CreateButton(parent, "", 160)
+	keyButton.action, keyButton.boundText = action, boundText
+	keyButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	keyButton:SetScript("OnClick", function(_, mouseButton)
+		if mouseButton == "RightButton" then
+			self:ClearKey(keyButton)
+		else
+			self:StartKeyCapture(keyButton)
+		end
+	end)
+	keyButton:SetScript("OnKeyDown", function(_, key)
+		self:OnCapturedKey(key)
+	end)
+	-- Setting OnKeyDown turns keyboard input on, and the button would then
+	-- swallow every key (Escape, movement) while the page is visible. It only
+	-- takes keys while waiting for one.
+	keyButton:EnableKeyboard(false)
+	keyButton:HookScript("OnHide", function()
+		if self.capturingKey == keyButton then
+			self:StopKeyCapture() -- page or window closed while waiting for a key
+		end
+	end)
+	Widgets.AttachTooltip(keyButton, title, tooltip)
+	keyButton.ClearButton = Widgets.CreateButton(parent, L["Clear"], 80, function()
+		self:ClearKey(keyButton)
+	end)
+	keyButton.ClearButton:SetPoint("LEFT", keyButton, "RIGHT", 6, 0)
+	self.keyButtons[#self.keyButtons + 1] = keyButton
+	return keyButton
+end
+
+function Page:UpdateKeyButtons()
+	for _, button in ipairs(self.keyButtons) do
+		button:SetText(self.capturingKey == button and L["Press a key..."] or SR.Bindings:GetKeyText(button.action))
+	end
+end
+
+-- capturingKey: the button waiting for a key, if any.
+function Page:StartKeyCapture(button)
+	self:StopKeyCapture()
+	self.capturingKey = button
+	button:EnableKeyboard(true) -- keys stop at the button until one is pressed
+	self:UpdateKeyButtons()
+end
+
+function Page:StopKeyCapture()
+	if self.capturingKey then
+		self.capturingKey:EnableKeyboard(false)
+		self.capturingKey = nil
+	end
+	self:UpdateKeyButtons()
+end
+
+function Page:OnCapturedKey(key)
+	local button = self.capturingKey
+	if not button then
+		return
+	end
+	if key == "ESCAPE" then
+		self:StopKeyCapture()
+		return
+	end
+	local combo = SR.Bindings:ComboFor(key)
+	if not combo then
+		return -- a modifier on its own: keep waiting for the actual key
+	end
+	local ok, detail = SR.Bindings:SetKey(button.action, combo)
+	self:StopKeyCapture()
+	if not ok then
+		SR:Print(detail)
+		return
+	end
+	SR:Print(button.boundText:format(GetBindingText(combo)))
+	if detail then
+		SR:Print(L["That key was bound to: %s."]:format(detail))
+	end
+end
+
+function Page:ClearKey(button)
+	local ok, problem = SR.Bindings:ClearKeys(button.action)
+	if not ok then
+		SR:Print(problem)
+	end
+	self:StopKeyCapture()
+end
+
+---------------------------------------------------------------------------
 -- Data
 ---------------------------------------------------------------------------
 
@@ -441,8 +532,30 @@ function Page:BuildData(parent)
 	wipeMarket:SetPoint("LEFT", wipeMerchant, "RIGHT", 8, 0)
 	self.WipeMarketButton = wipeMarket
 
+	-- Gold history
+	local income = Section(parent, L["Gold history"], wipeAuction, -24)
+	local incomeText = Widgets.CreateLabel(parent, L.WIPE_INCOME_DESC, "GameFontHighlight")
+	incomeText:SetPoint("TOPLEFT", income, "BOTTOMLEFT", 0, -8)
+	incomeText:SetWidth(SECTION_WIDTH)
+	local wipeMine = Widgets.CreateButton(parent, L["This character"], 176, function()
+		Widgets.Confirm(L.WIPE_INCOME_CONFIRM, function()
+			SR.Income:Wipe(SR.Income.characterKey)
+			SR:Print(L["The gold history was deleted."])
+		end)
+	end)
+	wipeMine:SetPoint("TOPLEFT", incomeText, "BOTTOMLEFT", 0, -10)
+	self.WipeIncomeButton = wipeMine
+	local wipeAll = Widgets.CreateButton(parent, L["All characters"], 176, function()
+		Widgets.Confirm(L.WIPE_ALL_INCOME_CONFIRM, function()
+			SR.Income:Wipe("all")
+			SR:Print(L["The gold history was deleted."])
+		end)
+	end)
+	wipeAll:SetPoint("LEFT", wipeMine, "RIGHT", 8, 0)
+	self.WipeAllIncomeButton = wipeAll
+
 	-- Settings
-	local settings = Section(parent, L["Settings"], wipeAuction, -24)
+	local settings = Section(parent, L["Settings"], wipeMine, -24)
 	local settingsText = Widgets.CreateLabel(parent, L.RESET_SETTINGS_DESC, "GameFontHighlight")
 	settingsText:SetPoint("TOPLEFT", settings, "BOTTOMLEFT", 0, -8)
 	settingsText:SetWidth(SECTION_WIDTH)
@@ -471,6 +584,6 @@ function Page:Refresh()
 	for _, control in ipairs(self.controls) do
 		control:Refresh()
 	end
-	self:UpdateKeyButton()
+	self:UpdateKeyButtons()
 	self:UpdateDataSummary()
 end

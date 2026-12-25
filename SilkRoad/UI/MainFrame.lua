@@ -22,6 +22,7 @@
 ]]
 local _, SR = ...
 local L = SR.L
+local Util = SR.Util
 local Widgets = SR.Widgets
 
 local UI = SR:NewComponent("UI")
@@ -81,6 +82,9 @@ function UI:OnInitialize()
 		refresh()
 	end)
 	SR:RegisterCallback("RECIPES_UPDATED", refresh)
+	SR:RegisterCallback("INCOME_UPDATED", function()
+		self:UpdateIncome()
+	end)
 	SR:RegisterCallback("BUYLISTS_UPDATED", refresh)
 	SR:RegisterCallback("ITEM_INFO_RECEIVED", function()
 		if self:IsShown() then
@@ -130,6 +134,7 @@ end
 
 function UI:ResetLayout()
 	SR.DB:ResetWindowLayout()
+	SR.FarmWindow:ResetPosition()
 	if self.frame then
 		self:RestoreGeometry()
 	end
@@ -323,11 +328,31 @@ function UI:CreateStatusBar()
 	local frame = self.frame
 	frame.StatusText = Widgets.CreateLabel(frame, "", "GameFontDisableSmall")
 	frame.StatusText:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 8)
-	frame.StatusText:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -120, 8)
 	frame.StatusText:SetWordWrap(false)
 
 	frame.VersionText = Widgets.CreateLabel(frame, "v" .. SR.version, "GameFontDisableSmall", "RIGHT")
 	frame.VersionText:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -26, 8)
+
+	-- Income of this gaming session; a click opens the Income page.
+	local income = CreateFrame("Button", nil, frame)
+	income:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -96, 5)
+	income:SetHeight(18)
+	income.Text = Widgets.CreateLabel(income, "", "GameFontHighlightSmall", "RIGHT")
+	income.Text:SetPoint("RIGHT")
+	income:SetScript("OnClick", function()
+		self:SelectPage("income")
+	end)
+	income:SetScript("OnEnter", function(button)
+		local session = SR.Income:GetSession()
+		GameTooltip:SetOwner(button, "ANCHOR_TOP")
+		GameTooltip:SetText(L["This gaming session"], 1, 1, 1)
+		SR.Income.AddSourceLines(GameTooltip, session.sources)
+		GameTooltip:AddLine(L.INCOME_SESSION_TOOLTIP, 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	income:SetScript("OnLeave", GameTooltip_Hide)
+	frame.IncomeButton = income
+	frame.StatusText:SetPoint("BOTTOMRIGHT", income, "BOTTOMLEFT", -12, 3)
 end
 
 function UI:CreateResizeGrip()
@@ -347,10 +372,19 @@ function UI:CreateResizeGrip()
 	end)
 end
 
+function UI:UpdateIncome()
+	if self.frame then
+		local button = self.frame.IncomeButton
+		button.Text:SetText(L["Session: %s"]:format(Util.FormatProfit(SR.Income:GetSession().net)))
+		button:SetWidth(math.max(1, button.Text:GetStringWidth()))
+	end
+end
+
 function UI:UpdateStatus()
 	if not self.frame then
 		return
 	end
+	self:UpdateIncome()
 	local stats = SR.Prices:GetStats()
 	local sources = {}
 	for _, provider in ipairs(SR.Prices:GetProviders()) do

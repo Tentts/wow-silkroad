@@ -51,6 +51,18 @@
 	                 recipe's skill-up thresholds (Recipes:GetSkillLevels)
 	  favoriteRecipes [recipeID] = true, favorite recipes: the game's own favorites of
 	                 learned recipes, mirrored, plus favorites of recipes not learned yet
+	  income         { characters = { [character GUID] = {
+	                   name,
+	                   gold = copper it had last,
+	                   days = { [server day number] = {
+	                     gold      = copper at the end of the day,
+	                     sources   = { [Income.SOURCES key] = { income, spent } },
+	                     untracked = change seen at login that SilkRoad wasn't
+	                       there to see (not income) | nil } },
+	                 } } }
+	                 The history of the character's gold (Core/Income.lua), the last
+	                 Income.MAX_DAYS days. Days without playing have no entry. A day
+	                 number is days since 1970 on the server's clock and time zone.
 	  auctionatorNoticeHidden true once "Don't show this again" was ticked on the
 	                 "scanner in alpha, Auctionator advised" login notice
 	                 (Scanner:AdviseAuctionator)
@@ -73,6 +85,27 @@
 	                     dropped and learned again (Recipes:ForgetDroppedRoutes)
 	                 }
 	  upgradeProfiles [score source id] = key of the profile gear is rated with
+	  moneySession   { started = server time, sources = { [key] = { income, spent } } }
+	                 the current gaming session; a login starts another
+	  farm           the current farming session (Core/FarmSession.lua), {} for none: {
+	                   started   = server time,
+	                   elapsed   = seconds counted up to the last pause or resume,
+	                   resumedAt = server time it runs since | nil while paused,
+	                   pausedBy  = "player" | "afk" | "logout" | nil,
+	                   savedAt   = server time of the last logout or /reload,
+	                   gold      = { loot, quest, mail },
+	                   others    = { [Income.SOURCES key] = { income, spent } }, not farmed,
+	                   items     = { ["itemID:suffix:source"] = { itemID, count, source,
+	                     suffix | nil, link | nil (gear with a suffix), value, vendor,
+	                     auction, bound = what one was worth when the session ended | nil } },
+	                   zone, zones = { [zone name] = times something was earned there },
+	                   goalReached = true | nil,
+	                   summary   = its entry in farmHistory once it ended | nil }
+	  farmHistory    { { day, started, elapsed, zone, gold, loot, quest, mail, items = their
+	                   value, itemCount, unpriced = kinds of items without a price }, ... }
+	                 past farming sessions, newest first, at most FarmSession.MAX_HISTORY
+	  farmGoal       copper to earn in a farming session | nil
+	  farmWindowShown true while the farming session window is open, to open it again
 ]]
 local _, SR = ...
 local Util = SR.Util
@@ -121,6 +154,18 @@ DB.ACCOUNT_DEFAULTS = {
 		buyLists = {
 			selected = nil,    -- id of the list last shown (Buy Lists page and auction house tab)
 		},
+		income = {
+			tab = "gold",      -- last tab shown on the Income page
+			chart = "total",   -- "total" | "daily"
+			days = 30,         -- how far back the chart goes; 0 = everything
+		},
+		farm = {
+			pauseAFK = true,   -- pause farming sessions while the player is away
+			chatSummary = true, -- say in chat what a session gave when it ends
+			alertGold = 0,     -- tell about loot worth this much gold or more; 0 = never
+			showItems = false, -- the farming window's loot list is open
+			-- point = { point, relativePoint, x, y } once the farming window is moved
+		},
 		upgrades = {
 			scoreSource = "auto", -- "auto" or a score source id (see Core/Scores.lua)
 			onlyUpgrades = true,
@@ -139,6 +184,7 @@ DB.ACCOUNT_DEFAULTS = {
 	favoriteRecipes = {},
 	recipeColors = {},
 	recipeReagents = {},
+	income = { characters = {} },
 }
 
 DB.CHARACTER_DEFAULTS = {
@@ -147,6 +193,9 @@ DB.CHARACTER_DEFAULTS = {
 	specializations = {},
 	guideRoutes = {},
 	upgradeProfiles = {},
+	moneySession = {},
+	farm = {},
+	farmHistory = {},
 }
 
 -- Schema upgrades: migrations[n] turns a version n-1 table into version n.
@@ -332,7 +381,7 @@ end
 
 -- Every setting back to its default. Done in place, so code holding the
 -- settings table keeps working; listeners are told about each setting.
-local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "auctionPrice", "ignoreExtremeOffers", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "debug" }
+local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "auctionPrice", "ignoreExtremeOffers", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "farm.pauseAFK", "farm.chatSummary", "farm.alertGold", "debug" }
 
 function DB:ResetSettings()
 	Clear(self.settings)

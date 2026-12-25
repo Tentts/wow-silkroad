@@ -325,6 +325,24 @@ Forever uses the **retail professions UI** (`ProfessionsFrame`, `C_TradeSkillUI`
 - Reagent bags exist (dedicated slot), as in retail.
 - Camping gives tradeskill buffs, and some camps act as crafting stations.
 
+## Gold, loot and time (used by `Game/ForeverIncome.lua`)
+
+From Blizzard's API documentation for Forever, not yet checked in game:
+
+- `PLAYER_MONEY` has no payload: the new total is `GetMoney()`. `QUEST_TURNED_IN` gives
+  `questID, xpReward, moneyReward`.
+- `CHAT_MSG_LOOT` and `CHAT_MSG_MONEY` can carry secret text: check `issecretvalue` before
+  reading it. Their texts are the global strings `LOOT_ITEM_SELF`, `YOU_LOOT_MONEY`,
+  `LOOT_MONEY_SPLIT`... in the client's language.
+- `UNIT_SPELLCAST_SUCCEEDED` can hide its spell and `UnitIsAFK` can return a secret value while
+  chat is locked down.
+- `PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)` is the only way to tell a login from a
+  `/reload` or a loading screen. `PLAYER_LOGOUT` fires for both of the first two.
+- `C_DateAndTime.GetServerTimeLocal()` is the server's clock in its own time zone: format it with
+  `date("!...")`. `GetServerTime()` is a plain UTC timestamp.
+- `GetInboxInvoiceInfo(index)` answers for auction sales ("seller"); refunds have only a subject
+  (`AUCTION_OUTBID_MAIL_SUBJECT`...) and can't be replied to.
+
 ## Zone map art (sources window map)
 
 The sources window draws a zone's map itself, the way Blizzard's world map does

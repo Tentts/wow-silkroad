@@ -28,6 +28,7 @@ Core\Init.lua
 
 # Game-version layer: each file returns early unless it matches SR.flavor
 Game\Forever.lua
+Game\ForeverIncome.lua
 Data\Forever\Recipes.lua
 Data\Forever\Gathering.lua
 Data\Forever\MapOverlays.lua
@@ -58,6 +59,8 @@ Core\BagSpace.lua
 Core\Scores.lua
 Core\Upgrades.lua
 Core\AuctionUpgrades.lua
+Core\Income.lua
+Core\FarmSession.lua
 
 # UI framework
 UI\Widgets.lua
@@ -65,6 +68,7 @@ UI\Skin.lua
 UI\AuctionFrames.lua
 UI\MapView.lua
 UI\DataTable.lua
+UI\Chart.lua
 UI\MainFrame.lua
 UI\Launcher.lua
 UI\OptionsPanel.lua
@@ -78,6 +82,7 @@ UI\RecipeMenu.lua
 UI\Tooltip.lua
 UI\ProfessionPrices.lua
 UI\BagGlow.lua
+UI\FarmWindow.lua
 
 # Pages (menus), shown in the sidebar in their registered order
 Modules\Overview.lua
@@ -85,6 +90,7 @@ Modules\Recipes.lua
 Modules\Guide.lua
 Modules\Upgrades.lua
 Modules\BuyLists.lua
+Modules\Income.lua
 Modules\PriceDatabase.lua
 Modules\Settings.lua
 Modules\About.lua

@@ -5,6 +5,7 @@
 	the same functions.
 
 	SR.Game.events                         event names, by purpose
+	(gold, loot, clock and session functions: Game/ForeverIncome.lua)
 	SR.Game.GetPlayerProfessions()         { { skillLine, name, icon, rank, maxRank }, ... }
 	SR.Game.ReadOpenProfession()           { [recipeID] = learned }, { [recipeID] = true } (favorites),
 	                                       { [recipeID] = { difficulty, skillUps } } for the open

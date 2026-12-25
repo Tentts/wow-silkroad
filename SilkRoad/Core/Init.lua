@@ -119,6 +119,9 @@ end
 --   SETTING_CHANGED (path, value)  a setting changed through SR:SetSetting
 --   PRICES_UPDATED ()              price data changed (scan, import, ...)
 --   ITEM_INFO_RECEIVED (itemID)    an item SilkRoad requested (Util.RequestItem) finished loading
+--   INCOME_RECORDED (source, amount) the gold changed, and why (Core/Income.lua)
+--   INCOME_UPDATED ()              there's new income to show
+--   FARM_UPDATED ()                the farming session changed (Core/FarmSession.lua)
 --   SCAN_STATUS (state, progress)  the auction scanner's state changed
 function SR:RegisterCallback(name, handler)
 	AddListener(callbackListeners, name, handler)

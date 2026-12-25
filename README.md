@@ -27,7 +27,8 @@ auction house.
 
 It also plans how to **level your professions**, for the least gold or the most profit, and
 finds **gear upgrades** for every slot, from dungeons and quests to what's on the auction house
-right now, using the scores of Poise, Pawn or Zygor.
+right now, using the scores of Poise, Pawn or Zygor. And it keeps track of **your gold** and times
+your **farming sessions**, so you know what an hour of farming really gives.
 
 ## Contents
 
@@ -38,6 +39,7 @@ right now, using the scores of Poise, Pawn or Zygor.
   - [Gear upgrades](#gear-upgrades)
   - [Leveling guide](#leveling-guide)
   - [Auction house](#auction-house)
+  - [Gold and farming sessions](#gold-and-farming-sessions)
   - [Prices everywhere](#prices-everywhere)
   - [Comfort](#comfort)
 - [Requirements](#requirements)
@@ -263,6 +265,32 @@ How the planner works:
 - With **EllesmereUI** installed, the tabs, SilkRoad's windows and its panel in the
   professions window all take on its look.
 
+### Gold and farming sessions
+
+- The **Income page** shows your gold now, and what you made this gaming session, today and in the
+  last 7 days. A chart shows your **total gold** or your **daily income** over 7, 30 or 90 days or
+  everything (hover it for a day's details), next to what you earned and spent by **source**: loot,
+  quests, mail, auction house, vendors, repairs, trainers and more.
+- Pick another **character**, or all of them together. The history starts the first time you log in
+  with this version and keeps a year. Days change at the server's midnight.
+- The bottom of the window always shows this gaming session's result, green or red. It starts over
+  when you log in, not when you reload the interface.
+- **Farming sessions**: start one from the Income page and a small window times it and adds up the
+  gold you loot, get from quests and receive by mail, plus the **value of the items you loot** (the
+  higher of the vendor price and the auction price after the cut) and your **gold per hour**.
+  **Show loot** opens the list of what you looted, where each item came from and
+  what it sells for, **to a vendor** and at the **auction house** (after the cut). A mark warns when
+  very few are on sale, because one seller's price says little. Money from auctions, sales and repairs is shown apart, not counted as farmed.
+- Items nobody's price is known for show `?` and are left out of the total, and the window says how
+  many there are.
+- **Pause**, **stop** or **reset** it any time. It goes on through a `/reload`, waits for you after
+  a logout, and pauses by itself while you're away (you can turn that off).
+- Set a **gold goal** to see how far you are and how long is left, be told about **valuable loot**
+  above a price you choose, and get a summary in chat at the end. Your last 50 sessions are kept
+  with their zone, time and gold per hour, so you can compare places.
+- **`/silkroad track`** shows or hides the window, or a **key** of your choice
+  (**Settings > Key bindings**). Closing it doesn't stop the session.
+
 ### Prices everywhere
 
 - **Item tooltips** get two lines, like Auctionator's: what a vendor pays, and the lowest
@@ -300,9 +328,9 @@ How the planner works:
   **addon compartment** menu.
 - An **Overview** page with your professions, the last scan and the price sources in use.
 - Movable, resizable and scalable window that closes with **Escape**.
-- **Settings** in four tabs (General, Prices, Upgrades, Data), including wiping auction prices,
-  merchant prices or both (which also clears this character's kept routes and swaps), and a
-  settings reset.
+- **Settings** in six tabs (General, Prices, Upgrades, Income, Key bindings, Data), including wiping auction
+  prices, merchant prices or both (which also clears this character's kept routes and swaps),
+  deleting the gold history, and a settings reset.
 - An **About** page with the version, links to SilkRoad on GitHub and CurseForge, and where
   to report problems or suggest ideas (click a link, then Ctrl+C to copy it).
 
@@ -354,7 +382,7 @@ The app keeps SilkRoad up to date; there's nothing to copy by hand.
    press **Search materials** on the recipe you're looking at.
 6. Looking for better gear? With Poise, Pawn or Zygor installed, open **Upgrades** and pick a
    type and a slot, or use the **Upgrades** tab of the auction house.
-7. Optional: set a key in **Settings > General > Key binding** to open SilkRoad instantly.
+7. Optional: set a key in **Settings > Key bindings** to open SilkRoad instantly.
 
 ## How prices are worked out
 
@@ -380,9 +408,10 @@ All prices are per item, in copper, shown in gold, silver and copper.
 | Command | Does |
 |---|---|
 | `/silkroad` or `/silk` | Opens or closes the window |
-| `/silkroad recipes` · `guide` · `upgrades` · `buylists` · `overview` · `prices` · `settings` · `about` | Opens a page directly |
+| `/silkroad recipes` · `guide` · `upgrades` · `buylists` · `income` · `overview` · `prices` · `settings` · `about` | Opens a page directly |
 | `/silkroad scan` | Scans the auction house (it must be open) |
 | `/silkroad farm <item>` | Where to farm an item (a name, link or item ID) |
+| `/silkroad track` | Shows or hides the farming session window |
 | `/silkroad minimap` | Shows or hides the minimap button |
 | `/silkroad reset` | Resets the window position and size |
 | `/silkroad debug` | Toggles debug messages |

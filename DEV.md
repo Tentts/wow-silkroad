@@ -66,7 +66,7 @@ tests/.venv/bin/python -I tests/smoke_test.py --api tests/.api/Resources
 ```
 SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 ├─ SilkRoad.toc            interface 16001, version, saved variables, load order
-├─ Bindings.xml            the open/close key binding
+├─ Bindings.xml            the key bindings: open/close SilkRoad, show/hide the farming window
 ├─ Core/                   version-agnostic services (components)
 │  ├─ Init.lua             namespace, game-version detection, events, components, slash commands
 │  ├─ Util.lua             formatting and item helpers
@@ -88,14 +88,18 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ BagSpace.lua         full bags while looting: which bag items are worth less
 │  ├─ Scores.lua           who scores gear: Poise, Pawn or Zygor
 │  ├─ Upgrades.lua         finds gear better than what's worn: categories, rating, the search through the index
-│  └─ AuctionUpgrades.lua  browse searches for gear (Upgrades tab)
+│  ├─ AuctionUpgrades.lua  browse searches for gear (Upgrades tab)
+│  ├─ Income.lua           the gold: what each change is about, history per day, gaming session
+│  └─ FarmSession.lua      farming sessions: clock, loot and its value, goal, past sessions
 ├─ Game/Forever.lua        SR.Game: every Forever-specific API call (see its header)
+├─ Game/ForeverIncome.lua  SR.Game's gold, mail, loot, server clock and away functions
 ├─ Data/Forever/           Recipes, MapOverlays, Gear and GuideRoutes (generated), Gathering, Content and GearRules (hand-kept)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
 │  ├─ Skin.lua             EllesmereUI skinning, when installed
 │  ├─ AuctionFrames.lua    panel and boxes of the auction house tabs
 │  ├─ DataTable.lua        the sortable, virtualised table
+│  ├─ Chart.lua            a small line or bar chart of gold (Income page)
 │  ├─ MainFrame.lua        the window, sidebar and page system
 │  ├─ Launcher.lua         minimap button, addon compartment
 │  ├─ OptionsPanel.lua     entry in the game's options
@@ -106,11 +110,12 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ ItemSuggestions.lua  suggestion list under item boxes
 │  ├─ ProfessionPrices.lua panel and Search materials button in the professions window
 │  ├─ BagGlow.lua          red glow on bag slots
+│  ├─ FarmWindow.lua       the farming session's own small window
 │  ├─ AuctionHouseTab.lua  SilkRoad tab in the auction house
 │  ├─ AuctionHouseBuyLists.lua  Buy Lists tab in the auction house
 │  ├─ UpgradeViews.lua     what the Upgrades page and tab share: category menu, level range, tooltips
 │  └─ AuctionHouseUpgrades.lua  Upgrades tab in the auction house
-├─ Modules/                one file per page: Overview, Recipes, Guide, Upgrades, BuyLists, PriceDatabase, Settings, About
+├─ Modules/                one file per page: Overview, Recipes, Guide, Upgrades, BuyLists, Income, PriceDatabase, Settings, About
 ├─ Locales/                enUS (base) and esES
 └─ Libs/                   LibStub, LibAHTab
 tools/
@@ -148,13 +153,17 @@ CHANGELOG.md               release notes of the version being released
   what's worn is `Core/Upgrades.lua`'s job, the same for all of them.
 - **Messages.** Components talk through `SR:Fire` / `SR:RegisterCallback`:
   `SETTING_CHANGED`, `PRICES_UPDATED`, `RECIPES_UPDATED`, `SKILL_CHANGED`, `SCAN_STATUS`,
-  `ITEM_INFO_RECEIVED`, `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`.
+  `ITEM_INFO_RECEIVED`, `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`, `INCOME_RECORDED`, `INCOME_UPDATED`, `FARM_UPDATED`.
+- **Gold.** `PLAYER_MONEY` only says the gold changed. The adapter turns events, chat messages and
+  hooked mail and repair calls into hints (source, exact amount when known), and `Core/Income.lua`
+  matches them with the changes half a second later. What nothing explains is filed as "other",
+  never guessed; changes made without SilkRoad only correct the total.
 - **Blizzard UI.** SilkRoad adds to Blizzard's windows only through post-hooks and its own
   child frames: LibAHTab tabs in the auction house, a panel in the professions window
   (`SR.Game.HookRecipeView`), tooltip post-calls and glows over bag slots.
 - **Saved data.** `SilkRoadDB` (account: settings, auction prices per auction house,
-  merchant prices, live recipes, changed materials, buy lists, favorites, recipe colours) and `SilkRoadCharDB`
-  (per character: known recipes, specializations, kept levelling routes and swaps, upgrade profiles). The full schema is documented in `Core/Database.lua`.
+  merchant prices, live recipes, changed materials, buy lists, favorites, recipe colours, each character's gold per day) and `SilkRoadCharDB`
+  (per character: known recipes, specializations, kept levelling routes and swaps, upgrade profiles, gaming session, farming sessions). The full schema is documented in `Core/Database.lua`.
 
 ## Testing
 
@@ -166,7 +175,7 @@ The smoke test compiles the addon with real **Lua 5.1** (the game's version) and
 through `tests/scenario.lua` against a mock game client: every page, the auction scanner and
 buyer, recipes and their right-click menu, raw-material breakdowns, the planner, buy lists,
 tooltips, the professions window panel, the full-bags helper, settings and key binding,
-plus a second pass as a Spanish client (about 2,100 checks in all). The mock checks every widget
+plus a second pass as a Spanish client (about 2,500 checks in all). The mock checks every widget
 method, frame template, texture atlas and game function the addon uses against the API lists generated
 from the Forever client, and rejects layout and global-variable mistakes. Mock helpers and
 debugging tips are in [AGENTS.md](AGENTS.md#testing). Visual checks still need a `/reload`

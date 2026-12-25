@@ -6,7 +6,7 @@ update them here first when a feature is added.
 ## GitHub (repository description)
 
 ```
-Crafting, trading and gear companion for World of Warcraft: Forever: recipe profits, levelling guides, buy lists, farming spots and gear upgrades.
+Crafting, trading and gear companion for World of Warcraft: Forever: recipe profits, levelling guides, buy lists, farming spots, gold tracking and gear upgrades.
 ```
 
 ## CurseForge summary
@@ -42,6 +42,11 @@ paste this:
 - **Where to Farm:** Find the nodes, beasts, creatures and vendors that give a material, with the best zones and camps on a map.
 - **Auction House Scanner:** A basic automatic scanner (alpha) tracks the lowest buyout prices, or the average of the 5 or 10 cheapest offers, and warns you when too few of an item are on sale. If you have Auctionator, its prices are used too.
 - **Item Tooltips:** See Auction House and vendor prices, and which recipes use an item.
+
+### ✦ Gold and Farming
+
+- **Income Tracking:** See your gold over time in a chart, what you earned and spent each day, and where it came from, for one character or all of them.
+- **Farming Sessions:** A small window times your farming and adds up gold, quest rewards and the value of what you loot, with your gold per hour, a goal, and past sessions to compare places.
 
 ### ✦ Gear Upgrades
 

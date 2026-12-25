@@ -31,8 +31,9 @@ Pages in the SilkRoad window, in sidebar order:
 | Leveling Guide | `Modules/Guide.lua` | Crafting planner with three modes (Cheapest, Profitable, Static guide), gathering guides with map waypoints, training milestones (Forever: Journeyman 75, Expert 150, Artisan 225; books, quests, specific trainers and levels from `ContentData.training`), specialization selector (`ContentData.specializations`), keeping the route and swapping steps, shopping list |
 | Upgrades | `Modules/Upgrades.lua` | Gear better than what's worn, for a type and slot picked in the auction house's menu; filters by level, source and name; only with an addon that scores gear |
 | Buy Lists | `Modules/BuyLists.lua` | Create, rename, copy and delete buy lists and their items (managing only, no buying); item name suggestions |
+| Income | `Modules/Income.lua` | Gold tab: cards, chart (total or daily income, by range and character), income and spending by source. Farming sessions tab: the current one and the last 50 |
 | Price Database | `Modules/PriceDatabase.lua` | Item price lookups (with name suggestions, and how many were on sale) and recent lookups |
-| Settings | `Modules/Settings.lua` | General, Prices, Upgrades and Data tabs (pinned to the bottom) |
+| Settings | `Modules/Settings.lua` | General, Prices, Upgrades, Income, Key bindings and Data tabs (pinned to the bottom) |
 | About | `Modules/About.lua` | Version, project links (copyable boxes), how to open an issue; pinned under Settings |
 
 In the auction house window (tabs added with LibAHTab). Each tab is built with
@@ -102,6 +103,21 @@ than the best loot glow red. Slot buttons are found with `SR.Game.ForEachBagButt
 (any frame answering `GetBagID`, so bag addons work too); glows are kept in a weak table,
 never stored on the buttons.
 
+Gold (`Core/Income.lua`): `PLAYER_MONEY` says the gold changed, not why. `SR.Game.WatchMoney`
+(`Game/ForeverIncome.lua`) gives hints (source, exact amount or nil) and `GetMoneyContext` the window
+open; `Income` matches them half a second later (`Settle`), exact amounts first, and files the rest as
+"other". Never add a guess: a change made without SilkRoad is `untracked`, not income. Days are the
+server's (`SR.Game.GetServerDay`), never the PC's. A login starts a gaming session, a `/reload` or a
+loading screen doesn't. The footer of the main window shows the session's result.
+
+Farming sessions (`Core/FarmSession.lua`, window in `UI/FarmWindow.lua`, `/silkroad track`): looted, quest
+and non-auction mail gold plus looted items count as farmed; the rest goes to `others`. An item is worth the
+higher of vendor and net auction price (`GetUnitValue`), nil when unknown: shown as "?" and said apart, never 0.
+The clock is made of server times (`resumedAt`), so it survives a `/reload`; `savedAt` is where a logout stops
+it. Loot is watched (`SetLootWatching`) only while a session runs. The window isn't in `UISpecialFrames`,
+on purpose, and ticks only while shown. Its loot list is hidden until asked for (`farm.showItems`) and shows
+vendor and net auction prices apart (`GetUnitPrices`), marked with `DescribeSupply` when few are on sale.
+
 Blizzard's professions window (`UI/ProfessionPrices.lua`): a panel under the reagents of
 the recipe shown, with materials, raw cost, auction and vendor prices and profits. It
 post-hooks the schematic form's `Init` through `SR.Game.HookRecipeView` (which hooks a
@@ -119,6 +135,7 @@ scanner is in alpha and Auctionator is advised; "Don't show this again" turns it
 SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Core/            version-agnostic services (components)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
+  Game/ForeverIncome.lua  the adapter's gold, mail, loot, server clock and away functions
   Data/Forever/    Recipes.lua, MapOverlays.lua, Gear.lua, Suffixes.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth), Content.lua and GearRules.lua (hand-kept)
   UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
@@ -178,7 +195,8 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   are in `SR.Game.events` and `SR.Game.auctionEvents`.
 - **Messages:** `SR:Fire(name, ...)` / `SR:RegisterCallback(name, fn)`: `SETTING_CHANGED`,
   `PRICES_UPDATED`, `RECIPES_UPDATED`, `SKILL_CHANGED`, `SCAN_STATUS`, `ITEM_INFO_RECEIVED`,
-  `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`, `UPGRADES_CHANGED`, `AUCTION_UPGRADES_UPDATED`. The main window refreshes its page on
+  `BUYLISTS_UPDATED`, `AUCTION_BUYER_UPDATED`, `UPGRADES_CHANGED`, `AUCTION_UPGRADES_UPDATED`,
+  `INCOME_RECORDED`, `INCOME_UPDATED`, `FARM_UPDATED`. The main window refreshes its page on
   settings, prices, recipes and buy list changes (debounced).
 - **Pages:** `SR.UI:RegisterPage{ id, order, title, description, icon, placement, IsAvailable, unavailableText }`, then
   `Page:OnCreate(frame)` (built on first open) and `Page:Refresh()`. Pages with
@@ -194,6 +212,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   (`UI/Skin.lua`) applies EllesmereUI's theme through its public `RegisterSkin` API; the
   `Widgets` factories and DataTable pass their controls to it, so create controls through
   them (or call `SR.Skin:Widgets(kind, frame)` for a hand-made one).
+- **Charts:** `Widgets.CreateChart(parent)`, then `chart:SetData(points, "line" | "bars")` (`UI/Chart.lua`).
 - **Widgets:** `CreateButton`, `CreateCheckbox`, `CreateDropdown`, `CreateMultiDropdown`, `CreateInput`,
   `CreateSearchBox`, `CreateHeader` (set text with `header.Text`), `CreateTabBar`,
   `Confirm(text, onAccept)`, `Prompt(text, default, onAccept, numeric)`, `Notice(text)`
@@ -206,6 +225,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   scenario unpacks `settingsPage.controls` in order, so a new control there means
   updating that `unpack` line in `tests/scenario.lua`. New settings need a default in
   `DB.ACCOUNT_DEFAULTS.settings` and an entry in `SETTING_PATHS` (reset notifies them).
+- **Key bindings** all go in Settings' own Key bindings tab, grouped by purpose (`KEY_GROUPS`), never in the
+  tab of the feature they're for. A new one needs an entry in `Bindings.xml`, an action and a
+  `BINDING_NAME_` in `Core/Bindings.lua`, and a line in `KEY_GROUPS`.
 - **Menus:** `SR.Game.ShowMenu(owner, title, options, onPick)` for flat context menus.
 - **Sources windows:** `SR.SourcePopup:ShowSources(title, info, sources, needsQuestie, footer)`
   for any list of sources; `ShowItem(itemID)` for where to farm an item. Clicking a row
@@ -266,8 +288,9 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   regional auction house, "PvP Horde"), `lastMarketKey`, `scanner`, `vendorPrices`
   (merchant prices = items sold by vendors), `recipes` (live recipes missing from the
   data), `recipeReagents` (materials that differ from the data's), `buyLists`, `favoriteRecipes`,
-  `recipeColors`, `recentLookups`. Per character
-  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`, `guideRoutes`, `upgradeProfiles`. Migrations of old saved data go
+  `recipeColors`, `recentLookups`, `income` (each character's gold per day, by GUID). Per character
+  `SilkRoadCharDB`: `knownRecipes`, `scannedProfessions`, `specializations`, `guideRoutes`, `upgradeProfiles`,
+  `moneySession`, `farm`, `farmHistory`, `farmGoal`. Migrations of old saved data go
   in `DB:OnInitialize` (see the tooltip-setting and realm-market examples).
 
 ## Pitfalls (learned the hard way)
@@ -277,7 +300,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   Call the function on its own line when you need more than one return value.
 - **`SetScript("OnKeyDown")` turns keyboard input on** for that frame, which then swallows
   every key (Escape, movement) while visible. Call `frame:EnableKeyboard(false)` right after
-  and enable it only while really capturing a key (Settings' key binding button).
+  and enable it only while really capturing a key (Settings' key binding buttons, `Page:CreateKeyButton`).
 - **Escape:** keyboard capture plus `SetPropagateKeyboardInput` broke W/A/S/D in game, and
   `RegisterGameMenuEscHandler` is Blizzard-only (errors on every Escape press). Use
   `UISpecialFrames` and nothing else.
@@ -338,7 +361,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 2,100 checks), first as an English client and then as a Spanish one.
+`tests/scenario.lua` (about 2,500 checks), first as an English client and then as a Spanish one.
 It also:
 
 - checks every global, widget method, template and atlas (`SetAtlas`) used against Ketho's
@@ -365,7 +388,8 @@ merchant), `M.browse` (browse
 searches; `M.browseQuery`, `M.browseFails`, `M.browseSilent`), `M.gear`, `M.equipped`, `M.suffixes`, `M.class`, `M.replicate` (other addons' full scans),
 `M.ahListings`, `M.ahNotCommodity`, `M.tradeSkill` (with `colors`), `M.professions`,
 `M.nativeFavorites`, `M.regionalRealms`, `M.gameRules`, `M.faction`, `M.modifiers`,
-`M.inCombat`, `M.mouseOver`, `M.tooltipInfo`.
+`M.inCombat`, `M.mouseOver`, `M.tooltipInfo`, `M.money`, `M.mail`, `M.repairCost`, `M.repairMode`,
+`M.lootFrom`, `M.fishing`, `M.zone`, `M.afk`, `M.serverOffset`, `M.secret` (values the game hides).
 
 Debugging a test: the runner prints the addon's chat output only when a check fails, so
 to see values, `check(false, "DEBUG" .. string.char(10) .. text)` temporarily. The scenario
@@ -479,6 +503,7 @@ Done (released up to 0.9.6):
 - where to farm any item, and a zone map in the sources windows
 - searching a recipe's materials from the professions window, and list management in the
   auction house's Buy Lists tab
+- income tracking and farming sessions (in development, not released)
 - one look across the addon (the auction house's boxes), with EllesmereUI's theme
 - gear upgrades: the Upgrades page and the auction house's Upgrades tab, scored by Poise, Pawn
   or Zygor
@@ -487,7 +512,11 @@ Roadmap (README): crafting queue, more languages, other game versions through th
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: keeping a route and swapping steps (whether the checkbox row and the
+Not yet verified in game: all of income and farming sessions (whether gold and its cause always arrive
+within half a second of each other, `GetMoney` at login, mail read just after the hooked calls, also with
+Auctionator or a mail addon, the gathering spells' IDs and loot GUIDs, disenchanting, whether being away
+can be read, the server's midnight, the chart's lines and labels, the farming window, the footer and the
+Income page at the smallest width, in Spanish too), keeping a route and swapping steps (whether the checkbox row and the
 line under it fit at the smallest width, in Spanish too; the menu's labels; a kept route through a
 scan, skill-ups and a reload), the few on sale mark (how often it shows on a normal shopping list, whether
 long prices still fit their columns with it), average prices (how long reading the offers takes, whether it ever gets in

@@ -60,7 +60,7 @@ check(SR.UI.currentPageID == "overview", "opens on the overview page")
 check(SilkRoadMainFrame.PageTitle:GetText() == "Overview", "page title shown")
 check(UISpecialFrames[1] == "SilkRoadMainFrame", "window closes with Escape")
 local nav = SR.UI.navButtons
-check(#nav == 8, "eight pages in the sidebar")
+check(#nav == 9, "nine pages in the sidebar")
 for _, button in ipairs(nav) do
 	check(button:IsShown() and button:IsEnabled() == (button.pageID ~= "upgrades"), "all usable but Upgrades, which needs an addon that scores gear")
 	if button.pageID == "upgrades" then
@@ -2332,13 +2332,15 @@ for _, page in ipairs(SR.UI:GetPages()) do
 	if page.id == "settings" then settingsPage = page end
 end
 local tabButtons = settingsPage.TabBar.buttons
-check(#tabButtons == 4, "General, Prices, Upgrades and Data tabs")
+check(#tabButtons == 6, "General, Prices, Upgrades, Income, Key bindings and Data tabs")
 M.Click(tabButtons[2])
 check(settingsPage.tabs.prices:IsVisible() and not settingsPage.tabs.general:IsShown(), "switching tabs")
 check(SR.DB.settings.settingsTab == "prices", "last tab remembered")
 M.Click(tabButtons[1])
 
 step("key binding")
+settingsPage:SelectTab("keys")
+check(settingsPage.KeyButton:IsVisible() and settingsPage.TrackKeyButton:IsVisible(), "all the key bindings in their own tab")
 check(BINDING_NAME_SILKROAD_TOGGLE == "Open / close SilkRoad" and BINDING_HEADER_SILKROAD == "SilkRoad", "binding names for Blizzard's key binding window")
 check(settingsPage.KeyButton:GetText() == "Not Bound", "no key at first")
 check(not settingsPage.KeyButton:IsKeyboardEnabled(), "the key button doesn't take keys (Escape, movement) until clicked")
@@ -2353,7 +2355,7 @@ M.RunScript(settingsPage.KeyButton, "OnKeyDown", "S")
 M.modifiers.ctrl = false
 check(M.bindings["CTRL-S"] == "SILKROAD_TOGGLE" and M.bindingsSaved == 1, "Ctrl-S bound and saved")
 check(settingsPage.KeyButton:GetText() == "Ctrl-S", "button shows the key")
-check(OutputContains("Ctrl-S now opens SilkRoad (it was bound to SOME_OTHER_ACTION)."), "warns about the replaced binding")
+check(OutputContains("Ctrl-S now opens SilkRoad.") and OutputContains("That key was bound to: SOME_OTHER_ACTION."), "warns about the replaced binding")
 M.Click(settingsPage.KeyButton)
 M.RunScript(settingsPage.KeyButton, "OnKeyDown", "F7")
 check(M.bindings["F7"] == "SILKROAD_TOGGLE" and M.bindings["CTRL-S"] == nil, "a new key replaces SilkRoad's old one")
@@ -3447,7 +3449,7 @@ for _, page in ipairs(SR.UI:GetPages()) do
 	if page.id == "settings" then upSettings = page end
 end
 upSettings:SelectTab("upgrades")
-local scoreDropdown = upSettings.controls[#upSettings.controls]
+local scoreDropdown = upSettings.controls[#upSettings.controls - 3] -- the Income tab has three after it
 check(#scoreDropdown.__menu.items == 4, "Settings: automatic, and the three addons")
 M.PickDropdown(scoreDropdown, 4)
 check(SR:GetSetting("upgrades.scoreSource") == "zygor", "changed in the settings")
@@ -4545,6 +4547,682 @@ end)()
 	check(page.skillLine ~= nil and SR.DB.settings.recipes.profession == page.skillLine, "so is the profession picked")
 	SR.DB.char.scannedProfessions[197] = savedRead
 	SR.DB:ResetSettings()
+	M.RunTimers()
+end)()
+
+;(function()
+	step("income: what each change of gold is about")
+	local Income, Farm = SR.Income, SR.FarmSession
+	SR.DB:ResetSettings()
+	SR.DB.global.income.characters = {}
+	SR.DB.char.moneySession, SR.DB.char.farm, SR.DB.char.farmHistory = {}, {}, {}
+	M.money, M.npcID, M.loot = 100000, nil, {}
+	Income.gold = nil
+	M.FireEvent("PLAYER_ENTERING_WORLD", true, false) -- a login
+
+	local function Change(amount)
+		M.money = M.money + amount
+		M.FireEvent("PLAYER_MONEY")
+	end
+	-- What a source got since the last call, e.g. Got("loot") -> 120.
+	local seen = {}
+	local function Got(source)
+		local entry = Income:GetSession().sources[source] or { income = 0, spent = 0 }
+		local net = entry.income - entry.spent
+		local got = net - (seen[source] or 0)
+		seen[source] = net
+		return got
+	end
+	local function Only(source, amount, message)
+		M.RunTimers()
+		for _, other in ipairs(Income.SOURCES) do
+			local got = Got(other.key)
+			check(got == (other.key == source and amount or 0), ("%s (%s: %d)"):format(message, other.key, got))
+		end
+		M.Advance(30) -- hints and windows are forgotten
+	end
+	check(Income:GetSession().net == 0, "a new session starts at zero: the gold owned isn't income")
+
+	Change(120)
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 1 Silver, 20 Copper")
+	Only("loot", 120, "looted gold, with the message after the change")
+	M.FireEvent("CHAT_MSG_MONEY", "Your share of the loot is 1 Gold, 5 Copper.")
+	Change(10005)
+	Only("loot", 10005, "a group share, with the message before it")
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 1 Silver (+10 Copper)")
+	Change(110)
+	Only("loot", 110, "a bonus on top of the amount is loot too")
+	local hidden = "hidden text"
+	M.secret[hidden] = true
+	M.FireEvent("CHAT_MSG_MONEY", hidden)
+	Change(77)
+	Only("loot", 77, "a message the game hides still says it's loot")
+	M.FireEvent("CHAT_MSG_MONEY", "Someone loots 3 Silver.")
+	Change(300)
+	Only("other", 300, "somebody else's loot explains nothing")
+
+	M.FireEvent("QUEST_TURNED_IN", 100, 500, 2500)
+	Change(2500)
+	Only("quest", 2500, "quests")
+	M.FireEvent("QUEST_TURNED_IN", 100, 500, 2500)
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 40 Copper")
+	Change(2540)
+	M.RunTimers()
+	check(Got("quest") == 2500 and Got("loot") == 40, "two things reported as one change")
+	M.Advance(30)
+	M.FireEvent("QUEST_TURNED_IN", 100, 500, 0)
+	Change(55)
+	Only("other", 55, "a quest without gold explains nothing")
+
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 40 Copper") -- its gold never shows
+	M.FireEvent("QUEST_TURNED_IN", 100, 500, 100)
+	Change(100)
+	Only("quest", 100, "the exact amount goes first")
+
+	-- Mail
+	M.mail = {
+		{ "Auction successful: Linen Cloth", 950, invoice = "seller" },
+		{ "Outbid on Silk Cloth", 400 },
+		{ "Hi!", 7000, canReply = true },
+		{ "Auction successful: free gold", 60, canReply = true },
+		{ "Pay me", 0, cod = 1500, canReply = true },
+		{ "Reworded by the game", 333, invoice = "seller" },
+	}
+	M.FireEvent("MAIL_SHOW")
+	TakeInboxMoney(1)
+	Change(950)
+	Only("auction", 950, "an auction sale isn't mail")
+	M.FireEvent("MAIL_INBOX_UPDATE")
+	AutoLootMailItem(2)
+	Change(400)
+	Only("auction", 400, "neither is the refund of a bid")
+	TakeInboxMoney(3)
+	Change(7000)
+	Only("mail", 7000, "gold from another player is")
+	M.FireEvent("MAIL_INBOX_UPDATE")
+	TakeInboxMoney(4)
+	Change(60)
+	Only("mail", 60, "a player can't pass off a mail as an auction's")
+	TakeInboxMoney(6)
+	Change(333)
+	Only("auction", 333, "an invoice is enough to know a sale")
+	TakeInboxItem(5, 1)
+	Change(-1500)
+	Only("mail", -1500, "cash on delivery")
+	Change(-30)
+	Only("mail", -30, "postage")
+	M.FireEvent("MAIL_INBOX_UPDATE")
+	Change(950) -- taken by an addon, without the function hooked
+	Only("auction", 950, "recognised by its amount")
+	M.FireEvent("MAIL_INBOX_UPDATE")
+	Change(12345)
+	Only("other", 12345, "an amount no mail had isn't guessed")
+	M.FireEvent("MAIL_CLOSED")
+	M.mail = {}
+
+	-- Windows
+	M.repairCost = 800
+	M.FireEvent("MERCHANT_SHOW")
+	Change(130)
+	Only("vendor", 130, "sold to a vendor")
+	Change(-90)
+	Only("vendor", -90, "bought from one")
+	RepairAllItems()
+	Change(-800)
+	Only("repair", -800, "repairs, apart from purchases")
+	RepairAllItems(true)
+	Change(-800)
+	Only("vendor", -800, "the guild's repairs explain nothing")
+	M.repairMode = true
+	Change(-15)
+	M.repairMode, M.repairCost = false, 0
+	Only("repair", -15, "one piece, with the repair cursor")
+	M.FireEvent("MERCHANT_CLOSED")
+	M.clock = M.clock + 1 -- the vendor's window closed a moment ago, but others later
+	for _, case in ipairs({
+		{ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -600, "auction" },
+		{ "TRAINER_SHOW", "TRAINER_CLOSED", -1000, "trainer" },
+		{ "TRADE_SHOW", "TRADE_CLOSED", 5000, "trade" },
+		{ "TAXIMAP_OPENED", "TAXIMAP_CLOSED", -50, "travel" },
+	}) do
+		M.FireEvent(case[1])
+		M.FireEvent(case[2])
+		Change(case[3]) -- just after the window closes
+		Only(case[4], case[3], case[4])
+	end
+	M.FireEvent("TRAINER_SHOW")
+	Change(5)
+	Only("other", 5, "trainers don't pay")
+	M.FireEvent("TRAINER_CLOSED")
+	M.Advance(30)
+	Change(-5)
+	Only("other", -5, "nothing explains it: other")
+	check(M.money == Income:GetGold(Income.characterKey), "every copper accounted for")
+	local net = Income:GetSession().net
+	check(M.money - 100000 == net, "the session's result is what the gold changed by")
+
+	---------------------------------------------------------------------------
+	step("income: reload, login and zones")
+	M.FireEvent("PLAYER_ENTERING_WORLD", false, false)
+	check(Income:GetSession().net == net, "a loading screen changes nothing")
+	Change(45)
+	M.FireEvent("PLAYER_LOGOUT") -- before the change is explained
+	check(Income:GetSession().net == net + 45, "nothing is lost at a /reload")
+	Income.gold = nil -- the interface loads again
+	M.money = M.money + 5
+	M.FireEvent("PLAYER_ENTERING_WORLD", false, true)
+	check(Income:GetSession().net == net + 50, "a /reload goes on with the session, and counts what changed meanwhile")
+	M.FireEvent("PLAYER_LOGOUT")
+	Income.gold = nil
+	M.money = M.money + 3000 -- without SilkRoad
+	local before = Income:GetDays(Income.characterKey)
+	M.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+	check(Income:GetSession().net == 0, "a login starts another session")
+	local today = Income:GetDays(Income.characterKey)
+	check(today[#today].net == before[#before].net and today[#today].untracked == 3000 and today[#today].gold == M.money,
+		"gold that changed without SilkRoad corrects the total, but isn't income")
+
+	---------------------------------------------------------------------------
+	step("income: days and their limits")
+	local key = Income.characterKey
+	local character = Income:GetCharacter()
+	local day = SR.Game.GetServerDay()
+	local savedNow = M.now
+	M.now = day * 86400 + 86390 -- ten seconds to midnight
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 11 Copper")
+	Change(11)
+	M.RunTimers()
+	local lateNet = Income.Sum(character.days[day].sources).net
+	M.now = day * 86400 + 86410
+	Change(7)
+	M.RunTimers()
+	check(Income.Sum(character.days[day].sources).net == lateNet and Income.Sum(character.days[day + 1].sources).net == 7,
+		"days are cut at midnight")
+	M.serverOffset = -3600
+	check(SR.Game.GetServerDay() == day, "the server's midnight, in its own time zone")
+	M.serverOffset = 0
+	check(SR.Game.FormatDay(20814) == "12/27/26", "days are shown as the client writes dates")
+	M.now = savedNow
+
+	character.days = {}
+	for offset = 0, 500 do
+		character.days[day - offset] = { gold = 1000 - offset, sources = { loot = { income = 2, spent = 0 } } }
+	end
+	character.days[day] = nil
+	Change(1)
+	M.RunTimers()
+	check(Util.CountKeys(character.days) == 365, "only the last 365 days are kept")
+	check(character.days[day - 364] and not character.days[day - 365], "the oldest ones go")
+	check(#Income:GetDays(key) == 365 and #Income:GetDays(key, 7) == 7, "any range")
+
+	character.days = { [day - 5] = { gold = 500, sources = { loot = { income = 100, spent = 0 } } },
+		[day - 2] = { gold = 400, sources = { repair = { income = 0, spent = 100 } } } }
+	SR.DB.global.income.characters.alt = { name = "Alt", gold = 50, days = { [day - 3] = { gold = 50, sources = { mail = { income = 50, spent = 0 } } } } }
+	local days = Income:GetDays(key)
+	check(#days == 6 and days[1].gold == 500 and days[3].gold == 500 and days[4].gold == 400 and days[6].gold == 400,
+		"days without playing keep the gold of the last one")
+	check(days[1].net == 100 and days[2].net == 0 and days[4].net == -100, "and earn nothing")
+	check(Income:GetDays(key, 4)[1].gold == 500, "also when the last one played is before the range")
+	local all = Income:GetDays("all")
+	check(all[1].gold == 500 and all[3].gold == 550 and all[6].gold == 450 and all[3].income == 50, "all the characters together")
+	check(Income:GetSources("all").mail.income == 50 and Income:GetSources(key, 3).loot == nil, "sources by range and character")
+
+	---------------------------------------------------------------------------
+	step("income page and chart")
+	SR.UI:Show()
+	SR.UI:OpenPage("income")
+	local page
+	for _, other in ipairs(SR.UI:GetPages()) do
+		if other.id == "income" then page = other end
+	end
+	local chart = page.Chart
+	local function Shown(pool)
+		local count = 0
+		for _, widget in ipairs(pool) do
+			if widget:IsShown() then count = count + 1 end
+		end
+		return count
+	end
+	check(#chart.points == 6 and Shown(chart.lines) == 5 and Shown(chart.markers) == 6 and Shown(chart.bars) == 0, "total gold as a line")
+	M.PickDropdown(page.KindDropdown, 2)
+	check(Shown(chart.lines) == 0 and Shown(chart.bars) == 2, "daily income as bars, none for days without any")
+	local up, down = chart.bars[1], chart.bars[4]
+	check(up.__points.BOTTOM and down.__points.TOP and up.__color[2] > up.__color[1] and down.__color[1] > down.__color[2],
+		"gains go up in green, losses down in red")
+	chart:Hover(chart:IndexAt(1))
+	check(GameTooltip:IsShown() and chart.Cursor:IsShown(), "hovering shows the day")
+	chart:Hover(nil)
+	M.PickDropdown(page.CharacterDropdown, #page.CharacterDropdown.__menu.items)
+	check(page.cards.gold.Value:GetText() == Util.FormatMoney(Income:GetGold("all")), "all the characters")
+	check(#page.Sources.rows == 3, "sources of all of them")
+	page.characterKey = nil
+
+	for _, kind in ipairs({ 1, 2 }) do
+		M.PickDropdown(page.KindDropdown, kind)
+		character.days = { [day] = { gold = 400, sources = {} } }
+		page:Refresh()
+		check(#chart.points == 1 and Shown(chart.gridLines) > 1 and Shown(chart.dateLabels) == 1 and not page.ChartEmpty:IsShown(), "one day draws")
+		character.days = {}
+		page:Refresh()
+		check(#chart.points == 0 and Shown(chart.gridLines) == 0 and page.ChartEmpty:IsShown(), "no days: an explanation")
+		for offset = 0, 364 do
+			character.days[day - offset] = { gold = 0, sources = {} }
+		end
+		M.PickDropdown(page.RangeDropdown, 4)
+		check(#chart.points == (kind == 1 and 365 or 53), "a year: every day, or a bar per week")
+		check(chart.points[#chart.points].value == 0, "nothing at all is a flat line")
+		M.PickDropdown(page.RangeDropdown, 2)
+	end
+
+	local income = SilkRoadMainFrame.IncomeButton
+	Income:StartSession()
+	Change(12005)
+	M.RunTimers()
+	check(income.Text:GetText():find("1g 20s 5c", 1, true) and income.Text:GetText():find("+", 1, true), "the footer shows the session's result")
+	Change(-24010)
+	M.RunTimers()
+	check(income.Text:GetText():find("ff5555-", 1, true), "losses too")
+	M.RunScript(income, "OnEnter")
+	check(GameTooltip:IsShown(), "with its sources in the tooltip")
+	SR.UI:OpenPage("overview")
+	M.Click(income)
+	check(SR.UI.currentPageID == "income", "a click opens the page")
+
+	SR.UI:OpenPage("settings")
+	local settingsPage
+	for _, other in ipairs(SR.UI:GetPages()) do
+		if other.id == "settings" then settingsPage = other end
+	end
+	M.Click(settingsPage.WipeIncomeButton)
+	M.AcceptPopup()
+	check(SR.DB.global.income.characters.alt and #Income:GetDays(key) == 1 and Income:GetGold(key) == M.money, "this character starts over")
+	M.Click(settingsPage.WipeAllIncomeButton)
+	M.AcceptPopup()
+	check(not SR.DB.global.income.characters.alt and #Income:GetCharacters() == 1, "or everyone's history goes")
+end)()
+
+;(function()
+	step("farming session: clock")
+	local Farm, Income = SR.FarmSession, SR.Income
+	SR.DB:ResetSettings()
+	SR.DB.char.farm, SR.DB.char.farmHistory, SR.DB.char.farmGoal = {}, {}, nil
+	SR.DB:GetMarket().auction[4306] = { price = 1000, quantity = 50, seen = M.now }
+	local function Change(amount)
+		M.money = M.money + amount
+		M.FireEvent("PLAYER_MONEY")
+	end
+	local function Reload(kind)
+		M.FireEvent("PLAYER_LOGOUT")
+		M.now = M.now + 40 -- the loading screen, or the time away
+		Income.gold = nil
+		M.FireEvent("PLAYER_ENTERING_WORLD", kind == "login", kind == "reload")
+	end
+	SR.UI:OpenPage("income")
+	local page
+	for _, other in ipairs(SR.UI:GetPages()) do
+		if other.id == "income" then page = other end
+	end
+	check(Farm:GetStatus() == "none" and page.TrackButton:GetText() == "Start a farming session", "nothing yet")
+	M.Click(page.TrackButton)
+	local window = SilkRoadFarmFrame
+	check(Farm:GetStatus() == "running" and window:IsShown(), "started from the Income page, with its window")
+	local compact = window:GetHeight()
+	check(not window.Inset:IsShown() and window.ItemsButton:GetText() == "Show loot", "the loot list is hidden at first")
+	M.Click(window.ItemsButton)
+	check(window.Inset:IsShown() and window:GetHeight() > compact and window.ItemsButton:GetText() == "Hide loot", "a button opens it")
+	check(SR:GetSetting("farm.showItems") and SR.DB.settings.farm.point[1] == "TOPLEFT", "remembered, and the window grows downwards")
+	M.Click(window.ItemsButton)
+	check(not window.Inset:IsShown() and window:GetHeight() == compact, "and closes it")
+	M.Advance(100)
+	check(Farm:GetElapsed() == 100 and window.Timer:GetText() == "1:40", "the clock runs")
+	Reload("reload")
+	check(Farm:GetStatus() == "running" and Farm:GetElapsed() == 140, "and goes on through a /reload")
+	M.Click(window.StartButton)
+	M.Advance(500)
+	check(Farm:GetStatus() == "paused" and Farm:GetElapsed() == 140, "paused")
+	Reload("reload")
+	check(Farm:GetStatus() == "paused" and Farm:GetElapsed() == 140, "still paused after a /reload")
+	M.Click(window.StartButton)
+	M.Advance(10)
+	Reload("login")
+	local status, why = Farm:GetStatus()
+	check(status == "paused" and why == "logout" and Farm:GetElapsed() == 150, "a logout pauses it, without the time away")
+	Farm:Resume()
+	M.afk = true
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "target")
+	check(Farm:GetStatus() == "running", "other players' flags don't matter")
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	M.Advance(300)
+	check(select(2, Farm:GetStatus()) == "afk" and Farm:GetElapsed() == 150, "going away pauses it")
+	M.afk = false
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	check(Farm:GetStatus() == "running", "coming back resumes it")
+	Farm:Pause()
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	check(Farm:GetStatus() == "paused", "but not what the player paused")
+	Farm:Resume()
+	SR:SetSetting("farm.pauseAFK", false)
+	M.afk = true
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	check(Farm:GetStatus() == "running", "unless turned off")
+	SR:SetSetting("farm.pauseAFK", true)
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	Reload("login")
+	M.afk = false
+	M.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	status, why = Farm:GetStatus()
+	check(status == "paused" and why == "logout", "logged out while away: it waits for the player")
+
+	---------------------------------------------------------------------------
+	step("farming session: loot and gold")
+	local creature, node, item = "Creature-0-5251-0-12-1-0", "GameObject-0-5251-0-12-1731-0", "Item-5251-0-4000"
+	local function Link(itemID)
+		return ("|cffffffff|Hitem:%d::::::::60:::::|h[Item]|h|r"):format(itemID)
+	end
+	local function Loot(from, items, spellID, closeFirst)
+		if spellID then
+			M.FireEvent("UNIT_SPELLCAST_SENT", "player", "", "cast", spellID)
+			M.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", spellID)
+		end
+		M.lootFrom, M.loot = from, items
+		M.FireEvent("LOOT_READY")
+		M.FireEvent("LOOT_OPENED")
+		if closeFirst then M.FireEvent("LOOT_CLOSED") end
+		for _, entry in ipairs(items) do
+			M.FireEvent("CHAT_MSG_LOOT", "You receive loot: " .. Link(entry[1]) .. ((entry[2] or 1) > 1 and "x" .. entry[2] or ""))
+		end
+		if not closeFirst then M.FireEvent("LOOT_CLOSED") end
+		M.loot = {}
+		M.RunTimers()
+	end
+	local function Count(itemID, source)
+		local entry = SR.DB.char.farm.items[("%d::%s"):format(itemID, source)]
+		return entry and entry.count or 0
+	end
+	Farm:Start()
+	Loot(creature, { { 2589, 3 }, { 4306 } })
+	check(Count(2589, "creature") == 3 and Count(4306, "creature") == 1, "loot from a creature, with its amounts")
+	Loot(creature, { { 2589, 2 } }, 8613)
+	check(Count(2589, "skinning") == 2, "skinned")
+	Loot(creature, { { 2589 } })
+	check(Count(2589, "creature") == 4, "the next corpse isn't skinned")
+	Loot(node, { { 2770, 2 } }, 2575, true)
+	check(Count(2770, "mining") == 2, "mined, with the window closed before the message")
+	Loot(node, { { 2770 }, { 2447 } })
+	check(Count(2770, "mining") == 3 and Count(2447, "herbalism") == 1, "recognised by the item when the spell is hidden")
+	Loot(node, { { 2589 } })
+	check(Count(2589, "container") == 1, "a chest")
+	M.fishing = true
+	Loot("GameObject-0-5251-0-12-35591-0", { { 4306 } })
+	M.fishing = false
+	check(Count(4306, "fishing") == 1, "fished")
+	M.FireEvent("CHAT_MSG_LOOT", "Someone receives loot: " .. Link(4306) .. "x5.")
+	M.FireEvent("CHAT_MSG_LOOT", "You create: " .. Link(2996) .. ".")
+	M.FireEvent("CHAT_MSG_LOOT", "You receive item: " .. Link(2996))
+	M.RunTimers()
+	check(Farm:Evaluate().itemCount == 13, "other players' loot, crafts and items received for something else don't count")
+	M.Advance(30)
+	M.FireEvent("CHAT_MSG_LOOT", "You receive item: " .. Link(2996))
+	M.FireEvent("QUEST_TURNED_IN", 5, 10, 0)
+	check(Count(2996, "quest") == 1, "a quest's item, before its event")
+	M.FireEvent("CHAT_MSG_LOOT", "You receive item: " .. Link(2996) .. "x2")
+	check(Count(2996, "quest") == 3, "or after it")
+	M.Advance(30)
+	M.FireEvent("MERCHANT_SHOW")
+	M.FireEvent("QUEST_TURNED_IN", 5, 10, 0)
+	M.FireEvent("CHAT_MSG_LOOT", "You receive item: " .. Link(2996))
+	M.FireEvent("MERCHANT_CLOSED")
+	check(Count(2996, "quest") == 3, "nothing bought")
+
+	-- A message the game hides: the slot that empties says it.
+	M.secret["hidden loot"] = true
+	M.lootFrom, M.loot = creature, { { 2589, 5 } }
+	M.FireEvent("LOOT_READY")
+	M.FireEvent("LOOT_SLOT_CLEARED", 1)
+	M.FireEvent("CHAT_MSG_LOOT", "hidden loot")
+	M.FireEvent("LOOT_CLOSED")
+	M.RunTimers()
+	check(Count(2589, "creature") == 9, "a hidden message")
+	M.Advance(30)
+	M.FireEvent("LOOT_READY")
+	M.FireEvent("LOOT_SLOT_CLEARED", 1)
+	M.FireEvent("LOOT_CLOSED")
+	M.RunTimers()
+	check(Count(2589, "creature") == 9, "slots alone count nothing: others loot too")
+	M.loot = {}
+
+	-- Gold
+	Change(200)
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 2 Silver")
+	M.RunTimers()
+	M.Advance(30)
+	M.mail = { { "Auction successful: Silk Cloth", 9000, invoice = "seller" }, { "Hi", 300, canReply = true } }
+	M.FireEvent("MAIL_SHOW")
+	AutoLootMailItem(1)
+	Change(9000)
+	M.RunTimers()
+	TakeInboxMoney(2)
+	Change(300)
+	M.RunTimers()
+	M.FireEvent("MAIL_CLOSED")
+	M.mail = {}
+	M.Advance(30)
+	M.FireEvent("MERCHANT_SHOW")
+	Change(1000)
+	M.RunTimers()
+	M.FireEvent("MERCHANT_CLOSED")
+	M.Advance(30)
+	local farm = SR.DB.char.farm
+	check(Farm:Evaluate().gold == 500, "looted and mailed gold is farmed; auction money and sales aren't")
+	check(farm.others.auction.income == 9000 and farm.others.vendor.income == 1000, "those are kept apart")
+	Farm:Pause()
+	Change(5000)
+	M.FireEvent("CHAT_MSG_MONEY", "You loot 50 Silver")
+	Loot(creature, { { 2589, 50 } })
+	Farm:Resume()
+	check(Farm:Evaluate().gold == 500 and Count(2589, "creature") == 9, "nothing counts while paused")
+	M.Advance(30)
+
+	---------------------------------------------------------------------------
+	step("farming session: value")
+	local value, source = Farm.GetUnitValue(4306)
+	check(value == 950 and source == "auction", "auction price after the cut, when it's better")
+	value, source = Farm.GetUnitValue(2589)
+	check(value and source, "known prices")
+	local savedAuction = SR.DB:GetMarket().auction[2589]
+	SR.DB:GetMarket().auction[2589] = nil
+	value, source = Farm.GetUnitValue(2589)
+	check(value == 13 and source == "vendor", "else a vendor's")
+	SR.DB:GetMarket().auction[2589] = savedAuction
+	M.items[999001] = { name = "Strange Thing", quality = 1, icon = 134400, sellPrice = 0 }
+	M.items[999002] = { name = "Bound Thing", quality = 1, icon = 134400, sellPrice = 500, bindType = 1 }
+	SR.DB:GetMarket().auction[999002] = { price = 90000, quantity = 3, seen = M.now }
+	check(Farm.GetUnitValue(999001) == nil, "unknown isn't 0")
+	local GetItemInfo = C_Item.GetItemInfo
+	C_Item.GetItemInfo = function(id)
+		if id == 999002 then
+			return "Bound Thing", Link(id), 1, 1, 0, "", "", 1, "", 134400, 500, 15, 0, 1
+		end
+		return GetItemInfo(id)
+	end
+	value, source = Farm.GetUnitValue(999002)
+	check(value == 500 and source == "vendor", "soulbound items only sell to vendors")
+	check(select(2, Farm.GetUnitPrices(999002)) == nil, "and show no auction price")
+	C_Item.GetItemInfo = GetItemInfo
+	Farm:Start()
+	Loot(creature, { { 4306, 10 }, { 999001, 2 } })
+	local result = Farm:Evaluate()
+	check(result.itemValue == 9500 and result.unpriced == 1, "unknown prices are left out of the total, and said")
+	M.Advance(30)
+	check(Farm:Evaluate().perHour == nil, "no rate in the first minute")
+	M.Advance(1770)
+	check(Farm:Evaluate().perHour == 19000, "gold per hour")
+	check(window.lines == nil and SR.FarmWindow.lines.items.Value:GetText():find("1 without a price", 1, true), "the window says it")
+	M.Click(window.ItemsButton)
+	check(#window.Items.rows == 2, "opened later, the list has everything looted")
+	local unknownRow
+	for _, frame in ipairs(window.Items.ScrollBox.__active) do
+		if frame.row.itemID == 999001 then unknownRow = frame end
+	end
+	check(unknownRow.row.vendorValue == 0 and unknownRow.cells[4].Text:GetText():find("-", 1, true)
+		and unknownRow.cells[5].Text:GetText():find("?", 1, true), "vendors don't buy it, and its auction price is unknown")
+	local function SilkRow()
+		for _, frame in ipairs(window.Items.ScrollBox.__active) do
+			if frame.row.itemID == 4306 then return frame end
+		end
+	end
+	local silk = SilkRow()
+	check(silk.row.vendorValue == 1500 and silk.row.auctionValue == 9500, "what the ten sell for, to a vendor and at the auction house")
+	check(silk.cells[4].Text:GetText() == Util.FormatMoney(1500) and silk.cells[5].Text:GetText() == Util.FormatMoney(9500), "in two columns")
+	SR.DB:GetMarket().lastScan = M.now
+	SR.DB:GetMarket().auction[4306].seen = M.now
+	SR.DB:GetMarket().auction[4306].quantity = 2
+	SR.FarmWindow:Refresh()
+	silk = SilkRow()
+	check(silk.row.supplyWarning and silk.cells[5].Text:GetText():find(SR.Prices.SUPPLY_ICON, 1, true), "an auction price from very few on sale is marked")
+	M.RunScript(silk, "OnEnter")
+	check(GameTooltip:IsShown(), "the tooltip has one's prices")
+	SR.DB:GetMarket().auction[4306].quantity = 50
+
+	-- Disenchanting what was looted
+	M.itemClasses[999003] = 4 -- armor
+	M.items[999003] = { name = "Green Vest", quality = 2, icon = 134400, sellPrice = 400 }
+	Loot(creature, { { 999003, 2 } })
+	local bagsBefore = M.bags
+	M.bags = { [999003] = 2 }
+	M.FireEvent("UNIT_SPELLCAST_SENT", "player", "", "cast", 13262)
+	M.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
+	M.bags = { [999003] = 1 }
+	Loot(item, { { 2589 }, { 4306 } })
+	check(Count(2589, "disenchant") == 1 and Count(4306, "disenchant") == 1, "disenchanted materials")
+	check(Count(999003, "creature") == 1, "the item they came from isn't counted twice")
+	M.bags = bagsBefore
+
+	---------------------------------------------------------------------------
+	step("farming session: goal, alert, end and history")
+	local before = CountOutput("Valuable loot")
+	SR:SetSetting("farm.alertGold", 1)
+	Loot(creature, { { 4306, 10 } })
+	check(CountOutput("Valuable loot") == before, "not worth a gold")
+	Loot(creature, { { 4306, 200 } })
+	check(CountOutput("Valuable loot") == before + 1, "valuable loot is announced")
+	SR:SetSetting("farm.alertGold", 0)
+	Loot(creature, { { 4306, 200 } })
+	check(CountOutput("Valuable loot") == before + 1, "0 turns it off")
+
+	M.Click(window.Goal)
+	M.AcceptPopup("1000")
+	check(Farm:GetGoal() == 10000000, "a goal in gold")
+	local share, left = Farm:GetProgress(Farm:Evaluate())
+	check(share > 0 and share < 1 and left > 0, "how far, and how long left")
+	check(not OutputContains("Farming goal reached"), "not yet")
+	Loot(creature, { { 4306, 20000 } })
+	Loot(creature, { { 4306 } })
+	check(CountOutput("Farming goal reached") == 1, "told once when reached")
+	Farm:SetGoal(nil)
+
+	M.zone = "Westfall"
+	local total = Farm:Evaluate().total
+	M.Click(window.StopButton)
+	check(Farm:GetStatus() == "finished" and #SR.DB.char.farmHistory == 1, "stopping files the session")
+	check(CountOutput("Farming session over") == 1, "and says what it gave")
+	local past = SR.DB.char.farmHistory[1]
+	check(past.gold + past.items == total and past.zone == "Westfall" and past.unpriced == 1, "with its totals and zone")
+	SR.DB:GetMarket().auction[4306].price = 99999
+	SR:Fire("PRICES_UPDATED")
+	check(Farm:Evaluate().total == total, "later prices don't change it")
+	SR.FarmWindow:Refresh()
+	check(SilkRow().row.auction == 950, "nor the ones in the list")
+	SR.DB:GetMarket().auction[4306].price = 1000
+	M.now = M.now + 100
+	check(Farm:GetElapsed() == past.elapsed, "and its clock stopped")
+	Loot(creature, { { 4306 } })
+	check(Farm:Evaluate().total == total, "nothing counts after the end")
+
+	SR:SetSetting("farm.chatSummary", false)
+	for _ = 1, 55 do
+		Farm:Start()
+		M.now = M.now + 60
+		Farm:Stop()
+	end
+	check(#SR.DB.char.farmHistory == 50, "the last 50 sessions are kept")
+	check(CountOutput("Farming session over") == 1, "the summary can be turned off")
+	Farm:Start()
+	Farm:Stop()
+	check(#SR.DB.char.farmHistory == 50 and SR.DB.char.farmHistory[1].elapsed == 60, "empty ones aren't")
+	M.RunTimers()
+	SR.UI:OpenPage("income")
+	M.Click(page.TabBar.buttons[2])
+	check(#page.Past.rows == 50, "listed on the page")
+	M.RunScript(page.Past.ScrollBox.__active[1], "OnEnter")
+	M.Click(page.Past.ScrollBox.__active[1], "RightButton")
+	M.PickContextMenu("Delete")
+	check(#SR.DB.char.farmHistory == 49, "and deleted from there")
+
+	Farm:Start()
+	M.now = M.now + 5
+	M.Click(window.ResetButton)
+	check(Farm:GetStatus() == "running", "a reset asks first")
+	M.AcceptPopup()
+	check(Farm:GetStatus() == "none" and Farm:GetElapsed() == 0 and #SR.DB.char.farmHistory == 49, "then forgets it")
+
+	---------------------------------------------------------------------------
+	step("farming window")
+	check(not window:IsKeyboardEnabled(), "never takes the keyboard")
+	for _, name in ipairs(UISpecialFrames) do
+		check(name ~= "SilkRoadFarmFrame", "Escape leaves it alone")
+	end
+	window:ClearAllPoints()
+	window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 50, -60)
+	M.RunScript(window, "OnDragStart")
+	M.RunScript(window, "OnDragStop")
+	local point = SR.DB.settings.farm.point
+	check(point[1] == "TOPLEFT" and point[3] == 50 and point[4] == -60, "it remembers its place")
+	SlashCmdList.SILKROAD("track")
+	check(not window:IsShown() and SR.DB.char.farmWindowShown == false, "/silkroad track hides it")
+	SlashCmdList.SILKROAD("track")
+	check(window:IsShown() and SR.DB.char.farmWindowShown, "and shows it")
+	SlashCmdList.SILKROAD("reset")
+	check(SR.DB.settings.farm.point == nil, "the window reset covers it")
+	check(window.Inset:IsShown(), "and leaves the list as it was")
+	Farm:Start()
+	M.RunTimers()
+	SlashCmdList.SILKROAD("track")
+	M.RunTimers()
+	check(#M.timers == 0 or not SR.FarmWindow.ticking, "hidden, its clock stops")
+	Farm:Reset()
+
+	SR.UI:OpenPage("settings")
+	local settingsPage
+	for _, other in ipairs(SR.UI:GetPages()) do
+		if other.id == "settings" then settingsPage = other end
+	end
+	settingsPage:SelectTab("income")
+	settingsPage.AlertInput:SetText("25")
+	M.PressKey(settingsPage.AlertInput, "ENTER")
+	check(SR:GetSetting("farm.alertGold") == 25, "the alert's price is a setting")
+	-- Its key: optional, and apart from the main window's.
+	settingsPage:SelectTab("keys")
+	local trackKey, mainKey = settingsPage.TrackKeyButton, settingsPage.KeyButton
+	check(BINDING_NAME_SILKROAD_TRACK == "Show / hide the farming session", "named in Blizzard's key binding window")
+	check(trackKey:GetText() == "Not Bound" and not trackKey:IsKeyboardEnabled(), "no key until the player sets one")
+	SR.Bindings:SetKey(SR.Bindings.TOGGLE, "F7")
+	M.Click(trackKey)
+	check(trackKey:IsKeyboardEnabled() and not mainKey:IsKeyboardEnabled() and mainKey:GetText() == "F7", "only the button clicked waits for a key")
+	M.RunScript(trackKey, "OnKeyDown", "F8")
+	check(M.bindings.F8 == "SILKROAD_TRACK" and M.bindings.F7 == "SILKROAD_TOGGLE" and trackKey:GetText() == "F8", "each action has its own key")
+	check(not trackKey:IsKeyboardEnabled(), "and the keyboard goes back to the game")
+	M.Click(mainKey)
+	M.Click(trackKey)
+	check(not mainKey:IsKeyboardEnabled() and settingsPage.capturingKey == trackKey, "one waits at a time")
+	M.RunScript(trackKey, "OnKeyDown", "F7")
+	check(M.bindings.F7 == "SILKROAD_TRACK" and mainKey:GetText() == "Not Bound"
+		and OutputContains("That key was bound to: Open / close SilkRoad."), "a key taken from the other one, by its name")
+	M.Click(trackKey.ClearButton)
+	check(M.bindings.F7 == nil and trackKey:GetText() == "Not Bound", "cleared")
+	settingsPage:SelectTab("general")
+	SR.DB:ResetSettings()
+	check(SR:GetSetting("farm.alertGold") == 0 and SR:GetSetting("farm.pauseAFK"), "settings go back to their defaults")
 	M.RunTimers()
 end)()
 
