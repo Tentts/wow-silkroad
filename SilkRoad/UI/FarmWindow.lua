@@ -16,12 +16,12 @@ local Widgets = SR.Widgets
 local FarmWindow = SR:NewComponent("FarmWindow")
 
 local FRAME_NAME = "SilkRoadFarmFrame"
-local WIDTH, LIST_WIDTH = 420, 540 -- wider with the loot list open
+local WIDTH = 420 -- the same with the loot list open: it only grows downwards
 local LINE_HEIGHT = 17
 local BAR_HEIGHT = 14
 local TOTALS_HEIGHT = 42 + 3 * LINE_HEIGHT + BAR_HEIGHT + 18
 local COMPACT_HEIGHT = 26 + TOTALS_HEIGHT + 34 -- title, totals, buttons
-local LIST_HEIGHT = 240                        -- more with the loot list open
+local LIST_HEIGHT = 200                        -- more with the loot list open
 
 -- What the window says about the session's state.
 function FarmWindow.GetStatusText()
@@ -107,7 +107,7 @@ end
 
 function FarmWindow:UpdateSize()
 	local shown = SR:GetSetting("farm.showItems")
-	self.frame:SetSize(shown and LIST_WIDTH or WIDTH, COMPACT_HEIGHT + (shown and LIST_HEIGHT or 0))
+	self.frame:SetSize(WIDTH, COMPACT_HEIGHT + (shown and LIST_HEIGHT or 0))
 	self.frame.Inset:SetShown(shown)
 	self.frame.ItemsButton:SetText(shown and L["Hide loot"] or L["Show loot"])
 end
@@ -164,7 +164,7 @@ local function FormatAuction(value, row)
 	return value and SR.Prices:MarkPrice(Util.FormatMoney(value), row.supplyWarning) or "|cff808080?|r"
 end
 
--- The item, and one's prices: where the amounts in the list come from.
+-- The item, where it came from, and one's prices.
 local function ShowItem(rowFrame, row)
 	GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT")
 	if row.link then
@@ -173,6 +173,9 @@ local function ShowItem(rowFrame, row)
 		GameTooltip:SetItemByID(row.itemID)
 	end
 	GameTooltip:AddLine(" ")
+	for _, from in ipairs(row.from) do
+		GameTooltip:AddDoubleLine(SR.FarmSession.LOOT_LABELS[from.source], "x" .. from.count, 1, 0.82, 0, 1, 1, 1)
+	end
 	GameTooltip:AddDoubleLine(L["Vendor, each"], FormatVendor(row.vendor), 1, 0.82, 0, 1, 1, 1)
 	GameTooltip:AddDoubleLine(L["Auction house, each, after the cut"], FormatAuction(row.auction, row), 1, 0.82, 0, 1, 1, 1)
 	SR.Prices:AddSupplyLine(GameTooltip, row.supplyWarning)
@@ -259,12 +262,11 @@ function FarmWindow:Create()
 	frame.Items = Widgets.CreateDataTable(frame.Inset, {
 		columns = {
 			{ key = "name", title = L["Item"], kind = "item" },
-			{ key = "sourceLabel", title = L["From"], width = 85 },
-			{ key = "count", title = L["Amount"], width = 65, align = "RIGHT", sortDescFirst = true },
-			{ key = "vendorValue", title = L["Vendor"], width = 90, align = "RIGHT", sortDescFirst = true, format = FormatVendor },
-			{ key = "auctionValue", title = L["Auction house"], width = 110, align = "RIGHT", sortDescFirst = true, format = FormatAuction },
+			{ key = "count", title = L["Amount"], width = 64, align = "RIGHT", sortDescFirst = true },
+			{ key = "vendorValue", title = L["Vendor"], width = 86, align = "RIGHT", sortDescFirst = true, format = FormatVendor },
+			{ key = "auctionValue", title = L["Auction house"], width = 104, align = "RIGHT", sortDescFirst = true, format = FormatAuction },
 		},
-		sortKey = "auctionValue", sortDesc = true, rowHeight = 20,
+		sortKey = "auctionValue", sortDesc = true, rowHeight = 20, fillWidth = true,
 		onRowEnter = ShowItem,
 		emptyIcon = "Interface\\Icons\\INV_Misc_Bag_10",
 		emptyTitle = L["No loot yet"],
@@ -311,17 +313,34 @@ function FarmWindow:Refresh()
 		return
 	end
 	local finished = SR.FarmSession:GetStatus() == "finished" -- its prices are those of the end
-	local rows = {}
-	for index, row in ipairs(SR.FarmSession:GetItems()) do
-		local display = Util.GetItemDisplay(row.itemID)
-		local suffixed = row.link and row.link:match("%[(.-)%]") -- "of the Bear"
-		rows[index] = {
-			itemID = row.itemID, link = row.link, name = suffixed or display.name, icon = display.icon, quality = display.quality,
-			sourceLabel = SR.FarmSession.LOOT_LABELS[row.source], count = row.count,
-			vendor = row.vendor, auction = row.auction, bound = row.bound,
-			vendorValue = row.vendor and row.vendor * row.count, auctionValue = row.auction and row.auction * row.count,
-			supplyWarning = not finished and row.auction and SR.Prices:DescribeSupply(row.itemID, nil, row.variant) or nil,
-		}
+	-- A row per item, whatever it came from: the tooltip says where.
+	local rows, byItem = {}, {}
+	for _, item in ipairs(SR.FarmSession:GetItems()) do
+		local key = ("%d:%s"):format(item.itemID, item.entry.suffix or "")
+		local row = byItem[key]
+		if not row then
+			local display = Util.GetItemDisplay(item.itemID)
+			local suffixed = item.link and item.link:match("%[(.-)%]") -- "of the Bear"
+			row = {
+				itemID = item.itemID, link = item.link, name = suffixed or display.name, icon = display.icon, quality = display.quality,
+				count = 0, from = {}, vendor = item.vendor, auction = item.auction, bound = item.bound,
+				supplyWarning = not finished and item.auction and SR.Prices:DescribeSupply(item.itemID, nil, item.variant) or nil,
+			}
+			byItem[key] = row
+			rows[#rows + 1] = row
+		end
+		row.count = row.count + item.count
+		row.from[#row.from + 1] = { source = item.source, count = item.count }
+	end
+	for _, row in ipairs(rows) do
+		row.vendorValue = row.vendor and row.vendor * row.count
+		row.auctionValue = row.auction and row.auction * row.count
+		table.sort(row.from, function(a, b)
+			if a.count ~= b.count then
+				return a.count > b.count
+			end
+			return a.source < b.source
+		end)
 	end
 	frame.Items:SetRows(rows)
 end

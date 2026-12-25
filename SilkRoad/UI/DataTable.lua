@@ -19,6 +19,7 @@
 		},
 		sortKey = "name", sortDesc = false,
 		rowHeight = 22,
+		fillWidth = true, -- optional: no space kept for the scroll bar while every row fits
 		emptyIcon = ..., emptyTitle = "...", emptyBody = "...",
 		onRowClick = function(row, mouseButton, rowFrame) end,
 		onRowEnter = function(rowFrame, row) end,   -- default: item tooltip for row.itemID
@@ -64,6 +65,8 @@ function DataTableMixin:Init(config)
 	self.sortDesc = config.sortDesc or false
 	self.rows = {}
 	self.layout = {}
+	self.scrollSpace = SCROLLBAR_SPACE
+	self.shownCount = 0
 
 	self:CreateHeader()
 	self:CreateList()
@@ -162,9 +165,26 @@ function DataTableMixin:ComputeLayout(totalWidth)
 	end
 end
 
+-- With fillWidth, the scroll bar and its space are only there when needed.
+function DataTableMixin:UpdateScrollSpace()
+	if not self.config.fillWidth then
+		return
+	end
+	local scrolls = self.shownCount * self.rowHeight > self:GetHeight() - HEADER_HEIGHT - 2
+	local space = scrolls and SCROLLBAR_SPACE or 0
+	self.ScrollBar:SetShown(scrolls)
+	if space ~= self.scrollSpace then
+		self.scrollSpace = space
+		self.layoutWidth = nil -- lay the columns out again
+		self.Header:SetPoint("TOPRIGHT", -space, 0)
+		self.ScrollBox:SetPoint("BOTTOMRIGHT", -space, 0)
+	end
+end
+
 function DataTableMixin:OnSizeChanged(width)
+	self:UpdateScrollSpace()
 	self.layoutWidth = width
-	self:ComputeLayout(width - SCROLLBAR_SPACE)
+	self:ComputeLayout(width - self.scrollSpace)
 	for index, button in ipairs(self.headerButtons) do
 		local slot = self.layout[index]
 		button:ClearAllPoints()
@@ -318,7 +338,7 @@ function DataTableMixin:InitRow(rowFrame, row)
 		self:BuildRow(rowFrame)
 	end
 	if #self.layout == 0 then
-		self:ComputeLayout(self:GetWidth() - SCROLLBAR_SPACE)
+		self:ComputeLayout(self:GetWidth() - self.scrollSpace)
 	end
 	rowFrame.row = row
 	rowFrame.Stripe:SetShown(row._index ~= nil and row._index % 2 == 0)
@@ -434,17 +454,19 @@ local function MakeComparator(key, descending)
 end
 
 function DataTableMixin:Refresh(retainScroll)
-	-- OnSizeChanged isn't guaranteed before the first refresh; lay out now if needed.
-	local width = self:GetWidth()
-	if width > 0 and width ~= self.layoutWidth then
-		self:OnSizeChanged(width)
-	end
-
 	local visible = {}
 	for _, row in ipairs(self.rows) do
 		if not self.filter or self.filter(row) then
 			visible[#visible + 1] = row
 		end
+	end
+
+	-- OnSizeChanged isn't guaranteed before the first refresh; lay out now if needed.
+	self.shownCount = #visible
+	self:UpdateScrollSpace()
+	local width = self:GetWidth()
+	if width > 0 and width ~= self.layoutWidth then
+		self:OnSizeChanged(width)
 	end
 
 	local column = self.sortKey and self:GetColumn(self.sortKey)

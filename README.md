@@ -278,7 +278,7 @@ How the planner works:
 - **Farming sessions**: start one from the Income page and a small window times it and adds up the
   **real gold you receive**: loot, quests, mail, trades, sales and anything else, with your **gold per
   hour**. Hover the gold to see where it came from. What you spend is shown apart, not taken off.
-  **Show loot** opens the list of what you looted, where each item came from and
+  **Show loot** opens the list of what you looted (hover an item to see where it came from) and
   what it sells for, **to a vendor** and at the **auction house** (after the cut). A mark warns when
   very few are on sale, because one seller's price says little.
   These values are only a guide: items don't count as gold until you sell them.

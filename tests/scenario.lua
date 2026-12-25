@@ -4904,10 +4904,11 @@ end)()
 	M.Click(page.TrackButton)
 	local window = SilkRoadFarmFrame
 	check(Farm:GetStatus() == "running" and window:IsShown(), "started from the Income page, with its window")
-	local compact = window:GetHeight()
+	local compact, compactWidth = window:GetHeight(), window:GetWidth()
 	check(not window.Inset:IsShown() and window.ItemsButton:GetText() == "Show loot", "the loot list is hidden at first")
 	M.Click(window.ItemsButton)
 	check(window.Inset:IsShown() and window:GetHeight() > compact and window.ItemsButton:GetText() == "Hide loot", "a button opens it")
+	check(window:GetWidth() == compactWidth, "without making the window wider")
 	check(SR:GetSetting("farm.showItems") and SR.DB.settings.farm.point[1] == "TOPLEFT", "remembered, and the window grows downwards")
 	M.Click(window.ItemsButton)
 	check(not window.Inset:IsShown() and window:GetHeight() == compact, "and closes it")
@@ -5129,8 +5130,8 @@ end)()
 	for _, frame in ipairs(window.Items.ScrollBox.__active) do
 		if frame.row.itemID == 999001 then unknownRow = frame end
 	end
-	check(unknownRow.row.vendorValue == 0 and unknownRow.cells[4].Text:GetText():find("-", 1, true)
-		and unknownRow.cells[5].Text:GetText():find("?", 1, true), "vendors don't buy it, and its auction price is unknown")
+	check(unknownRow.row.vendorValue == 0 and unknownRow.cells[3].Text:GetText():find("-", 1, true)
+		and unknownRow.cells[4].Text:GetText():find("?", 1, true), "vendors don't buy it, and its auction price is unknown")
 	local function SilkRow()
 		for _, frame in ipairs(window.Items.ScrollBox.__active) do
 			if frame.row.itemID == 4306 then return frame end
@@ -5138,15 +5139,30 @@ end)()
 	end
 	local silk = SilkRow()
 	check(silk.row.vendorValue == 1500 and silk.row.auctionValue == 9500, "what the ten sell for, to a vendor and at the auction house")
-	check(silk.cells[4].Text:GetText() == Util.FormatMoney(1500) and silk.cells[5].Text:GetText() == Util.FormatMoney(9500), "in two columns")
+	check(silk.cells[3].Text:GetText() == Util.FormatMoney(1500) and silk.cells[4].Text:GetText() == Util.FormatMoney(9500), "in two columns")
 	SR.DB:GetMarket().lastScan = M.now
 	SR.DB:GetMarket().auction[4306].seen = M.now
 	SR.DB:GetMarket().auction[4306].quantity = 2
 	SR.FarmWindow:Refresh()
 	silk = SilkRow()
-	check(silk.row.supplyWarning and silk.cells[5].Text:GetText():find(SR.Prices.SUPPLY_ICON, 1, true), "an auction price from very few on sale is marked")
+	check(silk.row.supplyWarning and silk.cells[4].Text:GetText():find(SR.Prices.SUPPLY_ICON, 1, true), "an auction price from very few on sale is marked")
 	M.RunScript(silk, "OnEnter")
 	check(GameTooltip:IsShown(), "the tooltip has one's prices")
+
+	-- The table fills its box, and makes room for the scroll bar only when it scrolls.
+	do
+		local items = window.Items
+		local last = items.layout[#items.layout]
+		check(items.scrollSpace == 0 and not items.ScrollBar:IsShown() and last.x + last.width == items:GetWidth(), "no space left for a scroll bar nobody needs")
+		check(items.layout[1].width >= 110, "names have room")
+		local rows, many = items.rows, {}
+		for index = 1, 40 do many[index] = { itemID = 4306, name = "Silk", count = index, from = {} } end
+		items:SetRows(many)
+		last = items.layout[#items.layout]
+		check(items.scrollSpace > 0 and items.ScrollBar:IsShown() and last.x + last.width == items:GetWidth() - items.scrollSpace, "the scroll bar fits beside a long list")
+		items:SetRows(rows)
+		check(items.scrollSpace == 0 and not items.ScrollBar:IsShown(), "and leaves with it")
+	end
 	SR.DB:GetMarket().auction[4306].quantity = 50
 
 	-- Disenchanting what was looted
@@ -5160,6 +5176,10 @@ end)()
 	M.bags = { [999003] = 1 }
 	Loot(item, { { 2589 }, { 4306 } })
 	check(Count(2589, "disenchant") == 1 and Count(4306, "disenchant") == 1, "disenchanted materials")
+	SR.FarmWindow:Refresh()
+	check(SilkRow().row.count == 11 and SilkRow().row.from[1].source == "creature" and SilkRow().row.from[1].count == 10
+		and SilkRow().row.from[2].source == "disenchant", "one row per item, that knows where each came from")
+	M.RunScript(SilkRow(), "OnEnter")
 	check(Count(999003, "creature") == 1, "the item they came from isn't counted twice")
 	M.bags = bagsBefore
 
