@@ -116,7 +116,7 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 │  ├─ UpgradeViews.lua     what the Upgrades page and tab share: category menu, level range, tooltips
 │  └─ AuctionHouseUpgrades.lua  Upgrades tab in the auction house
 ├─ Modules/                one file per page: Overview, Recipes, Guide, Upgrades, BuyLists, Income, PriceDatabase, Settings, About
-├─ Locales/                enUS (base), deDE, esES, frFR and ruRU
+├─ Locales/                enUS (base) and one file per translation
 └─ Libs/                   LibStub, LibAHTab
 tools/
 ├─ generate_data.py        builds Data/<Version>/Recipes.lua, MapOverlays.lua, Gear.lua and Suffixes.lua from Blizzard's client tables

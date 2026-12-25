@@ -58,7 +58,7 @@ paste this:
 
 - **Questie (with QuestieDB), recommended:** where recipes, materials and gear come from.
 - **Optional:** Auctionator, TomTom, GatherMate2 (with GatherMate2_Data), Dungeon Journal and EllesmereUI.
-- **Languages:** English, French, German, Russian and Spanish.
+- **Languages:** English, Brazilian Portuguese, Chinese (simplified and traditional), French, German, Korean, Russian and Spanish.
 
 ---
 

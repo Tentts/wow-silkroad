@@ -6,6 +6,10 @@
 ## Notes-deDE: Begleiter für Handwerk, Handel und Ausrüstung: Rezeptgewinne, Levelguides, Einkaufslisten, Farmgebiete und Ausrüstungsverbesserungen.
 ## Notes-frFR: Compagnon d'artisanat, de commerce et d'équipement : profits des recettes, guides de progression, listes d'achats, zones de farm et améliorations d'équipement.
 ## Notes-ruRU: Помощник по ремеслу, торговле и экипировке: прибыль рецептов, руководства по прокачке, списки покупок, места добычи и улучшения экипировки.
+## Notes-koKR: 제작, 거래, 장비 도우미: 제조법 수익, 숙련도 올리기 안내, 구매 목록, 파밍 장소, 장비 업그레이드.
+## Notes-ptBR: Assistente de criação, comércio e equipamento: lucro das receitas, guias de evolução, listas de compras, onde farmar e melhorias de equipamento.
+## Notes-zhCN: 制造、交易与装备助手:配方利润、专业升级指南、购买清单、刷材料地点和装备提升。
+## Notes-zhTW: 製造、交易與裝備助手:配方利潤、專業升級指南、購買清單、刷材料地點和裝備提升。
 ## Author: Tentts
 ## Version: 0.9.7
 ## Category: Professions
@@ -27,7 +31,11 @@ Locales\enUS.lua
 Locales\deDE.lua
 Locales\esES.lua
 Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
 Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
 
 # Core: namespace, game-version ("flavor") detection, events, slash commands
 Core\Init.lua
