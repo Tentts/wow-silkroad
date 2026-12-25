@@ -9,7 +9,7 @@
 Find out which recipes make gold, where to sell what you craft, where to get the recipes you're missing, the cheapest way to level a profession, where to farm any material and which gear is an upgrade, and buy what you need in a few clicks.
 
 ![Game](https://img.shields.io/badge/WoW-Forever-c79c6e)
-![Version](https://img.shields.io/badge/version-0.9.7-informational)
+![Version](https://img.shields.io/badge/version-0.10.0-informational)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Deutsch%20%7C%20Espa%C3%B1ol%20%7C%20Fran%C3%A7ais%20%7C%20Portugu%C3%AAs%20%7C%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9%20%7C%20%ED%95%9C%EA%B5%AD%EC%96%B4%20%7C%20%E4%B8%AD%E6%96%87-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -381,7 +381,8 @@ The app keeps SilkRoad up to date; there's nothing to copy by hand.
    press **Search materials** on the recipe you're looking at.
 6. Looking for better gear? With Poise, Pawn or Zygor installed, open **Upgrades** and pick a
    type and a slot, or use the **Upgrades** tab of the auction house.
-7. Optional: set a key in **Settings > Key bindings** to open SilkRoad instantly.
+7. Going farming? Open **Income** and press **Start a farming session** to see how much gold it gives.
+8. Optional: set a key in **Settings > Key bindings** to open SilkRoad instantly.
 
 ## How prices are worked out
 
@@ -448,8 +449,10 @@ how to correct it.
 - [x] Gear upgrades for each slot, from every source and at the auction house
 - [x] Raw materials: Raw cost and raw buy lists for crafting every step
 - [x] Where to farm any material: nodes, skinning, cloth, creatures and vendors
+- [x] Income tracking, by day and by source
+- [x] Farming sessions, timed, with the gold received and the loot
 - [ ] What to farm, from auction house prices
-- [ ] Farming routes and farming sessions
+- [ ] Farming routes
 - [ ] Crafting queue
 - [x] Every language the game comes in
 - [ ] Other game versions, through the version layer

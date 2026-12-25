@@ -19,7 +19,7 @@ mistakes not to repeat and how to work on the repository.
 
 SilkRoad is a crafting and trading addon for **World of Warcraft: Forever**
 (game type "camelot", interface `16001`, Midnight 12.x UI APIs with Classic
-content). Current version: **0.9.7** (`SilkRoad/SilkRoad.toc`). Repository:
+content). Current version: **0.10.0** (`SilkRoad/SilkRoad.toc`). Repository:
 <https://github.com/Tentts/wow-silkroad>, released on CurseForge as "silkroad".
 
 Pages in the SilkRoad window, in sidebar order:
@@ -208,7 +208,7 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
 - **Tables:** `Widgets.CreateDataTable(parent, config)`. Columns can have `format`,
   `kind` (money, price, profit, item...), `onClick` and `tooltip`. Config can have `onRowClick(row,
   mouseButton, rowFrame)`, `onRowEnter`, `onRefresh`. `tbl:SetSelected(predicate)` before
-  `SetRows` highlights rows. Right-clicking a clickable cell goes to the row's menu.
+  `SetRows` highlights rows. `fillWidth = true` keeps no space for the scroll bar while every row fits. Right-clicking a clickable cell goes to the row's menu.
 - **Look:** one style everywhere, the auction house's framed boxes. Windows built on
   `ButtonFrameTemplate` call `Widgets.DressWindow(frame)`; boxes come from
   `Widgets.CreateInset(parent, atlas)` / `DressInset(inset, atlas)`. `SR.Skin`
@@ -370,7 +370,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 2,500 checks), first as an English client and then as a Spanish one,
+`tests/scenario.lua` (about 3,200 checks), first as an English client and then as a Spanish one,
 then opens every page on a client of each other language.
 It also:
 
@@ -490,7 +490,7 @@ Details are in `docs/FOREVER_API_NOTES.md`.
 
 ## State and next steps
 
-Done (released up to 0.9.6):
+Done (released up to 0.10.0):
 
 - recipe index for every profession (Forever recipes only), with sources (trainers, vendors,
   drops, quests), waypoints, Cost and Raw cost
@@ -513,7 +513,7 @@ Done (released up to 0.9.6):
 - where to farm any item, and a zone map in the sources windows
 - searching a recipe's materials from the professions window, and list management in the
   auction house's Buy Lists tab
-- income tracking and farming sessions (in development, not released)
+- income tracking and farming sessions (real gold only; loot prices are information)
 - one look across the addon (the auction house's boxes), with EllesmereUI's theme
 - gear upgrades: the Upgrades page and the auction house's Upgrades tab, scored by Poise, Pawn
   or Zygor
@@ -526,7 +526,7 @@ Not yet verified in game: the texts of every translation but Spanish (whether bu
 headers fit), all of income and farming sessions (whether gold and its cause always arrive
 within half a second of each other, `GetMoney` at login, mail read just after the hooked calls, also with
 Auctionator or a mail addon, the gathering spells' IDs and loot GUIDs, disenchanting, whether being away
-can be read, the server's midnight, the chart's lines and labels, the farming window, the footer and the
+can be read, the server's midnight, the chart's lines and labels, long names and amounts in the farming window's loot list, the footer and the
 Income page at the smallest width, in Spanish too), keeping a route and swapping steps (whether the checkbox row and the
 line under it fit at the smallest width, in Spanish too; the menu's labels; a kept route through a
 scan, skill-ups and a reload), the few on sale mark (how often it shows on a normal shopping list, whether

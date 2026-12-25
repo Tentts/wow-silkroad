@@ -12,7 +12,7 @@ Crafting, trading and gear companion for World of Warcraft: Forever: recipe prof
 ## CurseForge summary
 
 ```
-Make gold with your professions! Recipe costs and profits, cheapest-cost leveling guides, auction house buy lists, where to farm any material, and gear upgrades for every slot.
+Make gold with your professions! Recipe costs and profits, cheapest-cost leveling guides, auction house buy lists, where to farm any material, gold tracking with timed farming sessions, and gear upgrades for every slot.
 ```
 
 ## CurseForge description
@@ -25,7 +25,7 @@ paste this:
 
 ## Description
 
-**SilkRoad** is your crafting, trading and gearing companion for **World of Warcraft: Forever**. Discover profitable crafts, find missing recipes, level your professions for less, buy and farm materials, and find your next gear upgrade, all in one place.
+**SilkRoad** is your crafting, trading and gearing companion for **World of Warcraft: Forever**. Discover profitable crafts, find missing recipes, level your professions for less, buy and farm materials, keep track of your gold, and find your next gear upgrade, all in one place.
 
 ### ✦ Professions
 
@@ -46,7 +46,8 @@ paste this:
 ### ✦ Gold and Farming
 
 - **Income Tracking:** See your gold over time in a chart, what you earned and spent each day, and where it came from, for one character or all of them.
-- **Farming Sessions:** A small window times your farming and adds up the real gold you receive, and lists what you loot with its prices, with your gold per hour, a goal, and past sessions to compare places.
+- **Farming Sessions:** A small window times your farming and adds up the real gold you receive, with your gold per hour and a goal to reach. Your past sessions are kept, so you can compare places.
+- **Loot List:** See everything you looted, where it came from, and what it sells for to a vendor and at the Auction House.
 
 ### ✦ Gear Upgrades
 
