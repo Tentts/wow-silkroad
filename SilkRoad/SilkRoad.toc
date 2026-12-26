@@ -11,7 +11,7 @@
 ## Notes-zhCN: 制造、交易与装备助手:配方利润、专业升级指南、购买清单、刷材料地点和装备提升。
 ## Notes-zhTW: 製造、交易與裝備助手:配方利潤、專業升級指南、購買清單、刷材料地點和裝備提升。
 ## Author: Tentts
-## Version: 0.10.0
+## Version: 0.10.2
 ## Category: Professions
 ## X-Curse-Project-ID: 1806315
 ## IconTexture: Interface\Icons\INV_Fabric_Silk_02

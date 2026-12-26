@@ -9,7 +9,7 @@
 Find out which recipes make gold, where to sell what you craft, where to get the recipes you're missing, the cheapest way to level a profession, where to farm any material and which gear is an upgrade, and buy what you need in a few clicks.
 
 ![Game](https://img.shields.io/badge/WoW-Forever-c79c6e)
-![Version](https://img.shields.io/badge/version-0.10.0-informational)
+![Version](https://img.shields.io/badge/version-0.10.2-informational)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Deutsch%20%7C%20Espa%C3%B1ol%20%7C%20Fran%C3%A7ais%20%7C%20Portugu%C3%AAs%20%7C%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9%20%7C%20%ED%95%9C%EA%B5%AD%EC%96%B4%20%7C%20%E4%B8%AD%E6%96%87-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
