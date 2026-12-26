@@ -58,6 +58,7 @@
 	SR.Game.ForEachBagButton(fn)           fn(button, bag, slot) for every bag slot button on screen
 	SR.Game.OpenBags()                     opens the bags
 	SR.Game.GetRecipeViewAnchor(form)      the lowest reagent list in that view, to place things under
+	SR.Game.ReloadUI()                     reloads the interface; only from a click
 ]]
 local _, SR = ...
 if SR.flavor ~= "forever" then
@@ -78,6 +79,10 @@ Game.events = {
 	modifiersChanged = { "MODIFIER_STATE_CHANGED" },
 	equipmentChanged = { "PLAYER_EQUIPMENT_CHANGED" },
 }
+
+function Game.ReloadUI()
+	C_UI.Reload()
+end
 
 function Game.GetPlayerProfessions()
 	local list = {}

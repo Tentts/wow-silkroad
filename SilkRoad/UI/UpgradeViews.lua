@@ -36,6 +36,9 @@ local function BuildMenuRow(rowFrame)
 	rowFrame.Normal = rowFrame:CreateTexture(nil, "BACKGROUND")
 	rowFrame.Selected = rowFrame:CreateTexture(nil, "BORDER")
 	rowFrame.Highlight = rowFrame:CreateTexture(nil, "HIGHLIGHT")
+	for _, texture in ipairs({ rowFrame.Line, rowFrame.Normal, rowFrame.Selected, rowFrame.Highlight }) do
+		SR.Skin:Add("Art", texture)
+	end
 	rowFrame.Text = Widgets.CreateLabel(rowFrame, "", "GameFontNormalSmall")
 	rowFrame.Text:SetWordWrap(false)
 	rowFrame:SetScript("OnClick", function(self)
@@ -87,7 +90,7 @@ function CategoryMenuMixin:Init(onSelect)
 	local scrollBar = CreateFrame("EventFrame", nil, self, "MinimalScrollBar")
 	scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, -2)
 	scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 2)
-	SR.Skin:Widgets("ScrollBar", scrollBar)
+	SR.Skin:Add("ScrollBar", scrollBar)
 
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtent(ROW_HEIGHT)
@@ -157,7 +160,7 @@ function CategoryMenuMixin:Select(category)
 end
 
 function Views.CreateCategoryMenu(parent, onSelect)
-	local menu = Widgets.CreateInset(parent, "auctionhouse-background-categories")
+	local menu = Widgets.CreateInset(parent, "auctionhouse-background-categories", "sidebar")
 	menu:SetWidth(Views.MENU_WIDTH)
 	Mixin(menu, CategoryMenuMixin)
 	menu:Init(onSelect)

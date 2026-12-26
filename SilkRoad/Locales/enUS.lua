@@ -154,3 +154,8 @@ L.WIPE_INCOME_DESC = "Deletes the days shown on the Income page. Your gold and t
 L.WIPE_INCOME_CONFIRM = "Delete this character's gold history? It can't be undone."
 L.WIPE_ALL_INCOME_CONFIRM = "Delete the gold history of all your characters? It can't be undone."
 L.TRACK_BINDING_TOOLTIP = "Click, then press the key (with Shift, Ctrl or Alt if you like) that should show and hide the farming session window. Escape cancels; right-click clears it."
+
+-- Themes
+L.THEME_TOOLTIP = "The look of SilkRoad's windows and of its tabs in the auction house. Automatic uses EllesmereUI's look when that addon is installed, and the game's own otherwise."
+L.THEME_ELLESMERE_TOOLTIP = "Needs the EllesmereUI addon, with its third-party addon skinning turned on for SilkRoad."
+L.THEME_RELOAD_CONFIRM = "EllesmereUI's look can only be taken off by reloading the interface. Reload it now?"

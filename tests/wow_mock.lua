@@ -421,6 +421,23 @@ function Widget:SetColorTexture(r, g, b, a)
 	self.__color = { r, g, b, a }
 end
 
+function Widget:SetTextColor(r, g, b, a)
+	assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetTextColor: r, g, b expected")
+	self.__textColor = { r, g, b, a }
+end
+
+function Widget:SetVertexColor(r, g, b, a)
+	assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetVertexColor: r, g, b expected")
+	self.__vertex = { r, g, b, a }
+end
+
+function Widget:SetDesaturated(desaturated) self.__desaturated = desaturated and true or false end
+
+function Widget:SetGradient(orientation, first, last)
+	assert(orientation == "VERTICAL" or orientation == "HORIZONTAL", "SetGradient: orientation expected")
+	assert(first.r and last.r, "SetGradient: colours made with CreateColor expected")
+end
+
 function Widget:SetDrawLayer(layer, sublevel)
 	assert(type(layer) == "string", "SetDrawLayer: layer name expected")
 	assert(sublevel == nil or (sublevel >= -8 and sublevel <= 7), "SetDrawLayer: sublevel -8..7")
@@ -552,11 +569,45 @@ end
 
 local templateBuilders = {}
 
+-- The game's art in a template: a texture for each key.
+local function Parts(widget, ...)
+	for i = 1, select("#", ...) do
+		widget[select(i, ...)] = NewWidget("Texture", nil, widget)
+	end
+end
+
+-- The textures a button has for its states.
+local function ButtonArt(button)
+	for _, state in ipairs({ "Normal", "Pushed", "Disabled", "Highlight", "Checked" }) do
+		local texture = NewWidget("Texture", nil, button)
+		button["Get" .. state .. "Texture"] = function() return texture end
+	end
+end
+
+templateBuilders.InsetFrameTemplate = function(inset) Parts(inset, "Bg", "NineSlice") end
+templateBuilders.InputBoxTemplate = function(box) Parts(box, "Left", "Middle", "Right") end
+templateBuilders.UIPanelButtonTemplate = function(button)
+	Parts(button, "Left", "Middle", "Right")
+	ButtonArt(button)
+end
+templateBuilders.MinimalScrollBar = function(scrollBar)
+	Parts(scrollBar, "Track", "Back", "Forward")
+	Parts(scrollBar.Track, "Begin", "Middle", "End", "Thumb")
+	Parts(scrollBar.Track.Thumb, "Begin", "Middle", "End")
+	Parts(scrollBar.Back, "Texture")
+	Parts(scrollBar.Forward, "Texture")
+end
+
 templateBuilders.ButtonFrameTemplate = function(frame)
 	frame.Inset = NewWidget("Frame", nil, frame)
 	frame.TitleContainer = NewWidget("Frame", nil, frame)
 	frame.NineSlice = NewWidget("Frame", nil, frame)
 	frame.CloseButton = NewWidget("Button", nil, frame)
+	frame.Bg = NewWidget("Texture", nil, frame)
+	frame.TopTileStreaks = NewWidget("Texture", nil, frame)
+	frame.__portrait = true
+	Parts(frame.Inset, "Bg", "NineSlice")
+	ButtonArt(frame.CloseButton)
 	frame.SetTitle = function(self, title)
 		assert(type(title) == "string", "SetTitle: string expected")
 		self.__title = title
@@ -568,19 +619,22 @@ end
 
 templateBuilders.UICheckButtonTemplate = function(check)
 	check.Text = check:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	ButtonArt(check)
 end
 
 templateBuilders.SearchBoxTemplate = function(box)
 	box.Instructions = box:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	box.clearButton = NewWidget("Button", nil, box)
+	Parts(box, "Left", "Middle", "Right", "searchIcon")
 end
 
 templateBuilders.BackdropTemplate = function(frame)
 	frame.SetBackdrop = function(self, backdrop)
 		assert(type(backdrop) == "table", "SetBackdrop: table expected")
+		self.__backdrop = backdrop
 	end
 	frame.SetBackdropColor = function() end
-	frame.SetBackdropBorderColor = function() end
+	frame.SetBackdropBorderColor = function(self, r, g, b, a) self.__borderColor = { r, g, b, a } end
 end
 
 templateBuilders.MinimalSliderWithSteppersTemplate = function(holder)
@@ -622,6 +676,11 @@ local function NewMenuDescription()
 	local function add(kind, text, a, b, data)
 		local item = { kind = kind, text = text, a = a, b = b, data = data }
 		table.insert(description.items, item)
+		function item:SetEnabled(enabled) self.disabled = not enabled end
+		function item:SetTooltip(show)
+			assert(type(show) == "function", "SetTooltip: function expected")
+			self.tooltip = show
+		end
 		return setmetatable(item, { __index = description })
 	end
 	function description:CreateRadio(text, isSelected, setSelected, data)
@@ -638,6 +697,7 @@ local function NewMenuDescription()
 end
 
 templateBuilders.WowStyle1DropdownTemplate = function(dropdown)
+	Parts(dropdown, "Background", "Arrow")
 	dropdown.SetupMenu = function(self, generator)
 		assert(type(generator) == "function", "SetupMenu: generator expected")
 		self.__generator = generator
@@ -662,6 +722,7 @@ end
 function M.PickDropdown(dropdown, index)
 	local item = dropdown.__menu.items[index]
 	assert(item, "PickDropdown: no item " .. index)
+	assert(not item.disabled, "PickDropdown: the item is greyed out")
 	item.b(item.data)
 	dropdown:GenerateMenu()
 end
@@ -1599,6 +1660,18 @@ define("UiMapPoint", {
 })
 define("ButtonFrameTemplate_HidePortrait", function(frame)
 	assert(frame.Inset, "ButtonFrameTemplate_HidePortrait: ButtonFrameTemplate frame expected")
+	frame.__portrait = false
+end)
+define("ButtonFrameTemplate_ShowPortrait", function(frame)
+	assert(frame.Inset, "ButtonFrameTemplate_ShowPortrait: ButtonFrameTemplate frame expected")
+	frame.__portrait = true
+end)
+-- A font object of FrameXML (their methods aren't in the API lists).
+rawset(_G, "GameFontNormal", { GetTextColor = function() return 1, 0.82, 0, 1 end })
+define("C_UI", { Reload = function() M.reloads = (M.reloads or 0) + 1 end })
+define("CreateColor", function(r, g, b, a)
+	assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "CreateColor: r, g, b expected")
+	return { r = r, g = g, b = b, a = a }
 end)
 
 -- The spellbook: recipe spells this character knows.

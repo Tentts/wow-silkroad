@@ -79,6 +79,7 @@ Core\FarmSession.lua
 
 # UI framework
 UI\Widgets.lua
+UI\Themes.lua
 UI\Skin.lua
 UI\AuctionFrames.lua
 UI\MapView.lua

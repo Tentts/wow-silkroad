@@ -755,3 +755,11 @@ L.TRACK_BINDING_TOOLTIP = "點擊後，按下要用來顯示和隱藏農錢時�
 L["Show / hide the farming session"] = "顯示 / 隱藏農錢時段"
 L["%s now shows and hides the farming session."] = "現在按%s可顯示和隱藏農錢時段。"
 L["That key was bound to: %s."] = "該按鍵原本設定為：%s。"
+
+-- Themes
+L["Theme"] = "主題"
+L["%s (not available)"] = "%s（無法使用）"
+L["Reload now"] = "立即重新載入"
+L.THEME_TOOLTIP = "SilkRoad 視窗及其在拍賣場中的分頁的外觀。「自動」在安裝了 EllesmereUI 插件時使用它的外觀，否則使用遊戲內建的外觀。"
+L.THEME_ELLESMERE_TOOLTIP = "需要 EllesmereUI 插件，並在其中為 SilkRoad 啟用第三方插件美化。"
+L.THEME_RELOAD_CONFIRM = "只有重新載入介面才能取消 EllesmereUI 的外觀。現在重新載入嗎？"

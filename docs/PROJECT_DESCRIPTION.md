@@ -55,6 +55,10 @@ paste this:
 - **Auction House Tab:** Search what's for sale now by type, slot and level, and buy it on the spot.
 - **Your Scores:** Uses the gear scores from **Poise, Pawn or Zygor**. One of them is required for this feature.
 
+### ✦ Themes
+
+- **Six Looks:** Vanilla WoW, WoW Forever, Crystal (see-through), Greyz, Icy, and EllesmereUI if you have that addon. Change it at any time in the settings.
+
 ### ✦ Works With
 
 - **Questie (with QuestieDB), recommended:** where recipes, materials and gear come from.

@@ -1,7 +1,7 @@
 --[[ SilkRoad - Modules/Settings.lua
 	SilkRoad's settings page, pinned to the bottom of the sidebar, split into
 	tabs by purpose:
-	  General  minimap button, window
+	  General  theme, minimap button, tooltips, window
 	  Prices   auction house cut, preferred price source, cheapest or average price, automatic scans
 	  Upgrades which addon scores gear
 	  Income   farming sessions: pausing, chat summary, valuable loot
@@ -104,8 +104,39 @@ end
 -- General
 ---------------------------------------------------------------------------
 
+-- "Automatic" and every theme; the ones that can't be used now say why.
+local function ThemeOptions()
+	local options = { { value = SR.Themes.DEFAULT, label = L["Automatic"] } }
+	for _, id in ipairs(SR.Themes.ORDER) do
+		local option = { value = id, label = SR.Themes.list[id].name }
+		if not SR.Skin:IsAvailable(id) then
+			option.label = L["%s (not available)"]:format(option.label)
+			option.disabled = true
+			option.tooltip = L.THEME_ELLESMERE_TOOLTIP
+		end
+		options[#options + 1] = option
+	end
+	return options
+end
+
 function Page:BuildGeneral(parent)
 	local general = Section(parent, L["General"])
+
+	local themeLabel = Widgets.CreateLabel(parent, L["Theme"], "GameFontHighlight")
+	themeLabel:SetPoint("TOPLEFT", general, "BOTTOMLEFT", 2, -14)
+	local theme = self:Track(Widgets.CreateDropdown(parent, 220, ThemeOptions, function()
+		return SR:GetSetting("theme")
+	end, function(value)
+		SR:SetSetting("theme", value)
+		self:UpdateThemeReload()
+	end))
+	theme:SetPoint("LEFT", themeLabel, "RIGHT", 12, 0)
+	Widgets.AttachTooltip(theme, L["Theme"], L.THEME_TOOLTIP)
+	-- Only while the chosen theme waits for a reload.
+	self.ThemeReload = Widgets.CreateButton(parent, L["Reload now"], 150, function()
+		SR.Game.ReloadUI()
+	end)
+	self.ThemeReload:SetPoint("LEFT", theme, "RIGHT", 8, 0)
 
 	local minimap = self:Track(Widgets.CreateCheckbox(parent, L["Show minimap button"],
 		L["The addon compartment menu by the minimap always lists SilkRoad, even with the button hidden."],
@@ -115,7 +146,7 @@ function Page:BuildGeneral(parent)
 		function(checked)
 			SR:SetSetting("minimap.hide", not checked)
 		end))
-	minimap:SetPoint("TOPLEFT", general, "BOTTOMLEFT", -2, -8)
+	minimap:SetPoint("TOPLEFT", themeLabel, "BOTTOMLEFT", -4, -10)
 
 	local tooltipLabel = Widgets.CreateLabel(parent, L["Prices in item tooltips"], "GameFontHighlight")
 	tooltipLabel:SetPoint("TOPLEFT", minimap, "BOTTOMLEFT", 4, -8)
@@ -571,6 +602,10 @@ function Page:BuildData(parent)
 	self.ResetSettingsButton = resetSettings
 end
 
+function Page:UpdateThemeReload()
+	self.ThemeReload:SetShown(SR.Skin:NeedsReload())
+end
+
 function Page:UpdateDataSummary()
 	local summary = SR.DB:GetDataSummary()
 	self.MarketSummary:SetText(L["%s auction prices on %d auction house(s), %s merchant prices (items sold by vendors)."]:format(
@@ -584,6 +619,7 @@ function Page:Refresh()
 	for _, control in ipairs(self.controls) do
 		control:Refresh()
 	end
+	self:UpdateThemeReload()
 	self:UpdateKeyButtons()
 	self:UpdateDataSummary()
 end

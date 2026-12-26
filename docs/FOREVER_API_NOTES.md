@@ -368,6 +368,21 @@ power-of-two file with `SetTexCoord`. Each overlay is one subzone (`AreaID_0`) w
 rectangle in the map's pixels, which `Core/Places.lua` uses to name where a camp is.
 Not yet checked in game: that Forever's zone maps (and its redrawn ones) come out this way.
 
+## Window art (used by `UI/Themes.lua`)
+
+- Forever draws the standard templates with art of its own (files ending in `c60`), behind the same
+  atlas names as retail: `UI-Frame-Metal-*` is a thin **bronze** frame with a brown leather title
+  bar (retail: plain grey metal), with other corner offsets (`Camelot/NineSliceLayoutOverrides.lua`) and a
+  28-pixel close button; red buttons and dropdowns have bronze edges (`128redbuttonc60`,
+  `commondropdownc60`). Backgrounds (`UI-Background-Rock`, `-Marble`) are the shared ones.
+- Vanilla's windows were grey stone with silver bevels and a thicker gold ring around the portrait.
+  That art is still on the client: `UI-Frame-Portrait`, `UI-Frame-TopCornerRight`, `_UI-Frame-TitleTile`...,
+  and `UIPanelButtonTemplate` and `UICheckButtonTemplate` still use the original files.
+- Wrath's death knight talent art (`Interface\TalentFrame\DeathKnightFrost-*`) and later ice art
+  (`Artifacts-DeathKnightFrost-BG`) are there too.
+- `https://wago.tools/api/casc/<file ID>?version=<build>` gives a file of a build, or a few bytes
+  when that build doesn't have it.
+
 ## Sources
 
 - Blizzard UI source mirror, `forever` branch: <https://github.com/Gethe/wow-ui-source/tree/forever>

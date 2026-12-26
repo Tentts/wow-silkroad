@@ -140,13 +140,13 @@ SilkRoad/          the addon (copied or linked into Interface\AddOns)
   Game/Forever.lua SR.Game adapter: every Forever-specific API call (list in its header)
   Game/ForeverIncome.lua  the adapter's gold, mail, loot, server clock and away functions
   Data/Forever/    Recipes.lua, MapOverlays.lua, Gear.lua, Suffixes.lua and GuideRoutes.lua (generated, don't edit by hand), Gathering.lua (nodes, yields, leather, cloth), Content.lua and GearRules.lua (hand-kept)
-  UI/              window, DataTable, Widgets, UI skin, tooltips, AH tabs, menus, suggestions, glows
+  UI/              window, DataTable, Widgets, Themes (the looks, as data), Skin (draws them), tooltips, AH tabs, menus, suggestions, glows
   Modules/         one file per page
   Locales/         enUS.lua (base) and one file per translation (deDE, esES, frFR, koKR, ptBR, ruRU, zhCN, zhTW)
   Libs/            LibStub, LibAHTab (unmodified)
 tools/             generate_data.py (game data from wago.tools), fetch_guides.py (static
                    levelling routes), locales.py (translation audit)
-tests/             wow_mock.lua (mock client), scenario.lua (the test run), gear_text.lua (gear tooltips in every language), smoke_test.py (runner)
+tests/             wow_mock.lua (mock client), scenario.lua (the test run), gear_text.lua (gear tooltips in every language), themes.lua (switching themes), smoke_test.py (runner)
 scripts/           link-addon.ps1, test.ps1
 docs/              FOREVER_API_NOTES.md (API research), TRANSLATING.md, PROJECT_DESCRIPTION.md (texts for the CurseForge and GitHub pages)
 media/             artwork and branding (icon.png); not shipped in the addon folder
@@ -209,12 +209,22 @@ UI, then Modules. New files must be added to `SilkRoad/SilkRoad.toc`.
   `kind` (money, price, profit, item...), `onClick` and `tooltip`. Config can have `onRowClick(row,
   mouseButton, rowFrame)`, `onRowEnter`, `onRefresh`. `tbl:SetSelected(predicate)` before
   `SetRows` highlights rows. `fillWidth = true` keeps no space for the scroll bar while every row fits. Right-clicking a clickable cell goes to the row's menu.
-- **Look:** one style everywhere, the auction house's framed boxes. Windows built on
-  `ButtonFrameTemplate` call `Widgets.DressWindow(frame)`; boxes come from
-  `Widgets.CreateInset(parent, atlas)` / `DressInset(inset, atlas)`. `SR.Skin`
-  (`UI/Skin.lua`) applies EllesmereUI's theme through its public `RegisterSkin` API; the
-  `Widgets` factories and DataTable pass their controls to it, so create controls through
-  them (or call `SR.Skin:Widgets(kind, frame)` for a hand-made one).
+- **Look:** windows built on `ButtonFrameTemplate` call `Widgets.DressWindow(frame)`; boxes come
+  from `Widgets.CreateInset(parent, atlas, role)` / `DressInset(inset, atlas, role)`; controls from the
+  `Widgets` factories and DataTable. All of them hand what they make to
+  `SR.Skin:Add(kind, object, options)` (`UI/Skin.lua`), which draws the theme on it, now and when it
+  changes: call it for a hand-made control too. Colour your own textures with
+  `SR.Skin:Color(texture, role)` (roles in `Themes.COLORS`), never `SetColorTexture` with a fixed
+  colour that should follow the theme; titles in gold get `Add("Title", label)`.
+- **Themes** (`settings.theme`, `UI/Themes.lua`) are data only; `Themes.COLORS` and "forever" are the
+  look with nothing drawn over the game's art, and `tests/themes.lua` checks it comes back whole. "auto",
+  the default, is EllesmereUI's look when that addon hands over its skinning functions, else
+  "forever". EllesmereUI's can't be taken off, so leaving it needs a reload (`Skin:NeedsReload`); an
+  unknown or unavailable theme shows the default and keeps the setting. A theme covers SilkRoad's own
+  frames only: its tabs inside the auction house (`panel`, always opaque: Blizzard's boxes are behind)
+  and its box in the professions window (`embedded`), but not the tab buttons, which match Blizzard's
+  row (`Skin:WithEllesmere`), nor the game's dialogs and tooltips. A new theme: a table in
+  `Themes.list`, its id in `Themes.ORDER`, only art the Forever client has.
 - **Charts:** `Widgets.CreateChart(parent)`, then `chart:SetData(points, "line" | "bars")` (`UI/Chart.lua`).
 - **Widgets:** `CreateButton`, `CreateCheckbox`, `CreateDropdown`, `CreateMultiDropdown`, `CreateInput`,
   `CreateSearchBox`, `CreateHeader` (set text with `header.Text`), `CreateTabBar`,
@@ -370,7 +380,7 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 or, once set up, `tests/.venv/Scripts/python -I tests/smoke_test.py --api tests/.api/Resources`.
 
 The runner loads the addon in real Lua 5.1 (lupa) against `tests/wow_mock.lua` and runs
-`tests/scenario.lua` (about 3,200 checks), first as an English client and then as a Spanish one,
+`tests/scenario.lua` (about 3,200 checks, and 200 more in `tests/themes.lua`), first as an English client and then as a Spanish one,
 then opens every page on a client of each other language.
 It also:
 
@@ -514,7 +524,8 @@ Done (released up to 0.10.0):
 - searching a recipe's materials from the professions window, and list management in the
   auction house's Buy Lists tab
 - income tracking and farming sessions (real gold only; loot prices are information)
-- one look across the addon (the auction house's boxes), with EllesmereUI's theme
+- one look across the addon, with six themes to choose from (Vanilla WoW, EllesmereUI, WoW Forever,
+  Crystal, Greyz, Icy)
 - gear upgrades: the Upgrades page and the auction house's Upgrades tab, scored by Poise, Pawn
   or Zygor
 
@@ -522,7 +533,9 @@ Roadmap (README): crafting queue, other game versions through the version
 layer. No price history: SilkRoad's scanner is a basic fallback for players without
 Auctionator (a login notice says so and recommends Auctionator).
 
-Not yet verified in game: the texts of every translation but Spanish (whether buttons, tabs and column
+Not yet verified in game: the themes (real rendering of each, layering of backgrounds and borders,
+whether the sizes of vanilla's frame pieces fit, switching to and from EllesmereUI, the General tab's height),
+the texts of every translation but Spanish (whether buttons, tabs and column
 headers fit), all of income and farming sessions (whether gold and its cause always arrive
 within half a second of each other, `GetMoney` at login, mail read just after the hooked calls, also with
 Auctionator or a mail addon, the gathering spells' IDs and loot GUIDs, disenchanting, whether being away

@@ -185,7 +185,7 @@ function UI:CreateMainFrame()
 	-- Close with Escape, like Blizzard's own panels.
 	tinsert(UISpecialFrames, FRAME_NAME)
 
-	Widgets.DressWindow(frame)
+	Widgets.DressWindow(frame, true)
 
 	self:RestoreGeometry()
 	self:CreateHeader()
@@ -221,6 +221,7 @@ function UI:CreateHeader()
 	local frame = self.frame
 	frame.PageTitle = Widgets.CreateLabel(frame, "", "GameFontNormalLarge")
 	frame.PageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + 16, -30)
+	SR.Skin:Add("Title", frame.PageTitle)
 
 	frame.PageDescription = Widgets.CreateLabel(frame, "", "GameFontHighlightSmall")
 	frame.PageDescription:SetPoint("TOPLEFT", frame.PageTitle, "BOTTOMLEFT", 0, -3)
@@ -229,7 +230,7 @@ end
 
 function UI:CreateSidebar()
 	local frame = self.frame
-	local sidebar = Widgets.CreateInset(frame, "auctionhouse-background-categories")
+	local sidebar = Widgets.CreateInset(frame, "auctionhouse-background-categories", "sidebar")
 	sidebar:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -60)
 	sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 4, 26)
 	sidebar:SetWidth(SIDEBAR_WIDTH)
@@ -275,19 +276,19 @@ function UI:CreateNavButton(parent, page)
 
 	button.Selected = button:CreateTexture(nil, "BACKGROUND")
 	button.Selected:SetAllPoints()
-	button.Selected:SetColorTexture(1, 0.82, 0, 0.14)
+	SR.Skin:Color(button.Selected, "navSelected")
 	button.Selected:Hide()
 
 	button.Accent = button:CreateTexture(nil, "ARTWORK")
 	button.Accent:SetPoint("TOPLEFT")
 	button.Accent:SetPoint("BOTTOMLEFT")
 	button.Accent:SetWidth(3)
-	button.Accent:SetColorTexture(1, 0.82, 0, 0.9)
+	SR.Skin:Color(button.Accent, "accent")
 	button.Accent:Hide()
 
 	local highlight = button:CreateTexture(nil, "HIGHLIGHT")
 	highlight:SetAllPoints()
-	highlight:SetColorTexture(1, 1, 1, 0.07)
+	SR.Skin:Color(highlight, "hover")
 
 	button.Icon = button:CreateTexture(nil, "ARTWORK")
 	button.Icon:SetSize(22, 22)

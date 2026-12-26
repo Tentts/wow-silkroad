@@ -755,3 +755,11 @@ L.TRACK_BINDING_TOOLTIP = "클릭한 다음 파밍 세션 창을 표시하고 �
 L["Show / hide the farming session"] = "파밍 세션 표시/숨기기"
 L["%s now shows and hides the farming session."] = "이제 %s 키로 파밍 세션을 표시하고 숨깁니다."
 L["That key was bound to: %s."] = "이 키에 지정되어 있던 기능: %s."
+
+-- Themes
+L["Theme"] = "테마"
+L["%s (not available)"] = "%s (사용할 수 없음)"
+L["Reload now"] = "지금 다시 불러오기"
+L.THEME_TOOLTIP = "SilkRoad 창과 경매장 안 SilkRoad 탭의 모양입니다. 자동은 EllesmereUI 애드온이 설치되어 있으면 그 모양을, 아니면 게임 기본 모양을 사용합니다."
+L.THEME_ELLESMERE_TOOLTIP = "EllesmereUI 애드온이 필요하며, 그 설정에서 SilkRoad에 대한 외부 애드온 스킨이 켜져 있어야 합니다."
+L.THEME_RELOAD_CONFIRM = "EllesmereUI의 모양은 인터페이스를 다시 불러와야만 해제됩니다. 지금 다시 불러올까요?"

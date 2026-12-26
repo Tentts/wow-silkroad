@@ -757,3 +757,11 @@ L.TRACK_BINDING_TOOLTIP = "点击后，按下用于显示和隐藏打金统计�
 L["Show / hide the farming session"] = "显示/隐藏打金统计"
 L["%s now shows and hides the farming session."] = "现在按%s可显示和隐藏打金统计。"
 L["That key was bound to: %s."] = "该按键原本绑定的是：%s。"
+
+-- Themes
+L["Theme"] = "主题"
+L["%s (not available)"] = "%s（不可用）"
+L["Reload now"] = "立即重载"
+L.THEME_TOOLTIP = "SilkRoad 窗口及其在拍卖行中的标签页的外观。“自动”在安装了 EllesmereUI 插件时使用它的外观，否则使用游戏自带的外观。"
+L.THEME_ELLESMERE_TOOLTIP = "需要 EllesmereUI 插件，并在其中为 SilkRoad 启用第三方插件美化。"
+L.THEME_RELOAD_CONFIRM = "只有重载界面才能取消 EllesmereUI 的外观。现在重载吗？"

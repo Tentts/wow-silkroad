@@ -44,37 +44,26 @@ function Widgets.AttachTooltip(frame, title, body)
 end
 
 -- Gives an InsetFrameTemplate frame one of the auction house's list
--- backgrounds, or the UI skin's panel look.
-function Widgets.DressInset(inset, atlas)
+-- backgrounds, or the theme's look. role: "sidebar" or "embedded" (UI/Themes.lua).
+function Widgets.DressInset(inset, atlas, role)
 	local background = inset:CreateTexture(nil, "BACKGROUND", nil, 1)
 	background:SetPoint("TOPLEFT", 3, -3)
 	background:SetPoint("BOTTOMRIGHT", -3, 3)
 	background:SetAtlas(atlas or "auctionhouse-background-index")
-	SR.Skin:Apply(function(skin)
-		skin.Inset(inset)
-		skin.Panel(inset, { inset = true })
-	end)
+	SR.Skin:Add("Box", inset, { background = background, role = role })
 end
 
 -- A framed box, like the auction house's lists.
-function Widgets.CreateInset(parent, atlas)
+function Widgets.CreateInset(parent, atlas, role)
 	local inset = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
-	Widgets.DressInset(inset, atlas)
+	Widgets.DressInset(inset, atlas, role)
 	return inset
 end
 
--- Gives a ButtonFrameTemplate window the UI skin's look, when there is one.
-function Widgets.DressWindow(frame)
-	SR.Skin:Apply(function(skin)
-		skin.Shell(frame)
-		if frame.NineSlice then
-			skin.FadeNineSlice(frame.NineSlice)
-		end
-		if frame.CloseButton then
-			skin.CloseButton(frame.CloseButton)
-		end
-		ButtonFrameTemplate_HidePortrait(frame)
-	end)
+-- Gives a ButtonFrameTemplate window the theme's look. hasPortrait: it shows
+-- one, in the themes with room for it.
+function Widgets.DressWindow(frame, hasPortrait)
+	SR.Skin:Add("Window", frame, { portrait = hasPortrait })
 end
 
 -- Gold section title followed by a thin rule filling the rest of the row.
@@ -85,9 +74,10 @@ function Widgets.CreateHeader(parent, text)
 
 	header.Text = Widgets.CreateLabel(header, text, "GameFontNormal")
 	header.Text:SetPoint("LEFT")
+	SR.Skin:Add("Title", header.Text)
 
 	header.Rule = header:CreateTexture(nil, "ARTWORK")
-	header.Rule:SetColorTexture(1, 0.82, 0, 0.25)
+	SR.Skin:Color(header.Rule, "rule")
 	header.Rule:SetHeight(1)
 	header.Rule:SetPoint("LEFT", header.Text, "RIGHT", 8, 0)
 	header.Rule:SetPoint("RIGHT")
@@ -101,7 +91,7 @@ function Widgets.CreateButton(parent, text, width, onClick)
 	if onClick then
 		button:SetScript("OnClick", onClick)
 	end
-	SR.Skin:Widgets("Button", button)
+	SR.Skin:Add("Button", button)
 	return button
 end
 
@@ -123,7 +113,7 @@ function Widgets.CreateCheckbox(parent, label, tooltip, getter, setter)
 		self:SetChecked(getter() and true or false)
 	end
 	check:Refresh()
-	SR.Skin:Widgets("Checkbox", check)
+	SR.Skin:Add("Checkbox", check)
 	return check
 end
 
@@ -155,7 +145,8 @@ function Widgets.CreateSlider(parent, label, minValue, maxValue, step, getter, s
 	return holder
 end
 
--- options = { { value = ..., label = "..." }, ... }
+-- options = { { value = ..., label = "..." }, ... }; disabled = true greys one
+-- out and tooltip says why.
 function Widgets.CreateDropdown(parent, width, options, getter, setter)
 	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 	dropdown:SetWidth(width or 180)
@@ -163,17 +154,24 @@ function Widgets.CreateDropdown(parent, width, options, getter, setter)
 	dropdown:SetupMenu(function(_, rootDescription)
 		local list = type(dropdown.options) == "function" and dropdown.options() or dropdown.options
 		for _, option in ipairs(list) do
-			rootDescription:CreateRadio(option.label, function()
+			local radio = rootDescription:CreateRadio(option.label, function()
 				return getter() == option.value
 			end, function()
 				setter(option.value)
 			end)
+			if option.disabled then
+				radio:SetEnabled(false)
+				radio:SetTooltip(function(tooltip)
+					tooltip:SetText(option.label, 1, 1, 1)
+					tooltip:AddLine(option.tooltip, 1, 0.82, 0, true)
+				end)
+			end
 		end
 	end)
 	function dropdown:Refresh()
 		self:GenerateMenu()
 	end
-	SR.Skin:Widgets("Dropdown", dropdown)
+	SR.Skin:Add("Dropdown", dropdown)
 	return dropdown
 end
 
@@ -202,7 +200,7 @@ function Widgets.CreateMultiDropdown(parent, width, options, getter, setter, des
 	function dropdown:Refresh()
 		self:GenerateMenu()
 	end
-	SR.Skin:Widgets("Dropdown", dropdown)
+	SR.Skin:Add("Dropdown", dropdown)
 	return dropdown
 end
 
@@ -214,12 +212,7 @@ function Widgets.CreateSearchBox(parent, width, onChanged)
 	box:HookScript("OnTextChanged", function(self)
 		onChanged(self:GetText() or "")
 	end)
-	SR.Skin:Apply(function(skin)
-		skin.EditBox(box)
-		if box.searchIcon then
-			box.searchIcon:SetAlpha(1) -- the skin clears the box's art, icon included
-		end
-	end)
+	SR.Skin:Add("EditBox", box)
 	return box
 end
 
@@ -235,7 +228,7 @@ function Widgets.CreateInput(parent, width, onSubmit)
 	box:SetScript("OnEscapePressed", function(self)
 		self:ClearFocus()
 	end)
-	SR.Skin:Widgets("EditBox", box)
+	SR.Skin:Add("EditBox", box)
 	return box
 end
 
@@ -246,6 +239,7 @@ function Widgets.CreateStatCard(parent, title)
 
 	card.Title = Widgets.CreateLabel(card, title, "GameFontNormalSmall")
 	card.Title:SetPoint("TOPLEFT", 12, -10)
+	SR.Skin:Add("Title", card.Title)
 
 	card.Value = Widgets.CreateLabel(card, "--", "GameFontHighlightLarge")
 	card.Value:SetPoint("TOPLEFT", card.Title, "BOTTOMLEFT", 0, -6)
@@ -297,7 +291,7 @@ function Widgets.CreateTabBar(parent, tabs, onSelect)
 	bar:SetHeight(26)
 
 	local rule = bar:CreateTexture(nil, "ARTWORK")
-	rule:SetColorTexture(1, 1, 1, 0.12)
+	SR.Skin:Color(rule, "divider")
 	rule:SetHeight(1)
 	rule:SetPoint("BOTTOMLEFT")
 	rule:SetPoint("BOTTOMRIGHT")
@@ -313,10 +307,10 @@ function Widgets.CreateTabBar(parent, tabs, onSelect)
 
 		local highlight = button:CreateTexture(nil, "HIGHLIGHT")
 		highlight:SetAllPoints()
-		highlight:SetColorTexture(1, 1, 1, 0.06)
+		SR.Skin:Color(highlight, "tabHover")
 
 		button.Underline = button:CreateTexture(nil, "OVERLAY")
-		button.Underline:SetColorTexture(1, 0.82, 0, 0.9)
+		SR.Skin:Color(button.Underline, "accent")
 		button.Underline:SetHeight(2)
 		button.Underline:SetPoint("BOTTOMLEFT")
 		button.Underline:SetPoint("BOTTOMRIGHT")

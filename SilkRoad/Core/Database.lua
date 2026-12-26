@@ -118,6 +118,7 @@ local SCHEMA_VERSION = 1
 DB.ACCOUNT_DEFAULTS = {
 	settings = {
 		debug = false,
+		theme = "auto", -- the windows' look: "auto" (EllesmereUI's when installed, else the game's) or a key of SR.Themes.list
 		minimap = {
 			hide = false,
 			angle = 200, -- degrees around the minimap, 0 = east
@@ -410,7 +411,7 @@ end
 
 -- Every setting back to its default. Done in place, so code holding the
 -- settings table keeps working; listeners are told about each setting.
-local SETTING_PATHS = { "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "auctionPrice", "ignoreExtremeOffers", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "farm.pauseAFK", "farm.chatSummary", "farm.alertGold", "debug" }
+local SETTING_PATHS = { "theme", "minimap.hide", "minimap.angle", "window.scale", "auctionCutPercent", "priceSource", "auctionPrice", "ignoreExtremeOffers", "autoScan", "tooltipMode", "tooltipRecipes", "tooltipDataAge", "tooltipQuantity", "professionPrices", "lootSpaceHelper", "upgrades.scoreSource", "farm.pauseAFK", "farm.chatSummary", "farm.alertGold", "debug" }
 
 function DB:ResetSettings()
 	Clear(self.settings)

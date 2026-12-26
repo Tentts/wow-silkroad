@@ -754,3 +754,11 @@ L.TRACK_BINDING_TOOLTIP = "Clique e pressione a tecla (com Shift, Ctrl ou Alt, s
 L["Show / hide the farming session"] = "Mostrar / ocultar a sessão de farm"
 L["%s now shows and hides the farming session."] = "%s agora mostra e oculta a sessão de farm."
 L["That key was bound to: %s."] = "Essa tecla estava atribuída a: %s."
+
+-- Themes
+L["Theme"] = "Tema"
+L["%s (not available)"] = "%s (indisponível)"
+L["Reload now"] = "Recarregar agora"
+L.THEME_TOOLTIP = "A aparência das janelas do SilkRoad e das suas abas na casa de leilões. Automático usa a aparência do EllesmereUI quando esse addon está instalado e, caso contrário, a do próprio jogo."
+L.THEME_ELLESMERE_TOOLTIP = "Requer o addon EllesmereUI, com a personalização de addons de terceiros ativada para o SilkRoad."
+L.THEME_RELOAD_CONFIRM = "A aparência do EllesmereUI só pode ser removida recarregando a interface. Recarregar agora?"

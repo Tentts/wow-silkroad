@@ -262,8 +262,7 @@ How the planner works:
   and has a **Scan now** button, the auto-scan toggle and shortcuts into SilkRoad.
 - A **Buy Lists tab** buys your [buy lists](#buy-lists) item by item, and manages them.
 - An **Upgrades tab** finds and buys [better gear](#gear-upgrades) among what's for sale.
-- With **EllesmereUI** installed, the tabs, SilkRoad's windows and its panel in the
-  professions window all take on its look.
+- The tabs and SilkRoad's panel in the professions window take on the [theme](#comfort) you choose.
 
 ### Gold and farming sessions
 
@@ -327,6 +326,16 @@ How the planner works:
   **addon compartment** menu.
 - An **Overview** page with your professions, the last scan and the price sources in use.
 - Movable, resizable and scalable window that closes with **Escape**.
+- Six **themes** (Settings > General) for SilkRoad's windows, changed on the spot:
+  - **Vanilla WoW**: dark stone and silver edges, like the original game's windows
+  - **EllesmereUI**: that addon's look, in your own colours (needs EllesmereUI)
+  - **WoW Forever**: the game's own bronze frames
+  - **Crystal**: see-through dark glass
+  - **Greyz**: flat dark greys and thin lines
+  - **Icy**: ice and the glaciers of Northrend
+
+  **Automatic**, the default, is EllesmereUI's look if you have that addon and WoW Forever's if not.
+  Leaving EllesmereUI's look needs a reload of the interface, which SilkRoad offers.
 - **Settings** in six tabs (General, Prices, Upgrades, Income, Key bindings, Data), including wiping auction
   prices, merchant prices or both (which also clears this character's kept routes and swaps),
   deleting the gold history, and a settings reset.

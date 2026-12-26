@@ -88,7 +88,7 @@ function DataTableMixin:CreateHeader()
 
 	local background = header:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints()
-	background:SetColorTexture(1, 1, 1, 0.07)
+	SR.Skin:Color(background, "tableHeader")
 
 	self.headerButtons = {}
 	for index, column in ipairs(self.columns) do
@@ -98,6 +98,7 @@ function DataTableMixin:CreateHeader()
 
 		button.Text = Widgets.CreateLabel(button, column.title, "GameFontNormalSmall", column.align)
 		button.Text:SetWordWrap(false)
+		SR.Skin:Add("Title", button.Text)
 
 		button.Arrow = button:CreateTexture(nil, "OVERLAY")
 		button.Arrow:SetAtlas("auctionhouse-ui-sortarrow", true)
@@ -106,7 +107,7 @@ function DataTableMixin:CreateHeader()
 		if column.sortable ~= false then
 			local highlight = button:CreateTexture(nil, "HIGHLIGHT")
 			highlight:SetAllPoints()
-			highlight:SetColorTexture(1, 1, 1, 0.08)
+			SR.Skin:Color(highlight, "listHover")
 			button:SetScript("OnClick", function()
 				self:OnHeaderClicked(column)
 			end)
@@ -127,7 +128,7 @@ function DataTableMixin:CreateList()
 	scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
 	scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
 	self.ScrollBar = scrollBar
-	SR.Skin:Widgets("ScrollBar", scrollBar)
+	SR.Skin:Add("ScrollBar", scrollBar)
 
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtent(self.rowHeight)
@@ -233,16 +234,16 @@ end
 function DataTableMixin:BuildRow(rowFrame)
 	rowFrame.Stripe = rowFrame:CreateTexture(nil, "BACKGROUND")
 	rowFrame.Stripe:SetAllPoints()
-	rowFrame.Stripe:SetColorTexture(1, 1, 1, 0.03)
+	SR.Skin:Color(rowFrame.Stripe, "rowStripe")
 
 	rowFrame.Selected = rowFrame:CreateTexture(nil, "BACKGROUND", nil, 1)
 	rowFrame.Selected:SetAllPoints()
-	rowFrame.Selected:SetColorTexture(1, 0.82, 0, 0.12)
+	SR.Skin:Color(rowFrame.Selected, "rowSelected")
 	rowFrame.Selected:Hide()
 
 	local highlight = rowFrame:CreateTexture(nil, "HIGHLIGHT")
 	highlight:SetAllPoints()
-	highlight:SetColorTexture(1, 0.82, 0, 0.1)
+	SR.Skin:Color(highlight, "rowHover")
 
 	rowFrame.cells = {}
 	for index, column in ipairs(self.columns) do
@@ -259,7 +260,7 @@ function DataTableMixin:BuildRow(rowFrame)
 			local button = CreateFrame("Button", nil, rowFrame)
 			local highlight = button:CreateTexture(nil, "HIGHLIGHT")
 			highlight:SetAllPoints()
-			highlight:SetColorTexture(0.4, 0.75, 1, 0.15)
+			SR.Skin:Color(highlight, "cellHover")
 			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 			button:SetScript("OnClick", function(_, mouseButton)
 				if mouseButton == "RightButton" or IsShiftKeyDown() then

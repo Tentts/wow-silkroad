@@ -97,7 +97,8 @@ SilkRoad/                  the addon (this folder goes into Interface\AddOns)
 ├─ Data/Forever/           Recipes, MapOverlays, Gear and GuideRoutes (generated), Gathering, Content and GearRules (hand-kept)
 ├─ UI/                     shared interface pieces
 │  ├─ Widgets.lua          buttons, inputs, dropdowns, dialogs (Confirm, Prompt, Notice)
-│  ├─ Skin.lua             EllesmereUI skinning, when installed
+│  ├─ Themes.lua           the themes, as data: colours, textures and borders
+│  ├─ Skin.lua             draws the chosen theme on every window, box and control; EllesmereUI's look
 │  ├─ AuctionFrames.lua    panel and boxes of the auction house tabs
 │  ├─ DataTable.lua        the sortable, virtualised table
 │  ├─ Chart.lua            a small line or bar chart of gold (Income page)
@@ -126,6 +127,7 @@ tools/
 tests/
 ├─ wow_mock.lua            mock game client (widgets, game APIs, events, timers)
 ├─ scenario.lua            the test run: steps and checks
+├─ themes.lua              every theme over every page and window, and back
 ├─ gear_text.lua           reading gear tooltips, with Blizzard's strings for every language
 └─ smoke_test.py           runner: Lua 5.1, API validation, translation audit, a pass per language
 scripts/                   link-addon.ps1, test.ps1

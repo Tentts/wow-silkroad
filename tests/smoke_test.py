@@ -307,6 +307,12 @@ def main():
             run_chunk(body, f"@Bindings.xml:{name}")
             checks += 1
 
+        # The themes.
+        themes = (TESTS_DIR / "themes.lua").read_text(encoding="utf-8")
+        for part in ("switch", "saved"):
+            lua, mock, run_chunk, _ = load_runtime("enUS", api)
+            checks += run_chunk(themes, "@tests/themes.lua", part)
+
         # The same addon on a Spanish client.
         lua, mock, run_chunk, _ = load_runtime("esES", api)
         checks += run_chunk(LOCALE_SCENARIO, "@locale-scenario")

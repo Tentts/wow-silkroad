@@ -83,7 +83,7 @@ end
 
 -- Left, where Blizzard lists categories: into SilkRoad's pages.
 function AuctionHouseTab:CreateSidebar(panel)
-	local sidebar = Widgets.CreateInset(panel, "auctionhouse-background-categories")
+	local sidebar = Widgets.CreateInset(panel, "auctionhouse-background-categories", "sidebar")
 	sidebar:SetPoint("TOPLEFT", 0, AuctionFrames.CONTENT_TOP)
 	sidebar:SetPoint("BOTTOMLEFT")
 	sidebar:SetWidth(SIDEBAR_WIDTH)

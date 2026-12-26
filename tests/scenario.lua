@@ -1917,7 +1917,7 @@ local settingsPage
 for _, page in ipairs(SR.UI:GetPages()) do
 	if page.id == "settings" then settingsPage = page end
 end
-local minimapCheck, tooltipModeDropdown, dataAgeCheck, quantityCheck, tooltipRecipesDropdown, professionPricesCheck, lootSpaceCheck, scaleSlider, cutSlider, sourceDropdown = unpack(settingsPage.controls)
+local minimapCheck, tooltipModeDropdown, dataAgeCheck, quantityCheck, tooltipRecipesDropdown, professionPricesCheck, lootSpaceCheck, scaleSlider, cutSlider, sourceDropdown = unpack(settingsPage.controls, 2) -- after the theme
 check(lootSpaceCheck:GetChecked() == false, "the full-bags helper is off by default")
 check(dataAgeCheck:GetChecked() == false, "the tooltip data age line is off by default")
 M.Click(dataAgeCheck)
@@ -2313,7 +2313,7 @@ do
 	check(next(skinned.ScrollBar) and next(skinned.Dropdown) and next(skinned.Checkbox) and next(skinned.EditBox),
 		"and every kind of control already made")
 	local late
-	SR.Skin:Apply(function(skin) late = skin end)
+	SR.Skin:WithEllesmere(function(skin) late = skin end)
 	check(late == facade, "frames made later are skinned at once")
 end
 
@@ -3917,7 +3917,7 @@ end)()
 	step("average prices: the settings")
 	SR.UI:OpenPage("settings")
 	settingsPage:SelectTab("prices")
-	local dropdown, extremes = settingsPage.controls[11], settingsPage.controls[12]
+	local dropdown, extremes = settingsPage.controls[12], settingsPage.controls[13]
 	SR:SetSetting("ignoreExtremeOffers", true)
 	settingsPage:Refresh()
 	check(extremes:IsEnabled() and extremes:GetChecked(), "the checkbox works with an average")

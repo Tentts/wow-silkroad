@@ -31,16 +31,15 @@ function AuctionFrames.CreateTabPanel(name)
 	background:SetAllPoints()
 	panel.Background = background
 
-	SR.Skin:Apply(function(skin)
-		skin.Shell(panel, { noBorder = true, noTopBar = true })
-	end)
+	SR.Skin:Add("Panel", panel, { background = background })
 	return panel
 end
 
--- The tab button under the window, once LibAHTab has made it.
+-- The tab button under the window, once LibAHTab has made it. It keeps the look
+-- of Blizzard's own tabs beside it, not the theme's.
 function AuctionFrames.SkinTab(LibAHTab, tabID, panel)
 	local button = LibAHTab:GetButton(tabID)
-	SR.Skin:Apply(function(skin)
+	SR.Skin:WithEllesmere(function(skin)
 		skin.Tab(button)
 		if skin.SetTabSelection then
 			-- The auction house keeps no tab state the skin could read.

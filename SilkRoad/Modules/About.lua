@@ -64,7 +64,7 @@ local function CreateLinkBox(parent, url)
 	box:SetScript("OnEnterPressed", box.ClearFocus)
 	box:SetScript("OnEscapePressed", box.ClearFocus)
 	Widgets.AttachTooltip(box, url, L["Click, then press Ctrl+C to copy the link."])
-	SR.Skin:Widgets("EditBox", box)
+	SR.Skin:Add("EditBox", box)
 	return box
 end
 

@@ -54,7 +54,7 @@ function ProfessionPrices:OnEnable()
 end
 
 function ProfessionPrices:CreatePanel(form)
-	local panel = Widgets.CreateInset(form)
+	local panel = Widgets.CreateInset(form, nil, "embedded")
 	panel:SetSize(PANEL_WIDTH, LINE_HEIGHT * (#LINES + 1) + 4 + PADDING * 2)
 
 	panel.Title = Widgets.CreateLabel(panel, SR.title, "GameFontNormalSmall")

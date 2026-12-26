@@ -754,3 +754,11 @@ L.TRACK_BINDING_TOOLTIP = "Klicke und drücke dann die Taste (auf Wunsch mit Ums
 L["Show / hide the farming session"] = "Farmsession ein- / ausblenden"
 L["%s now shows and hides the farming session."] = "%s blendet jetzt die Farmsession ein und aus."
 L["That key was bound to: %s."] = "Diese Taste war belegt mit: %s."
+
+-- Themes
+L["Theme"] = "Design"
+L["%s (not available)"] = "%s (nicht verfügbar)"
+L["Reload now"] = "Jetzt neu laden"
+L.THEME_TOOLTIP = "Das Aussehen der Fenster von SilkRoad und seiner Reiter im Auktionshaus. Automatisch verwendet das Aussehen von EllesmereUI, wenn dieses Addon installiert ist, und sonst das des Spiels."
+L.THEME_ELLESMERE_TOOLTIP = "Benötigt das Addon EllesmereUI, in dem die Gestaltung fremder Addons für SilkRoad eingeschaltet ist."
+L.THEME_RELOAD_CONFIRM = "Das Aussehen von EllesmereUI lässt sich nur durch Neuladen der Benutzeroberfläche entfernen. Jetzt neu laden?"
